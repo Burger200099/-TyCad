@@ -1,0 +1,148 @@
+inherited frmSwitching: TfrmSwitching
+  Left = 600
+  Height = 470
+  Top = 250
+  Width = 700
+  BorderIcons = [biSystemMenu]
+  BorderStyle = bsDialog
+  Caption = 'Poles and Contacts'
+  ClientHeight = 470
+  ClientWidth = 700
+  OnActivate = SwitchActivate
+  Position = poOwnerFormCenter
+  inherited pnlButtons: TPanel
+    Top = 412
+    Width = 700
+    ClientWidth = 696
+    inherited btnOK: TButton
+      Left = 440
+      Caption = 'Close'
+    end
+    inherited btnCancel: TButton
+      Visible = False
+    end
+    inherited btnApply: TButton
+      Visible = False
+    end
+  end
+  object tvParts: TTreeView[1]
+    Left = 8
+    Height = 360
+    Hint = 'The part, its coil, poles and contacts. Drag a contact onto a pole (to its end) or onto a contact (in front of it) to move it; drag a pole among the poles. Ctrl+Up / Ctrl+Down move too'
+    Top = 8
+    Width = 230
+    DragMode = dmAutomatic
+    HideSelection = False
+    PopupMenu = pmTree
+    ReadOnly = True
+    RightClickSelect = True
+    ShowHint = True
+    TabOrder = 0
+    OnChange = TreeChange
+    OnDragDrop = TreeDragDrop
+    OnDragOver = TreeDragOver
+    OnKeyDown = TreeKeyDown
+    OnMouseDown = TreeMouseDown
+  end
+  object btnAdd: TButton[2]
+    Left = 8
+    Height = 28
+    Hint = 'Add a pole (the part or the coil chosen) or a contact in the pole chosen; it starts as NO without a delay'
+    Top = 376
+    Width = 110
+    Caption = 'Add &Pole'
+    ShowHint = True
+    TabOrder = 1
+    OnClick = AddClick
+  end
+  object btnDelete: TButton[3]
+    Left = 128
+    Height = 28
+    Hint = 'Delete the chosen pole (with its contacts) or contact'
+    Top = 376
+    Width = 110
+    Caption = '&Delete'
+    ShowHint = True
+    TabOrder = 2
+    OnClick = DeleteClick
+  end
+  object sgItems: TStringGrid[4]
+    Left = 246
+    Height = 396
+    Hint = 'Click a designator, form, delay or seconds to change it; a form or delay is chosen from the list in the cell'
+    Top = 8
+    Width = 446
+    AutoFillColumns = True
+    ColCount = 6
+    DefaultRowHeight = 22
+    FixedCols = 0
+    Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goColSizing, goEditing, goThumbTracking, goAlwaysShowEditor]
+    RowCount = 1
+    ShowHint = True
+    TabOrder = 3
+    OnKeyPress = ItemsKeyPress
+    OnMouseDown = ItemsMouseDown
+    OnPickListSelect = ItemsPickListSelect
+    OnSelectEditor = ItemsSelectEditor
+    OnValidateEntry = ItemsValidateEntry
+    ColWidths = (
+      96
+      62
+      78
+      78
+      78
+      50
+    )
+  end
+  object pmTree: TPopupMenu[5]
+    OnPopup = TreePopup
+    Left = 104
+    Top = 120
+    object miAddPole: TMenuItem
+      Hint = 'Add a pole with one contact (NO, no delay)'
+      Caption = 'Add &Pole'
+      OnClick = AddPoleClick
+    end
+    object miAddContact: TMenuItem
+      Hint = 'Add a contact (NO, no delay) in the chosen pole'
+      Caption = 'Add &Contact'
+      OnClick = AddContactClick
+    end
+    object miDelete: TMenuItem
+      Hint = 'Delete the chosen pole (with its contacts) or contact'
+      Caption = '&Delete'
+      ShortCut = 46
+      OnClick = DeleteClick
+    end
+    object miSep1: TMenuItem
+      Caption = '-'
+    end
+    object miMoveUp: TMenuItem
+      Hint = 'Move the chosen contact up (the first of a pole goes to the pole before), or the chosen pole before the pole above it'
+      Caption = 'Move &Up'
+      ShortCut = 16422
+      OnClick = MoveUpClick
+    end
+    object miMoveDown: TMenuItem
+      Hint = 'Move the chosen contact down (the last of a pole goes to the pole after), or the chosen pole after the pole below it'
+      Caption = 'Move Do&wn'
+      ShortCut = 16424
+      OnClick = MoveDownClick
+    end
+  end
+  object pnNoDelay: TPopupNotifier[6]
+    Color = clInfoBk
+    Text = 'The delay is set to none. Choose on-delay or off-delay in the Delay column first.'
+    Title = 'No delay'
+    Visible = False
+    Left = 168
+    Top = 120
+  end
+  object tmNote: TTimer[7]
+    Enabled = False
+    Interval = 4000
+    OnTimer = NoteTimer
+    Left = 168
+    Top = 176
+  end
+end

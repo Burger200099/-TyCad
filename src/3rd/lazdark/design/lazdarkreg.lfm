@@ -1,0 +1,322 @@
+object LazDarkOptionsFrame: TLazDarkOptionsFrame
+  Height = 482
+  Width = 480
+  ClientHeight = 482
+  ClientWidth = 480
+  TabOrder = 0
+  object AppearanceLabel: TLabel
+    Left = 12
+    Top = 12
+    Caption = '&Appearance'
+    FocusControl = AppearanceBox
+  end
+  object AppearanceBox: TComboBox
+    Left = 12
+    Top = 31
+    AnchorSideLeft.Control = AppearanceLabel
+    AnchorSideTop.Control = AppearanceLabel
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 4
+    Width = 188
+    Style = csDropDownList
+    TabOrder = 0
+    OnChange = SelectionChanged
+  end
+  object RendererLabel: TLabel
+    Left = 220
+    Top = 12
+    AnchorSideLeft.Control = AppearanceBox
+    AnchorSideLeft.Side = asrBottom
+    BorderSpacing.Left = 20
+    Caption = '&Renderer'
+    FocusControl = RendererBox
+  end
+  object RendererBox: TComboBox
+    Left = 220
+    Top = 31
+    AnchorSideLeft.Control = RendererLabel
+    AnchorSideTop.Control = RendererLabel
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 4
+    Width = 188
+    Style = csDropDownList
+    TabOrder = 1
+    OnChange = SelectionChanged
+  end
+  object Windows10Compatibility: TCheckBox
+    Left = 12
+    Top = 65
+    AnchorSideLeft.Control = AppearanceBox
+    AnchorSideTop.Control = AppearanceBox
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 8
+    AutoSize = True
+    Caption = 'Enable Windows 10 dark mode compatibility'
+    Checked = True
+    State = cbChecked
+    TabOrder = 2
+    OnChange = SelectionChanged
+  end
+  object OptionsLabel: TLabel
+    Left = 12
+    Top = 97
+    AnchorSideTop.Control = WindowsButton
+    AnchorSideTop.Side = asrCenter
+    Caption = 'Style presets'
+  end
+  object WindowsButton: TButton
+    Left = 94
+    Top = 92
+    AnchorSideLeft.Control = OptionsLabel
+    AnchorSideLeft.Side = asrBottom
+    BorderSpacing.Left = 10
+    AnchorSideTop.Control = Windows10Compatibility
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 12
+    AutoSize = True
+    Caption = 'Windows defaults'
+    OnClick = ChoosePreset
+    TabOrder = 3
+  end
+  object ClassicButton: TButton
+    Left = 226
+    Top = 92
+    AnchorSideLeft.Control = WindowsButton
+    AnchorSideLeft.Side = asrBottom
+    BorderSpacing.Left = 10
+    AnchorSideTop.Control = WindowsButton
+    AutoSize = True
+    Caption = 'LazDark classic'
+    OnClick = ChoosePreset
+    TabOrder = 4
+  end
+  object ControlsLabel: TLabel
+    Left = 12
+    Top = 136
+    AnchorSideTop.Control = WindowsButton
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 18
+    Caption = 'Controls'
+    Font.Style = [fsBold]
+    ParentFont = False
+  end
+  object TabStyleLabel: TLabel
+    Left = 12
+    Top = 160
+    AnchorSideLeft.Control = ControlsLabel
+    AnchorSideTop.Control = TabStyleBox
+    AnchorSideTop.Side = asrCenter
+    Caption = 'Tab style'
+    FocusControl = TabStyleBox
+  end
+  object TabStyleBox: TComboBox
+    Left = 82
+    Top = 156
+    Width = 118
+    AnchorSideLeft.Control = TabStyleLabel
+    AnchorSideLeft.Side = asrBottom
+    BorderSpacing.Left = 8
+    AnchorSideTop.Control = ControlsLabel
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 8
+    Style = csDropDownList
+    OnChange = SelectionChanged
+    TabOrder = 5
+  end
+  object EditAccent: TCheckBox
+    Left = 12
+    Top = 184
+    AnchorSideLeft.Control = ControlsLabel
+    AnchorSideTop.Control = TabStyleBox
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 5
+    AutoSize = True
+    Caption = 'Underline focused fields'
+    OnChange = SelectionChanged
+    TabOrder = 6
+  end
+  object RoundedTools: TCheckBox
+    Left = 12
+    Top = 208
+    AnchorSideLeft.Control = ControlsLabel
+    AnchorSideTop.Control = EditAccent
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 5
+    AutoSize = True
+    Caption = 'Round toolbar highlights'
+    OnChange = SelectionChanged
+    TabOrder = 7
+  end
+  object FlatBevels: TCheckBox
+    Left = 12
+    Top = 232
+    AnchorSideLeft.Control = ControlsLabel
+    AnchorSideTop.Control = RoundedTools
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 5
+    AutoSize = True
+    Caption = 'Use flat borders'
+    OnChange = SelectionChanged
+    TabOrder = 8
+  end
+  object OriginalColors: TCheckBox
+    Left = 12
+    Top = 256
+    AnchorSideLeft.Control = ControlsLabel
+    AnchorSideTop.Control = FlatBevels
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 5
+    AutoSize = True
+    Caption = 'Use original LazDark colors'
+    OnChange = SelectionChanged
+    TabOrder = 9
+  end
+  object BoldCheckBoxMark: TCheckBox
+    Left = 12
+    Top = 280
+    AnchorSideLeft.Control = ControlsLabel
+    AnchorSideTop.Control = OriginalColors
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 5
+    AutoSize = True
+    Caption = 'Use bold checkbox marks'
+    OnChange = SelectionChanged
+    TabOrder = 10
+  end
+  object BarsLabel: TLabel
+    Left = 220
+    Top = 136
+    AnchorSideLeft.Control = RendererBox
+    AnchorSideTop.Control = ControlsLabel
+    Caption = 'Menu and status bars'
+    Font.Style = [fsBold]
+    ParentFont = False
+  end
+  object MatchMenuBar: TCheckBox
+    Left = 248
+    Top = 160
+    AnchorSideLeft.Control = BarsLabel
+    AnchorSideTop.Control = BarsLabel
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 8
+    AutoSize = True
+    Caption = 'Use a lighter menu bar'
+    OnChange = SelectionChanged
+    TabOrder = 11
+  end
+  object HideMenuDivider: TCheckBox
+    Left = 248
+    Top = 184
+    AnchorSideLeft.Control = BarsLabel
+    AnchorSideTop.Control = MatchMenuBar
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 5
+    AutoSize = True
+    Caption = 'Hide the menu divider'
+    OnChange = SelectionChanged
+    TabOrder = 12
+  end
+  object NoStatusBarFill: TCheckBox
+    Left = 248
+    Top = 208
+    AnchorSideLeft.Control = BarsLabel
+    AnchorSideTop.Control = HideMenuDivider
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 5
+    AutoSize = True
+    Caption = 'Remove the status bar fill'
+    OnChange = SelectionChanged
+    TabOrder = 13
+  end
+  object CustomMainMenus: TCheckBox
+    Left = 248
+    Top = 232
+    AnchorSideLeft.Control = BarsLabel
+    AnchorSideTop.Control = NoStatusBarFill
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 5
+    AutoSize = True
+    Caption = 'Use LazDark menu dropdowns'
+    OnChange = SelectionChanged
+    TabOrder = 14
+  end
+  object CustomContextMenus: TCheckBox
+    Left = 248
+    Top = 256
+    AnchorSideLeft.Control = BarsLabel
+    AnchorSideTop.Control = CustomMainMenus
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 5
+    AutoSize = True
+    Caption = 'Use LazDark context menus'
+    OnChange = SelectionChanged
+    TabOrder = 15
+  end
+  object OtherLabel: TLabel
+    Left = 12
+    Top = 318
+    AnchorSideTop.Control = BoldCheckBoxMark
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 18
+    Caption = 'IDE'
+    Font.Style = [fsBold]
+    ParentFont = False
+  end
+  object LightGridDots: TCheckBox
+    Left = 12
+    Top = 342
+    AnchorSideLeft.Control = OtherLabel
+    AnchorSideTop.Control = OtherLabel
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 8
+    AutoSize = True
+    Caption = 'Use lighter grid dots in the form designer'
+    OnChange = SelectionChanged
+    TabOrder = 16
+  end
+  object LightFormEditorBox: TCheckBox
+    Left = 12
+    Top = 366
+    AnchorSideLeft.Control = OtherLabel
+    AnchorSideTop.Control = LightGridDots
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 5
+    AutoSize = True
+    Caption = 'Use a light form editor (Experimental)'
+    OnChange = SelectionChanged
+    TabOrder = 17
+  end
+  object InspectorTeal: TCheckBox
+    Left = 12
+    Top = 390
+    AnchorSideLeft.Control = OtherLabel
+    AnchorSideTop.Control = LightFormEditorBox
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 5
+    AutoSize = True
+    Caption = 'Use light teal Object Inspector text'
+    OnChange = SelectionChanged
+    TabOrder = 18
+  end
+  object ColorsButton: TButton
+    Left = 12
+    Top = 432
+    AnchorSideTop.Control = InspectorTeal
+    AnchorSideTop.Side = asrBottom
+    BorderSpacing.Top = 18
+    AutoSize = True
+    Caption = 'Editor &colors...'
+    OnClick = OpenColors
+    TabOrder = 19
+  end
+  object SchemeLabel: TLabel
+    Left = 136
+    Top = 437
+    AnchorSideLeft.Control = ColorsButton
+    AnchorSideLeft.Side = asrBottom
+    BorderSpacing.Left = 10
+    AnchorSideTop.Control = ColorsButton
+    AnchorSideTop.Side = asrCenter
+    Caption = 'Choose LazDark for ObjectPascal.'
+  end
+end

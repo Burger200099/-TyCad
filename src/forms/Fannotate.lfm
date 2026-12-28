@@ -1,0 +1,185 @@
+inherited frmAnnotate: TfrmAnnotate
+  Left = 1047
+  Height = 477
+  Top = 200
+  Width = 416
+  BorderIcons = [biSystemMenu]
+  BorderStyle = bsSingle
+  Caption = 'Generate Symbol References'
+  ClientHeight = 477
+  ClientWidth = 416
+  Position = poOwnerFormCenter
+  OnCreate = FormCreate
+  inherited pnlButtons: TPanel
+    Height = 46
+    Top = 431
+    Width = 416
+    ClientHeight = 42
+    ClientWidth = 412
+    TabOrder = 4
+    inherited btnOK: TButton
+      Default = True
+      Left = 212
+      Height = 26
+      Top = 6
+      Width = 82
+    end
+    inherited btnCancel: TButton
+      Left = 309
+      Height = 26
+      Top = 6
+      Width = 82
+    end
+    inherited btnApply: TButton
+      Left = 113
+      Height = 26
+      Top = 6
+      Width = 82
+    end
+  end
+  object gbAction: TGroupBox[1]
+    Left = 13
+    Height = 80
+    Top = 6
+    Width = 390
+    Caption = 'Action'
+    ClientHeight = 60
+    ClientWidth = 386
+    TabOrder = 0
+    object rbAdd: TRadioButton
+      Left = 13
+      Height = 19
+      Hint = 'Give symbol references numbers'
+      Top = 5
+      Width = 100
+      Caption = 'Add References'
+      Checked = True
+      TabOrder = 0
+      TabStop = True
+    end
+    object rbRemove: TRadioButton
+      Left = 13
+      Height = 19
+      Hint = 'Take the numbers away from symbol references'
+      Top = 30
+      Width = 121
+      Caption = 'Remove References'
+      TabOrder = 1
+    end
+  end
+  object gbRefs: TGroupBox[2]
+    Left = 13
+    Height = 139
+    Top = 93
+    Width = 390
+    Caption = 'References'
+    ClientHeight = 119
+    ClientWidth = 386
+    TabOrder = 1
+    object rbAll: TRadioButton
+      Left = 13
+      Height = 19
+      Hint = 'Use every symbol reference'
+      Top = 5
+      Width = 92
+      Caption = 'All References'
+      TabOrder = 0
+    end
+    object rbUnnum: TRadioButton
+      Left = 13
+      Height = 19
+      Hint = 'Use only the references that do not have a number yet'
+      Top = 30
+      Width = 153
+      Caption = 'Un-numbered References'
+      Checked = True
+      TabOrder = 1
+      TabStop = True
+    end
+    object rbMatch: TRadioButton
+      Left = 13
+      Height = 19
+      Hint = 'Use only the references that match the text in the box'
+      Top = 56
+      Width = 132
+      Caption = 'References matching:'
+      TabOrder = 2
+    end
+    object edMatch: TEdit
+      Left = 211
+      Height = 23
+      Hint = 'The reference prefix to look for, for example U?'
+      Top = 53
+      Width = 80
+      TabOrder = 3
+    end
+    object cbAllSheets: TCheckBox
+      Left = 13
+      Height = 19
+      Hint = 'Include every sheet of the design, not only this one'
+      Top = 86
+      Width = 69
+      Caption = 'All Sheets'
+      TabOrder = 4
+    end
+  end
+  object gbValue: TGroupBox[3]
+    Left = 13
+    Height = 88
+    Top = 240
+    Width = 390
+    Caption = 'Value'
+    ClientHeight = 68
+    ClientWidth = 386
+    TabOrder = 2
+    object rbDefault: TRadioButton
+      Left = 13
+      Height = 19
+      Hint = 'Start numbering from the default value'
+      Top = 5
+      Width = 113
+      Caption = 'Default start value'
+      Checked = True
+      TabOrder = 0
+      TabStop = True
+    end
+    object rbStart: TRadioButton
+      Left = 13
+      Height = 19
+      Hint = 'Start numbering from the value in the box'
+      Top = 35
+      Width = 89
+      Caption = 'Start at value:'
+      TabOrder = 1
+    end
+    object edStart: TEdit
+      Left = 179
+      Height = 23
+      Hint = 'The first number to give'
+      Top = 32
+      Width = 80
+      TabOrder = 2
+      OnChange = edStartChange
+    end
+  end
+  object gbPainter: TGroupBox[4]
+    Left = 13
+    Height = 80
+    Top = 336
+    Width = 390
+    Caption = 'Reference painter'
+    ClientHeight = 60
+    ClientWidth = 386
+    TabOrder = 3
+    object btnPainter: TButton
+      Left = 13
+      Height = 31
+      Hint = 'Close this window and click on symbols to number them one at a time'
+      Top = 11
+      Width = 352
+      Caption = 'Use reference painter'
+      ModalResult = 6
+      TabOrder = 0
+    end
+  end
+end

@@ -1,0 +1,78 @@
+inherited frmProdPick: TfrmProdPick
+  Left = 520
+  Height = 440
+  Top = 220
+  Width = 640
+  BorderIcons = [biSystemMenu]
+  Caption = 'Choose a Product'
+  ClientHeight = 440
+  ClientWidth = 640
+  Constraints.MinHeight = 300
+  Constraints.MinWidth = 420
+  Position = poOwnerFormCenter
+  inherited pnlButtons: TPanel
+    Top = 382
+    Width = 640
+    ClientWidth = 636
+    inherited btnOK: TButton
+      Left = 408
+      Default = True
+    end
+    inherited btnCancel: TButton
+      Left = 520
+      Cancel = True
+    end
+    inherited btnApply: TButton
+      Left = 296
+      Visible = False
+    end
+  end
+  object lblFilter: TLabel[1]
+    Left = 12
+    Height = 15
+    Top = 13
+    Width = 40
+    Caption = '&Find:'
+    FocusControl = edFilter
+    ParentColor = False
+  end
+  object edFilter: TEdit[2]
+    Left = 60
+    Height = 23
+    Top = 9
+    Width = 568
+    Anchors = [akTop, akLeft, akRight]
+    OnChange = edFilterChange
+    TabOrder = 1
+  end
+  object lvProds: TListView[3]
+    Left = 12
+    Height = 330
+    Top = 40
+    Width = 616
+    Anchors = [akTop, akLeft, akRight, akBottom]
+    Columns = <
+      item
+        Caption = 'Part number'
+        Width = 140
+      end
+      item
+        Caption = 'Manufacturer'
+        Width = 120
+      end
+      item
+        Caption = 'Description'
+        Width = 220
+      end
+      item
+        Caption = 'Class'
+        Width = 110
+      end>
+    HideSelection = False
+    ReadOnly = True
+    RowSelect = True
+    TabOrder = 2
+    ViewStyle = vsReport
+    OnDblClick = lvProdsDblClick
+  end
+end

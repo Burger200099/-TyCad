@@ -1,0 +1,101 @@
+inherited frmNetAttr: TfrmNetAttr
+  Left = 520
+  Height = 360
+  Top = 260
+  Width = 380
+  Caption = 'Net Attributes'
+  ClientHeight = 360
+  ClientWidth = 380
+  Position = poOwnerFormCenter
+  inherited pnlButtons: TPanel
+    Top = 302
+    Width = 380
+    ClientHeight = 54
+    ClientWidth = 376
+    TabOrder = 4
+    inherited btnOK: TButton
+      Left = 260
+      Default = True
+    end
+    inherited btnCancel: TButton
+      Left = 160
+    end
+    inherited btnApply: TButton
+      Left = 60
+    end
+  end
+  object lblNet: TLabel[1]
+    Left = 16
+    Height = 15
+    Top = 18
+    Width = 24
+    Caption = 'Net:'
+  end
+  object edNet: TEdit[2]
+    Left = 110
+    Height = 23
+    Top = 14
+    Width = 250
+    TabStop = False
+    TabOrder = 5
+  end
+  object lblSignal: TLabel[3]
+    Left = 16
+    Height = 15
+    Top = 54
+    Width = 66
+    Caption = 'Signal type:'
+  end
+  object cbSignal: TComboBox[4]
+    Left = 110
+    Height = 23
+    Top = 50
+    Width = 250
+    ItemHeight = 15
+    TabOrder = 0
+  end
+  object lblVoltage: TLabel[5]
+    Left = 16
+    Height = 15
+    Top = 90
+    Width = 63
+    Caption = 'Voltage (V):'
+  end
+  object edVoltage: TEdit[6]
+    Left = 110
+    Height = 23
+    Top = 86
+    Width = 120
+    TabOrder = 1
+  end
+  object lblCurrent: TLabel[7]
+    Left = 16
+    Height = 15
+    Top = 126
+    Width = 66
+    Caption = 'Current (A):'
+  end
+  object edCurrent: TEdit[8]
+    Left = 110
+    Height = 23
+    Top = 122
+    Width = 120
+    TabOrder = 2
+  end
+  object lblPins: TLabel[9]
+    Left = 16
+    Height = 15
+    Top = 162
+    Width = 90
+    Caption = 'Pins on this net:'
+  end
+  object mmPins: TMemo[10]
+    Left = 16
+    Height = 120
+    Top = 180
+    Width = 344
+    ReadOnly = True
+    ScrollBars = ssAutoBoth
+    TabOrder = 3
+  end
+end

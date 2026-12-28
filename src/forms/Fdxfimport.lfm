@@ -1,0 +1,192 @@
+inherited frmDxfImport: TfrmDxfImport
+  Left = 560
+  Height = 520
+  Top = 240
+  Width = 760
+  BorderIcons = [biSystemMenu, biMaximize]
+  Caption = 'Import DXF Footprint'
+  ClientHeight = 520
+  ClientWidth = 760
+  Constraints.MinHeight = 420
+  Constraints.MinWidth = 600
+  OnCloseQuery = FormCloseQuery
+  OnDestroy = FormDestroy
+  Position = poOwnerFormCenter
+  inherited pnlButtons: TPanel
+    Top = 462
+    Width = 760
+    ClientWidth = 756
+    TabOrder = 6
+    inherited btnOK: TButton
+      Left = 510
+      Default = True
+    end
+    inherited btnCancel: TButton
+      Left = 632
+    end
+    inherited btnApply: TButton
+      Left = 387
+    end
+  end
+  object lbFile: TLabel[1]
+    Left = 12
+    Height = 15
+    Hint = 'The DXF file read'
+    Top = 10
+    Width = 736
+    Anchors = [akTop, akLeft, akRight]
+    AutoSize = False
+    Caption = '(file)'
+    Font.Style = [fsBold]
+    ParentFont = False
+    ParentShowHint = False
+    ShowHint = True
+  end
+  object lbName: TLabel[2]
+    Left = 12
+    Height = 15
+    Top = 39
+    Width = 35
+    Caption = '&Name:'
+    FocusControl = edName
+  end
+  object edName: TEdit[3]
+    Left = 64
+    Height = 23
+    Hint = 'The name of the footprint (a product can have several: front, panel cutout ...)'
+    Top = 35
+    Width = 300
+    ParentShowHint = False
+    ShowHint = True
+    TabOrder = 0
+    OnChange = NameChange
+  end
+  object lbUnits: TLabel[4]
+    Left = 380
+    Height = 15
+    Top = 39
+    Width = 30
+    Caption = '&Units:'
+    FocusControl = cbUnits
+  end
+  object cbUnits: TComboBox[5]
+    Left = 420
+    Height = 23
+    Hint = 'What one unit of the drawing is: as the file says ($INSUNITS), or chosen here when the file says nothing or says it wrongly'
+    Top = 35
+    Width = 170
+    ItemHeight = 15
+    Items.Strings = (
+      'As the file says'
+      'Millimetres'
+      'Centimetres'
+      'Metres'
+      'Inches'
+      'Feet'
+      'Other (mm per unit):'
+    )
+    ParentShowHint = False
+    ShowHint = True
+    Style = csDropDownList
+    TabOrder = 1
+    OnChange = UnitsChange
+  end
+  object edMmPerUnit: TEdit[6]
+    Left = 596
+    Height = 23
+    Hint = 'The millimetres one unit of the drawing is'
+    Top = 35
+    Width = 70
+    ParentShowHint = False
+    ShowHint = True
+    TabOrder = 2
+    OnChange = MmPerUnitChange
+  end
+  object lbFileUnits: TLabel[7]
+    Left = 420
+    Height = 15
+    Top = 62
+    Width = 328
+    Anchors = [akTop, akLeft, akRight]
+    AutoSize = False
+    Caption = ''
+  end
+  object lbLayers: TLabel[8]
+    Left = 12
+    Height = 15
+    Top = 84
+    Width = 39
+    Caption = '&Layers:'
+    FocusControl = clbLayers
+  end
+  object clbLayers: TCheckListBox[9]
+    Left = 12
+    Height = 270
+    Hint = 'The layers of the file: only the ticked ones are drawn (leave out dimensions, hatching, notes ...)'
+    Top = 104
+    Width = 200
+    Anchors = [akTop, akLeft, akBottom]
+    ItemHeight = 0
+    ParentShowHint = False
+    ShowHint = True
+    TabOrder = 3
+    OnClickCheck = LayerClick
+  end
+  object btnAll: TButton[10]
+    Left = 12
+    Height = 26
+    Hint = 'Tick every layer'
+    Top = 380
+    Width = 96
+    Anchors = [akLeft, akBottom]
+    Caption = '&All'
+    TabOrder = 4
+    OnClick = AllClick
+  end
+  object btnNone: TButton[11]
+    Left = 116
+    Height = 26
+    Hint = 'Untick every layer'
+    Top = 380
+    Width = 96
+    Anchors = [akLeft, akBottom]
+    Caption = 'N&one'
+    TabOrder = 5
+    OnClick = NoneClick
+  end
+  object pbPreview: TPaintBox[12]
+    Left = 224
+    Height = 302
+    Hint = 'The footprint as it will be stored (front view)'
+    Top = 104
+    Width = 524
+    Anchors = [akTop, akLeft, akRight, akBottom]
+    ParentShowHint = False
+    ShowHint = True
+    OnPaint = PreviewPaint
+  end
+  object lbSize: TLabel[13]
+    Left = 12
+    Height = 15
+    Top = 414
+    Width = 736
+    Anchors = [akLeft, akRight, akBottom]
+    AutoSize = False
+    Caption = ''
+    Font.Style = [fsBold]
+    ParentFont = False
+  end
+  object lbSkipped: TLabel[14]
+    Left = 12
+    Height = 30
+    Hint = 'What the file has that is not in the footprint'
+    Top = 432
+    Width = 736
+    Anchors = [akLeft, akRight, akBottom]
+    AutoSize = False
+    Caption = ''
+    ParentShowHint = False
+    ShowHint = True
+    WordWrap = True
+  end
+end

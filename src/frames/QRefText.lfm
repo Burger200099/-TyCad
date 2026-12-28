@@ -1,0 +1,199 @@
+inherited fmPropRefText: TfmPropRefText
+  Height = 117
+  Width = 545
+  ClientHeight = 117
+  ClientWidth = 545
+  DesignLeft = 721
+  DesignTop = 523
+  inherited lbCaption: TLabel
+    Top = 102
+    Width = 545
+  end
+  object plFont: TPanel[1]
+    Left = 0
+    Height = 102
+    Top = 0
+    Width = 206
+    Align = alLeft
+    BevelOuter = bvNone
+    ClientHeight = 102
+    ClientWidth = 206
+    TabOrder = 0
+    object lbFont: TLabel
+      Left = 0
+      Height = 15
+      Top = 87
+      Width = 206
+      Align = alBottom
+      Alignment = taCenter
+      Caption = 'Font'
+    end
+    object cbFont: TFontNameCombo
+      Left = 12
+      Height = 32
+      Top = 8
+      Width = 188
+      ItemHeight = 26
+      Style = csOwnerDrawFixed
+      TabOrder = 0
+    end
+    object cbFontSize: TComboBox
+      Left = 12
+      Height = 23
+      Top = 49
+      Width = 52
+      ItemHeight = 15
+      ItemIndex = 4
+      Items.Strings = (
+        '8'
+        '9'
+        '10'
+        '11'
+        '12'
+        '14'
+        '16'
+        '18'
+        '20'
+        '22'
+        '24'
+        '26'
+        '28'
+        '32'
+        '38'
+        '48'
+        '72'
+      )
+      TabOrder = 1
+      Text = '12'
+    end
+    object sbBold: TSpeedButton
+      Left = 72
+      Height = 32
+      Top = 45
+      Width = 32
+      GroupIndex = 1
+      Images = frmSharedControls.ilFontGlyphs
+      ImageIndex = 2
+      ImageWidth = 24
+    end
+    object sbItalic: TSpeedButton
+      Left = 112
+      Height = 32
+      Top = 45
+      Width = 32
+      GroupIndex = 2
+      Images = frmSharedControls.ilFontGlyphs
+      ImageIndex = 3
+      ImageWidth = 24
+    end
+    object cbFontColor: TColorButton
+      Left = 152
+      Height = 32
+      Top = 45
+      Width = 48
+      BorderWidth = 2
+      ButtonColorSize = 16
+      ButtonColor = clBlack
+      ColorDialog = frmSharedControls.DlgColor
+    end
+  end
+  object plSep1: TPanel[2]
+    Left = 206
+    Height = 102
+    Top = 0
+    Width = 2
+    Align = alLeft
+    TabOrder = 1
+  end
+  object plLink: TPanel[3]
+    Left = 208
+    Height = 102
+    Top = 0
+    Width = 335
+    Align = alLeft
+    BevelOuter = bvNone
+    ClientHeight = 102
+    ClientWidth = 335
+    TabOrder = 2
+    object lbLink: TLabel
+      Left = 0
+      Height = 15
+      Top = 87
+      Width = 335
+      Align = alBottom
+      Alignment = taCenter
+      Caption = 'Rung Text'
+    end
+    object lbMode: TLabel
+      Left = 8
+      Height = 15
+      Top = 10
+      Width = 34
+      Caption = 'Shows'
+    end
+    object cbMode: TComboBox
+      Left = 52
+      Height = 23
+      Hint = 'What the text says about the object it follows'
+      Top = 6
+      Width = 130
+      ItemHeight = 15
+      Style = csDropDownList
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 0
+    end
+    object lbPrefix: TLabel
+      Left = 8
+      Height = 15
+      Top = 44
+      Width = 30
+      Caption = 'Prefix'
+    end
+    object edPrefix: TEdit
+      Left = 52
+      Height = 23
+      Hint = 'Put before the number'
+      Top = 40
+      Width = 100
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 1
+    end
+    object lbSuffix: TLabel
+      Left = 162
+      Height = 15
+      Top = 44
+      Width = 30
+      Caption = 'Suffix'
+    end
+    object edSuffix: TEdit
+      Left = 200
+      Height = 23
+      Hint = 'Put after the number'
+      Top = 40
+      Width = 100
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 2
+    end
+    object lbTarget: TLabel
+      Left = 190
+      Height = 15
+      Top = 10
+      Width = 38
+      Caption = 'Follows'
+    end
+    object seTarget: TSpinEdit
+      Left = 238
+      Height = 23
+      Hint = 'The id of the symbol (or other object) whose line the text gives'
+      Top = 6
+      Width = 62
+      MaxValue = 999999999
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 3
+    end
+  end
+end

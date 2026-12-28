@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CONFIG>
+  <Package Version="6">
+    <Name Value="LazDarkRuntime"/>
+    <Author Value="Senecovian &lt;senecovian@gmail.com&gt;"/>
+    <CompilerOptions>
+      <Version Value="11"/>
+      <SearchPaths>
+        <OtherUnitFiles Value="src"/>
+        <UnitOutputDirectory Value="lib/$(TargetCPU)-$(TargetOS)/$(LCLWidgetType)"/>
+      </SearchPaths>
+    </CompilerOptions>
+    <Description Value="Native dark mode for Windows LCL applications"/>
+    <License Value="LGPL 2.1 or later with linking exception"/>
+    <Version Minor="3" Release="3"/>
+    <Files>
+      <Item>
+        <Filename Value="src/lazdark.pas"/>
+        <UnitName Value="LazDark"/>
+      </Item>
+      <Item>
+        <Filename Value="src/lazdarkcomponent.pas"/>
+        <UnitName Value="LazDarkComponent"/>
+      </Item>
+      <Item>
+        <Filename Value="src/lazdarknative.pas"/>
+        <UnitName Value="LazDarkNative"/>
+      </Item>
+      <Item>
+        <Filename Value="src/lazdarktheme.pas"/>
+        <UnitName Value="LazDarkTheme"/>
+      </Item>
+      <Item>
+        <Filename Value="src/lazdarkcontrols.pas"/>
+        <UnitName Value="LazDarkControls"/>
+      </Item>
+      <Item>
+        <Filename Value="src/lazdarkpaint.pas"/>
+        <UnitName Value="LazDarkPaint"/>
+      </Item>
+      <Item>
+        <Filename Value="src/lazdarkedges.pas"/>
+        <UnitName Value="LazDarkEdges"/>
+      </Item>
+      <Item>
+        <Filename Value="src/lazdarkmenus.pas"/>
+        <UnitName Value="LazDarkMenus"/>
+      </Item>
+      <Item>
+        <Filename Value="src/lazdarkdialogs.pas"/>
+        <UnitName Value="LazDarkDialogs"/>
+      </Item>
+      <Item>
+        <Filename Value="src/lazdarkdialogpaint.pas"/>
+        <UnitName Value="LazDarkDialogPaint"/>
+      </Item>
+    </Files>
+    <RequiredPkgs>
+      <Item>
+        <PackageName Value="LCL"/>
+      </Item>
+    </RequiredPkgs>
+    <UsageOptions>
+      <UnitPath Value="$(PkgOutDir)"/>
+    </UsageOptions>
+    <PublishOptions>
+      <Version Value="2"/>
+    </PublishOptions>
+  </Package>
+</CONFIG>

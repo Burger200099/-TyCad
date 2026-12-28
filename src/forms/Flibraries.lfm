@@ -1,0 +1,175 @@
+inherited frmLibraries: TfrmLibraries
+  Left = 600
+  Height = 580
+  Top = 260
+  Width = 820
+  BorderIcons = [biSystemMenu]
+  BorderStyle = bsDialog
+  Caption = 'Library Setup'
+  ClientHeight = 580
+  ClientWidth = 820
+  DesignTimePPI = 120
+  OnCreate = FormCreate
+  Position = poOwnerFormCenter
+  LCLVersion = '3.0.0.3'
+  inherited pnlButtons: TPanel
+    inherited btnOK: TButton
+      Default = True
+    end
+  end
+  object lblLibs: TLabel
+    Left = 12
+    Height = 20
+    Top = 8
+    Width = 200
+    Caption = '&Symbol Libraries:'
+    FocusControl = lbLibs
+  end
+  object lbLibs: TListBox
+    Left = 12
+    Height = 170
+    Hint = 'The symbol libraries in use'
+    Top = 32
+    Width = 796
+    Anchors = [akTop, akLeft, akRight]
+    ItemHeight = 28
+    OnDrawItem = ListDrawItem
+    OnSelectionChange = ListSelect
+    ScrollWidth = 792
+    Sorted = True
+    Style = lbOwnerDrawFixed
+    TabOrder = 0
+  end
+  object btnAdd: TButton
+    Left = 12
+    Height = 36
+    Hint = 'Add symbol library files (.TCLib) to the libraries in use'
+    Top = 210
+    Width = 124
+    Caption = '&Add...'
+    OnClick = AddClick
+    TabOrder = 1
+  end
+  object btnRemove: TButton
+    Left = 144
+    Height = 36
+    Hint = 'Take the selected symbol library out of the libraries in use (the file is kept)'
+    Top = 210
+    Width = 124
+    Caption = '&Remove'
+    OnClick = RemoveClick
+    TabOrder = 2
+  end
+  object btnNew: TButton
+    Left = 276
+    Height = 36
+    Hint = 'Make a new empty symbol library and add it'
+    Top = 210
+    Width = 124
+    Caption = '&New...'
+    OnClick = NewClick
+    TabOrder = 3
+  end
+  object btnRename: TButton
+    Left = 408
+    Height = 36
+    Hint = 'Rename the selected symbol library: its file, in its folder'
+    Top = 210
+    Width = 124
+    Caption = 'Rena&me...'
+    OnClick = RenameClick
+    TabOrder = 4
+  end
+  object btnCleanup: TButton
+    Left = 540
+    Height = 36
+    Hint = 'Compact the file of the selected symbol library'
+    Top = 210
+    Width = 124
+    Caption = '&Cleanup'
+    OnClick = CleanupClick
+    TabOrder = 5
+  end
+  object btnUpgrade: TButton
+    Left = 672
+    Height = 36
+    Hint = 'Convert a library in an old format (the old .mdb and .idx libraries cannot be read by this program yet)'
+    Top = 210
+    Width = 124
+    Caption = '&Upgrade'
+    TabOrder = 6
+  end
+  object lblParts: TLabel
+    Left = 12
+    Height = 20
+    Top = 262
+    Width = 200
+    Caption = 'Pa&rts Libraries:'
+    FocusControl = lbParts
+  end
+  object lbParts: TListBox
+    Left = 12
+    Height = 170
+    Hint = 'The parts libraries open in the Parts tab'
+    Top = 286
+    Width = 796
+    Anchors = [akTop, akLeft, akRight]
+    ItemHeight = 28
+    OnDrawItem = ListDrawItem
+    OnSelectionChange = ListSelect
+    ScrollWidth = 792
+    Sorted = True
+    Style = lbOwnerDrawFixed
+    TabOrder = 7
+  end
+  object btnPartsAdd: TButton
+    Left = 12
+    Height = 36
+    Hint = 'Open a parts library file (.TCParts) in the Parts tab'
+    Top = 464
+    Width = 124
+    Caption = 'A&dd...'
+    OnClick = PartsAddClick
+    TabOrder = 8
+  end
+  object btnPartsRemove: TButton
+    Left = 144
+    Height = 36
+    Hint = 'Close the selected parts library in the Parts tab (the file is kept)'
+    Top = 464
+    Width = 124
+    Caption = 'Remo&ve'
+    OnClick = PartsRemoveClick
+    TabOrder = 9
+  end
+  object btnPartsNew: TButton
+    Left = 276
+    Height = 36
+    Hint = 'Make a new, empty parts library file and open it'
+    Top = 464
+    Width = 124
+    Caption = 'Ne&w...'
+    OnClick = PartsNewClick
+    TabOrder = 10
+  end
+  object btnPartsRename: TButton
+    Left = 408
+    Height = 36
+    Hint = 'Rename the selected parts library: its file, in its folder, and its own name'
+    Top = 464
+    Width = 124
+    Caption = 'Renam&e...'
+    OnClick = PartsRenameClick
+    TabOrder = 11
+  end
+  object btnPartsEdit: TButton
+    Left = 540
+    Height = 36
+    Hint = 'Open the parts library editor for the selected parts library'
+    Top = 464
+    Width = 124
+    Caption = 'Ed&it'
+    OnClick = PartsEditClick
+    TabOrder = 12
+  end
+end

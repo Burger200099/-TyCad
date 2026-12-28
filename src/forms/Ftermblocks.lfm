@@ -1,0 +1,208 @@
+inherited frmTermBlocks: TfrmTermBlocks
+  Left = 500
+  Height = 480
+  Top = 200
+  Width = 760
+  BorderIcons = [biSystemMenu]
+  Caption = 'Terminal Blocks'
+  ClientHeight = 480
+  ClientWidth = 760
+  Constraints.MinHeight = 360
+  Constraints.MinWidth = 640
+  Position = poOwnerFormCenter
+  inherited pnlButtons: TPanel
+    Top = 422
+    Width = 760
+    ClientWidth = 756
+    inherited btnOK: TButton
+      Left = 528
+      Default = True
+    end
+    inherited btnCancel: TButton
+      Left = 640
+      Cancel = True
+    end
+    inherited btnApply: TButton
+      Left = 416
+      Visible = False
+    end
+  end
+  object lblAvail: TLabel[1]
+    Left = 12
+    Height = 15
+    Top = 10
+    Width = 300
+    AutoSize = False
+    Caption = '&Available:'
+    FocusControl = lvAvail
+    ParentColor = False
+  end
+  object lvAvail: TListView[2]
+    Left = 12
+    Height = 300
+    Top = 30
+    Width = 320
+    Anchors = [akTop, akLeft, akBottom]
+    Columns = <
+      item
+        Caption = 'Part number'
+        Width = 100
+      end
+      item
+        Caption = 'Description'
+        Width = 180
+      end>
+    HideSelection = False
+    ReadOnly = True
+    RowSelect = True
+    TabOrder = 1
+    ViewStyle = vsReport
+    OnDblClick = btnAddClick
+    OnSelectItem = lvAvailSelectItem
+  end
+  object lblGap: TLabel[3]
+    Left = 12
+    Height = 15
+    Top = 344
+    Width = 60
+    Anchors = [akLeft, akBottom]
+    Caption = 'Space:'
+    FocusControl = edGap
+    ParentColor = False
+  end
+  object edGap: TEdit[4]
+    Left = 80
+    Height = 23
+    Hint = 'The length of a space (the first row on the left)'
+    Top = 340
+    Width = 70
+    Anchors = [akLeft, akBottom]
+    ParentShowHint = False
+    ShowHint = True
+    TabOrder = 2
+    Text = '5'
+  end
+  object cbGapUnits: TComboBox[5]
+    Left = 156
+    Height = 23
+    Top = 340
+    Width = 60
+    Anchors = [akLeft, akBottom]
+    ItemHeight = 15
+    ItemIndex = 0
+    Items.Strings = (
+      'mm'
+      'in'
+    )
+    Style = csDropDownList
+    TabOrder = 3
+    Text = 'mm'
+  end
+  object lblNote: TLabel[6]
+    Left = 12
+    Height = 34
+    Top = 376
+    Width = 320
+    Anchors = [akLeft, akBottom]
+    AutoSize = False
+    ParentColor = False
+    WordWrap = True
+  end
+  object btnAdd: TButton[7]
+    Left = 344
+    Height = 28
+    Top = 60
+    Width = 96
+    Caption = 'Add >'
+    OnClick = btnAddClick
+    TabOrder = 4
+  end
+  object btnRemove: TButton[8]
+    Left = 344
+    Height = 28
+    Top = 96
+    Width = 96
+    Caption = 'Remove'
+    OnClick = btnRemoveClick
+    TabOrder = 5
+  end
+  object btnUp: TButton[9]
+    Left = 344
+    Height = 28
+    Top = 150
+    Width = 96
+    Caption = 'Up'
+    OnClick = btnUpClick
+    TabOrder = 6
+  end
+  object btnDown: TButton[10]
+    Left = 344
+    Height = 28
+    Top = 186
+    Width = 96
+    Caption = 'Down'
+    OnClick = btnDownClick
+    TabOrder = 7
+  end
+  object lblStrip: TLabel[11]
+    Left = 452
+    Height = 15
+    Top = 10
+    Width = 296
+    AutoSize = False
+    Caption = '&On the rail (from its first end):'
+    FocusControl = lvStrip
+    ParentColor = False
+  end
+  object lvStrip: TListView[12]
+    Left = 452
+    Height = 300
+    Top = 30
+    Width = 296
+    Anchors = [akTop, akLeft, akRight, akBottom]
+    Columns = <
+      item
+        Caption = '#'
+        Width = 40
+      end
+      item
+        Caption = 'Part number'
+        Width = 150
+      end
+      item
+        Alignment = taRightJustify
+        Caption = 'Qty'
+        Width = 64
+      end>
+    HideSelection = False
+    ReadOnly = True
+    RowSelect = True
+    TabOrder = 8
+    ViewStyle = vsReport
+    OnKeyDown = lvStripKeyDown
+    OnMouseUp = lvStripMouseUp
+    OnSelectItem = lvStripSelectItem
+  end
+  object lblTotal: TLabel[13]
+    Left = 452
+    Height = 15
+    Top = 344
+    Width = 296
+    Anchors = [akLeft, akRight, akBottom]
+    AutoSize = False
+    ParentColor = False
+  end
+  object seQty: TSpinEdit[14]
+    Left = 210
+    Height = 23
+    Top = 24
+    Width = 60
+    MaxValue = 999
+    MinValue = 1
+    OnExit = seQtyExit
+    OnKeyDown = seQtyKeyDown
+    TabOrder = 9
+    Value = 1
+    Visible = False
+  end
+end

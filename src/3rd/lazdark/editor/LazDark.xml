@@ -1,0 +1,407 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (c) 2026 Senecovian <senecovian@gmail.com> -->
+<!-- LazDark. Lazarus TColor values use $00BBGGRR notation. -->
+<CONFIG>
+  <Lazarus>
+    <ColorSchemes Version="13">
+      <Names Count="1">
+        <Item1 Value="LazDark"/>
+      </Names>
+      <Globals Version="13">
+        <SchemeLazDark>
+          <ahaDefault Foreground="$00DCDCDC" Background="$001E1E1E"/>
+          <ahaCaretColor Foreground="$00FFFFFF" Background="$00FFBE75"/>
+          <ahaLineHighlight Background="$002E2926" ForePriority="300" BackPriority="300" FramePriority="300"/>
+          <ahaLineNumber Foreground="$00A6978A"/>
+          <ahaGutter Background="$001E1E1E"/>
+          <ahaGutterSeparator Foreground="$004A413B" Background="$001E1E1E"/>
+          <ahaGutterCurrentLine Background="$002E2926"/>
+          <ahaGutterNumberCurrentLine Foreground="$00FFFFFF" Background="$002E2926"/>
+          <ahaRightMargin Foreground="$004A413B"/>
+          <ahaModifiedLine Foreground="$0093C876" FrameColor="$0075BCE3"/>
+          <ahaOverviewGutter Foreground="$00766658" Background="$00262525" FrameColor="$005B5147"/>
+          <ahaCodeFoldingTree Foreground="$00988878" Background="$001E1E1E"/>
+          <ahaCodeFoldingTreeCurrent Foreground="$00FFBE75"/>
+          <ahaSpecialVisibleChars Foreground="$00807469" ForePriority="8100" BackPriority="8100" FramePriority="8100"/>
+          <ahaFoldedCode Foreground="$00BEB1A8" Background="$003B332D" FrameColor="$00605248" ForePriority="8000" BackPriority="8000" FramePriority="8000"/>
+          <ahaFoldedCodeLine FrameColor="$004A413B" ForePriority="8000" BackPriority="8000" FramePriority="8000"/>
+          <ahaHiddenCodeLine FrameColor="$00807469" ForePriority="8000" BackPriority="8000" FramePriority="8000"/>
+          <ahaTextBlock Foreground="$00FFFFFF" Background="$00784F26" ForePriority="7000" BackPriority="7000" FramePriority="7000"/>
+          <ahaBracketMatch Foreground="$00FFFFFF" Background="$00604A33" FrameColor="$00D09B60" ForePriority="3000" BackPriority="3000" FramePriority="3000"/>
+          <ahaWordGroup FrameColor="$00B99366" ForePriority="3000" BackPriority="3000" FramePriority="3000"/>
+          <ahaHighlightWord Foreground="$00FFFFFF" Background="$004E3F30" FrameColor="$00786651" ForePriority="3000" BackPriority="3000" FramePriority="3000" MarkupAllOverviewColor="$00FFBE75"/>
+          <ahaIncrementalSearch Foreground="$00FFFFFF" Background="$00265181" FrameColor="$0071B9E7" ForePriority="4000" BackPriority="4000" FramePriority="4000"/>
+          <ahaHighlightAll Foreground="$00BEE9FF" Background="$00283E54" ForePriority="4000" BackPriority="4000" FramePriority="4000"/>
+          <ahaMouseLink Foreground="$00FFBE75" FrameColor="$00FFBE75" ForePriority="7500" BackPriority="7500" FramePriority="7500" FrameEdges="sfeBottom"/>
+          <ahaExternalLink FrameColor="$00FFBE75" ForePriority="7500" BackPriority="7500" FramePriority="7500" FrameEdges="sfeBottom"/>
+          <ahaTopInfoHint Foreground="$00DCDCDC" Background="$00322D29" FrameColor="$006A5F55" ForePriority="8500" BackPriority="8500" FramePriority="8500"/>
+          <ahaExecutionPoint Foreground="$00141C20" Background="$007AD5F5" ForePriority="500" BackPriority="500" FramePriority="500"/>
+          <ahaEnabledBreakpoint Foreground="$00FFFFFF" Background="$0034287B" ForePriority="500" BackPriority="500" FramePriority="500"/>
+          <ahaDisabledBreakpoint Foreground="$00DADAE4" Background="$00373343" ForePriority="500" BackPriority="500" FramePriority="500"/>
+          <ahaInvalidBreakpoint Foreground="$00D4D4FF" Background="$002C2756" FrameColor="$006A6AC6" ForePriority="500" BackPriority="500" FramePriority="500"/>
+          <ahaUnknownBreakpoint Foreground="$00E9D8F5" Background="$00463550" ForePriority="500" BackPriority="500" FramePriority="500"/>
+          <ahaErrorLine Foreground="$00DEDEFF" Background="$002C225A" ForePriority="500" BackPriority="500" FramePriority="500"/>
+          <ahaTemplateEditCur FrameColor="$00FFBE75" ForePriority="6000" BackPriority="6000" FramePriority="6000"/>
+          <ahaTemplateEditSync FrameColor="$00B0C94E" ForePriority="6000" BackPriority="6000" FramePriority="6000"/>
+          <ahaTemplateEditOther FrameColor="$00807469" ForePriority="6000" BackPriority="6000" FramePriority="6000"/>
+          <ahaSyncroEditCur FrameColor="$00FFBE75" ForePriority="6000" BackPriority="6000" FramePriority="6000"/>
+          <ahaSyncroEditSync FrameColor="$00B0C94E" ForePriority="6000" BackPriority="6000" FramePriority="6000"/>
+          <ahaSyncroEditOther FrameColor="$00807469" ForePriority="6000" BackPriority="6000" FramePriority="6000"/>
+          <ahaSyncroEditArea Background="$00352D24" ForePriority="2000" BackPriority="2000" FramePriority="2000"/>
+          <ahaIfDefBlockInactive Foreground="$00A6978A" ForePriority="9050" BackPriority="9050" FramePriority="9050"/>
+          <ahaIfDefBlockActive ForePriority="9000" BackPriority="9000" FramePriority="9000"/>
+          <ahaIfDefBlockTmpActive ForePriority="9000" BackPriority="9000" FramePriority="9000"/>
+          <ahaIfDefNodeInactive Foreground="$00A6978A" ForePriority="9150" BackPriority="9150" FramePriority="9150"/>
+          <ahaIfDefNodeActive ForePriority="9050" BackPriority="9050" FramePriority="9050"/>
+          <ahaIfDefNodeTmpActive ForePriority="9050" BackPriority="9050" FramePriority="9050"/>
+          <ahaIdentComplWindow Foreground="$00DCDCDC" Background="$00262525"/>
+          <ahaIdentComplWindowBorder Foreground="$006A5F55"/>
+          <ahaIdentComplRecent Foreground="$0093C876"/>
+          <ahaIdentComplWindowSelection Foreground="$00FFFFFF" Background="$00784F26"/>
+          <ahaIdentComplWindowHighlight Foreground="$0075BCE3"/>
+          <ahaIdentComplWindowEntryVar Foreground="$00FEDC9C"/>
+          <ahaIdentComplWindowEntryType Foreground="$00B0C94E"/>
+          <ahaIdentComplWindowEntryConst Foreground="$00A8CEB5"/>
+          <ahaIdentComplWindowEntryProc Foreground="$00AADCDC"/>
+          <ahaIdentComplWindowEntryFunc Foreground="$00AADCDC"/>
+          <ahaIdentComplWindowEntryMethAbstract Foreground="$00C086C5"/>
+          <ahaIdentComplWindowEntryMethodLowVis Foreground="$00BEB1A8"/>
+          <ahaIdentComplWindowEntryProp Foreground="$00FEDC9C"/>
+          <ahaIdentComplWindowEntryIdent Foreground="$00DCDCDC"/>
+          <ahaIdentComplWindowEntryLabel Foreground="$00EAB0C8"/>
+          <ahaIdentComplWindowEntryEnum Foreground="$00A8CEB5"/>
+          <ahaIdentComplWindowEntryUnit Foreground="$00B0C94E"/>
+          <ahaIdentComplWindowEntryNameSpace Foreground="$00B0C94E"/>
+          <ahaIdentComplWindowEntryText Foreground="$00DCDCDC"/>
+          <ahaIdentComplWindowEntryTempl Foreground="$00C086C5"/>
+          <ahaIdentComplWindowEntryKeyword Foreground="$00EEB56C"/>
+          <ahaIdentComplWindowEntryUnknown Foreground="$00BEB1A8"/>
+          <ahaWrapIndend FrameColor="$004A413B"/>
+          <ahaWrapEol Background="$00262525"/>
+          <ahaOutlineLevel1Color Foreground="$0075BCE3" MarkupFoldLineColor="$0075BCE3" MarkupFoldLineAlpha="92"/>
+          <ahaOutlineLevel2Color Foreground="$00C086C5" MarkupFoldLineColor="$00C086C5" MarkupFoldLineAlpha="92"/>
+          <ahaOutlineLevel3Color Foreground="$00FFBE75" MarkupFoldLineColor="$00FFBE75" MarkupFoldLineAlpha="92"/>
+          <ahaOutlineLevel4Color Foreground="$00B0C94E" MarkupFoldLineColor="$00B0C94E" MarkupFoldLineAlpha="92"/>
+          <ahaOutlineLevel5Color Foreground="$00859DD6" MarkupFoldLineColor="$00859DD6" MarkupFoldLineAlpha="92"/>
+          <ahaOutlineLevel6Color Foreground="$00EAB0C8" MarkupFoldLineColor="$00EAB0C8" MarkupFoldLineAlpha="92"/>
+          <ahaOutlineLevel7Color Foreground="$0075BCE3" MarkupFoldLineColor="$0075BCE3" MarkupFoldLineAlpha="92"/>
+          <ahaOutlineLevel8Color Foreground="$00C086C5" MarkupFoldLineColor="$00C086C5" MarkupFoldLineAlpha="92"/>
+          <ahaOutlineLevel9Color Foreground="$00FFBE75" MarkupFoldLineColor="$00FFBE75" MarkupFoldLineAlpha="92"/>
+          <ahaOutlineLevel10Color Foreground="$00B0C94E" MarkupFoldLineColor="$00B0C94E" MarkupFoldLineAlpha="92"/>
+        </SchemeLazDark>
+      </Globals>
+      <LangObjectPascal Version="13">
+        <SchemeLazDark>
+          <Assembler Foreground="$00EAB0C8"/>
+          <Case_label Foreground="$00EAB0C8"/>
+          <Comment Foreground="$0062AB78"/>
+          <Declaration_block_type Foreground="$00B0C94E"/>
+          <Declaration_block_Type_name Foreground="$00B0C94E"/>
+          <Declaration_block_Var_Conts_name Foreground="$00FEDC9C"/>
+          <Directive Foreground="$00C086C5"/>
+          <Generic_param_constraint Foreground="$00B0C94E"/>
+          <Generic_param_name Foreground="$00B0C94E"/>
+          <Goto_Label Foreground="$00EAB0C8"/>
+          <IDE_Directive Foreground="$00C086C5"/>
+          <Identifier Foreground="$00DCDCDC"/>
+          <Modifier Foreground="$00C086C5"/>
+          <Number Foreground="$00A8CEB5"/>
+          <PasDoc_Keyword Foreground="$00EAB0C8"/>
+          <PasDoc_Symbol Foreground="$00EAB0C8"/>
+          <PasDoc_Unknown Foreground="$008383FF"/>
+          <Procedure_header_name Foreground="$00AADCDC"/>
+          <Procedure_header_param_name Foreground="$00FEDC9C"/>
+          <Procedure_header_result Foreground="$00B0C94E"/>
+          <Procedure_header_type Foreground="$00B0C94E"/>
+          <Property_name Foreground="$00FEDC9C"/>
+          <Reserved_word Foreground="$00D69C56"/>
+          <Specialize_param Foreground="$00B0C94E"/>
+          <String Foreground="$00859DD6"/>
+          <String_Caret Foreground="$0083BFE6"/>
+          <String_Hash Foreground="$0083BFE6"/>
+          <Structure_member Foreground="$00FEDC9C"/>
+          <Symbol Foreground="$00D4D4D4"/>
+          <NestedRoundBracket_0 Foreground="$0075BCE3"/>
+          <NestedRoundBracket_1 Foreground="$00EAB0C8"/>
+          <NestedRoundBracket_2 Foreground="$00FFBE75"/>
+          <NestedRoundBracket_3 Foreground="$0075BCE3"/>
+          <NestedRoundBracket_4 Foreground="$00EAB0C8"/>
+          <NestedRoundBracket_5 Foreground="$00FFBE75"/>
+          <NestedRoundBracket_6 Foreground="$0075BCE3"/>
+          <NestedRoundBracket_7 Foreground="$00EAB0C8"/>
+          <NestedRoundBracket_8 Foreground="$00FFBE75"/>
+          <NestedRoundBracket_9 Foreground="$0075BCE3"/>
+          <CustomToken_0 Foreground="$00C086C5" CustomWordTokenKind="tkKey" CustomWords="if&#10;then&#10;else&#10;case&#10;of&#10;for&#10;to&#10;downto&#10;do&#10;while&#10;repeat&#10;until&#10;with&#10;try&#10;except&#10;finally&#10;raise&#10;on&#10;goto&#10;in"/>
+          <CustomToken_1 Foreground="$00C086C5" CustomWordTokenKind="tkIdentifier" CustomWords="exit&#10;break&#10;continue"/>
+          <CustomToken_2 Foreground="$00D69C56" CustomWordTokenKind="tkIdentifier" CustomWords="true&#10;false&#10;nil&#10;self&#10;result&#10;inherited"/>
+          <CustomToken_3 Foreground="$00B0C94E" CustomWordTokenKind="tkIdentifier" CustomWords="boolean&#10;byte&#10;char&#10;currency&#10;double&#10;extended&#10;integer&#10;int64&#10;longint&#10;longword&#10;nativeint&#10;nativeuint&#10;pointer&#10;cardinal&#10;real&#10;shortint&#10;single&#10;smallint&#10;string&#10;ansistring&#10;unicodestring&#10;widestring&#10;tdatetime&#10;tdate&#10;ttime&#10;tobject&#10;word&#10;qword&#10;ptrint&#10;ptruint&#10;sizeint&#10;sizeuint"/>
+        </SchemeLazDark>
+      </LangObjectPascal>
+      <LangHTML_document Version="13">
+        <SchemeLazDark>
+          <Asp Foreground="$00C086C5"/>
+          <CDATA Foreground="$00859DD6"/>
+          <Comment Foreground="$0062AB78"/>
+          <DOCTYPE Foreground="$00C086C5"/>
+          <Escape_ampersand Foreground="$0083BFE6"/>
+          <Identifier Foreground="$00FEDC9C"/>
+          <Reserved_word Foreground="$00EEB56C"/>
+          <Symbol Foreground="$00D4D4D4"/>
+          <Text Foreground="$00DCDCDC"/>
+          <Unknown_word Foreground="$00BEB1A8"/>
+          <Value Foreground="$00859DD6"/>
+        </SchemeLazDark>
+      </LangHTML_document>
+      <LangC__ Version="13">
+        <SchemeLazDark>
+          <Assembler Foreground="$00EAB0C8"/>
+          <Comment Foreground="$0062AB78"/>
+          <Identifier Foreground="$00DCDCDC"/>
+          <Illegal_char Foreground="$008383FF"/>
+          <Number Foreground="$00A8CEB5"/>
+          <Preprocessor Foreground="$00C086C5"/>
+          <Reserved_word Foreground="$00D69C56"/>
+          <String Foreground="$00859DD6"/>
+          <Symbol Foreground="$00D4D4D4"/>
+        </SchemeLazDark>
+      </LangC__>
+      <LangXML_document Version="13">
+        <SchemeLazDark>
+          <Attribute_Name Foreground="$00FEDC9C"/>
+          <Attribute_Value Foreground="$00859DD6"/>
+          <CDATA_Section Foreground="$00859DD6"/>
+          <Comment Foreground="$0062AB78"/>
+          <Comment_Symbol Foreground="$0062AB78"/>
+          <DOCTYPE_Section Foreground="$00C086C5"/>
+          <Element_Name Foreground="$00EEB56C"/>
+          <Entity_Reference Foreground="$0083BFE6"/>
+          <Namespace_Attribute_Name Foreground="$00FEDC9C"/>
+          <Namespace_Attribute_Value Foreground="$00859DD6"/>
+          <Namespace_Colon Foreground="$00D4D4D4"/>
+          <Namespace_Ident_Definition Foreground="$00EEB56C"/>
+          <Namespace_Ident_Prefix Foreground="$00B0C94E"/>
+          <Processing_Instruction Foreground="$00C086C5"/>
+          <Processing_Instruction_Symbol Foreground="$00D4D4D4"/>
+          <Symbol Foreground="$00D4D4D4"/>
+          <Text Foreground="$00DCDCDC"/>
+        </SchemeLazDark>
+      </LangXML_document>
+      <LangLazarus_Form_definition Version="13">
+        <SchemeLazDark>
+          <Comment Foreground="$0062AB78"/>
+          <Identifier Foreground="$00FEDC9C"/>
+          <Key Foreground="$00D69C56"/>
+          <Number Foreground="$00A8CEB5"/>
+          <String Foreground="$00859DD6"/>
+          <Symbol Foreground="$00D4D4D4"/>
+        </SchemeLazDark>
+      </LangLazarus_Form_definition>
+      <LangPerl Version="13">
+        <SchemeLazDark>
+          <Comment Foreground="$0062AB78"/>
+          <Identifier Foreground="$00DCDCDC"/>
+          <Illegal_char Foreground="$008383FF"/>
+          <Number Foreground="$00A8CEB5"/>
+          <Operator Foreground="$00D4D4D4"/>
+          <Pragma Foreground="$00C086C5"/>
+          <Reserved_word Foreground="$00D69C56"/>
+          <String Foreground="$00859DD6"/>
+          <Symbol Foreground="$00D4D4D4"/>
+          <Variable Foreground="$00FEDC9C"/>
+        </SchemeLazDark>
+      </LangPerl>
+      <LangJava Version="13">
+        <SchemeLazDark>
+          <Annotation Foreground="$00C086C5"/>
+          <Comment Foreground="$0062AB78"/>
+          <Documentation Foreground="$0062AB78"/>
+          <Identifier Foreground="$00DCDCDC"/>
+          <Invalid_symbol Foreground="$008383FF"/>
+          <Number Foreground="$00A8CEB5"/>
+          <Reserved_word Foreground="$00D69C56"/>
+          <String Foreground="$00859DD6"/>
+          <Symbol Foreground="$00D4D4D4"/>
+        </SchemeLazDark>
+      </LangJava>
+      <LangUNIX_Shell_Script Version="13">
+        <SchemeLazDark>
+          <Comment Foreground="$0062AB78"/>
+          <Identifier Foreground="$00DCDCDC"/>
+          <Number Foreground="$00A8CEB5"/>
+          <Reserved_word Foreground="$00D69C56"/>
+          <Second_reserved_word Foreground="$00D69C56"/>
+          <String Foreground="$00859DD6"/>
+          <Symbol Foreground="$00D4D4D4"/>
+          <Unknown_word Foreground="$00BEB1A8"/>
+          <Variable Foreground="$00FEDC9C"/>
+        </SchemeLazDark>
+      </LangUNIX_Shell_Script>
+      <LangPython Version="13">
+        <SchemeLazDark>
+          <Comment Foreground="$0062AB78"/>
+          <Documentation Foreground="$0062AB78"/>
+          <Float Foreground="$00A8CEB5"/>
+          <Hexadecimal Foreground="$00A8CEB5"/>
+          <Identifier Foreground="$00DCDCDC"/>
+          <Non_reserved_keyword Foreground="$00C086C5"/>
+          <Number Foreground="$00A8CEB5"/>
+          <Octal Foreground="$00A8CEB5"/>
+          <Reserved_word Foreground="$00D69C56"/>
+          <String Foreground="$00859DD6"/>
+          <Symbol Foreground="$00D4D4D4"/>
+          <SyntaxError Foreground="$008383FF"/>
+          <System_functions_and_variables Foreground="$00AADCDC"/>
+        </SchemeLazDark>
+      </LangPython>
+      <LangPHP Version="13">
+        <SchemeLazDark>
+          <Comment Foreground="$0062AB78"/>
+          <Identifier Foreground="$00DCDCDC"/>
+          <Invalid_symbol Foreground="$008383FF"/>
+          <Number Foreground="$00A8CEB5"/>
+          <Reserved_word Foreground="$00D69C56"/>
+          <String Foreground="$00859DD6"/>
+          <Symbol Foreground="$00D4D4D4"/>
+          <Variable Foreground="$00FEDC9C"/>
+        </SchemeLazDark>
+      </LangPHP>
+      <LangSQL Version="13">
+        <SchemeLazDark>
+          <Charset Foreground="$00B0C94E"/>
+          <ClientKeyword Foreground="$00D69C56"/>
+          <Collation Foreground="$00B0C94E"/>
+          <Comment Foreground="$0062AB78"/>
+          <Data_type Foreground="$00B0C94E"/>
+          <Default_packages Foreground="$00B0C94E"/>
+          <Exception Foreground="$008383FF"/>
+          <Function Foreground="$00AADCDC"/>
+          <Identifier Foreground="$00DCDCDC"/>
+          <Number Foreground="$00A8CEB5"/>
+          <Reserved_word Foreground="$00D69C56"/>
+          <Reserved_word__PL_SQL_ Foreground="$00D69C56"/>
+          <SQL_Plus_command Foreground="$00C086C5"/>
+          <String Foreground="$00859DD6"/>
+          <Symbol Foreground="$00D4D4D4"/>
+          <Table_Name Foreground="$00B0C94E"/>
+          <Variable Foreground="$00FEDC9C"/>
+        </SchemeLazDark>
+      </LangSQL>
+      <LangCascading_style_sheets Version="13">
+        <SchemeLazDark>
+          <Comment Foreground="$0062AB78"/>
+          <Identifier Foreground="$00DCDCDC"/>
+          <Key Foreground="$00D69C56"/>
+          <Measurement_unit Foreground="$00A8CEB5"/>
+          <Number Foreground="$00A8CEB5"/>
+          <Selector Foreground="$00B0C94E"/>
+          <String Foreground="$00859DD6"/>
+          <Symbol Foreground="$00D4D4D4"/>
+        </SchemeLazDark>
+      </LangCascading_style_sheets>
+      <LangJavascript Version="13">
+        <SchemeLazDark>
+          <Brackets Foreground="$00D4D4D4"/>
+          <Comment Foreground="$0062AB78"/>
+          <Event Foreground="$00FEDC9C"/>
+          <Identifier Foreground="$00DCDCDC"/>
+          <Non_reserved_keyword Foreground="$00C086C5"/>
+          <Number Foreground="$00A8CEB5"/>
+          <Reserved_word Foreground="$00D69C56"/>
+          <String Foreground="$00859DD6"/>
+          <Symbol Foreground="$00D4D4D4"/>
+        </SchemeLazDark>
+      </LangJavascript>
+      <LangDiff_File Version="13">
+        <SchemeLazDark>
+          <Diff_Added_line Foreground="$00AFE6A8" Background="$002A3918"/>
+          <Diff_Removed_Line Foreground="$00AFAFFF" Background="$002B2648"/>
+          <Diff_Changed_Line Foreground="$0091D5FF" Background="$00203240"/>
+          <Diff_Context_Line Foreground="$00DCDCDC"/>
+          <Diff_New_File Foreground="$0093C876"/>
+          <Diff_Original_File Foreground="$008383FF"/>
+          <Diff_Chunk_Line_Counts Foreground="$00FEDC9C" Background="$004B3419"/>
+          <Diff_Chunk_Marker Foreground="$00FEDC9C" Background="$004B3419"/>
+          <Diff_Chunk_New_Line_Count Foreground="$00FEDC9C" Background="$004B3419"/>
+          <Diff_Chunk_Original_Line_Count Foreground="$00FEDC9C" Background="$004B3419"/>
+        </SchemeLazDark>
+      </LangDiff_File>
+      <LangMS_DOS_batch_language Version="13">
+        <SchemeLazDark>
+          <Comment Foreground="$0062AB78"/>
+          <Identifier Foreground="$00DCDCDC"/>
+          <Key Foreground="$00D69C56"/>
+          <Number Foreground="$00A8CEB5"/>
+          <Variable Foreground="$00FEDC9C"/>
+        </SchemeLazDark>
+      </LangMS_DOS_batch_language>
+      <LangINI_file Version="13">
+        <SchemeLazDark>
+          <Comment Foreground="$0062AB78"/>
+          <Key Foreground="$00D69C56"/>
+          <Number Foreground="$00A8CEB5"/>
+          <Section Foreground="$00EEB56C"/>
+          <String Foreground="$00859DD6"/>
+          <Symbol Foreground="$00D4D4D4"/>
+          <Text Foreground="$00DCDCDC"/>
+        </SchemeLazDark>
+      </LangINI_file>
+      <Langpo_language_files Version="13">
+        <SchemeLazDark>
+          <Comment Foreground="$0062AB78"/>
+          <Flags Foreground="$00C086C5"/>
+          <Identifier Foreground="$00DCDCDC"/>
+          <Key Foreground="$00D69C56"/>
+          <Previous_value Foreground="$00BEB1A8"/>
+          <String Foreground="$00859DD6"/>
+          <Text Foreground="$00DCDCDC"/>
+        </SchemeLazDark>
+      </Langpo_language_files>
+      <LangPike Version="13">
+        <SchemeLazDark>
+          <Annotation Foreground="$00C086C5"/>
+          <Comment Foreground="$0062AB78"/>
+          <Documentation Foreground="$0062AB78"/>
+          <Identifier Foreground="$00DCDCDC"/>
+          <Invalid_symbol Foreground="$008383FF"/>
+          <Number Foreground="$00A8CEB5"/>
+          <Reserved_word Foreground="$00D69C56"/>
+          <String Foreground="$00859DD6"/>
+          <Symbol Foreground="$00D4D4D4"/>
+        </SchemeLazDark>
+      </LangPike>
+      <LangMarkdown Version="13">
+        <SchemeLazDark>
+          <BlockQuote Foreground="$00BEB1A8"/>
+          <Bold Foreground="$00DCDCDC" Style="fsBold"/>
+          <CodeBlock Foreground="$00859DD6"/>
+          <CodeInline Foreground="$00859DD6"/>
+          <Header Foreground="$00EEB56C" Style="fsBold"/>
+          <Italic Foreground="$00DCDCDC" Style="fsItalic"/>
+          <Link Foreground="$00FFBE75" Style="fsUnderline"/>
+          <List Foreground="$00FFBE75"/>
+          <Text Foreground="$00DCDCDC"/>
+        </SchemeLazDark>
+      </LangMarkdown>
+      <LangWatches_Locals Version="13">
+        <SchemeLazDark>
+          <!-- Watches use the IDE's own window background. -->
+          <WatchValueDisabled Foreground="clGrayText"/>
+          <WatchValueEllipsis Foreground="clWindowText"/>
+          <WatchValueError Foreground="$005542D8"/>
+          <WatchValueEval Foreground="clWindowText"/>
+          <WatchValueFoundStackFrame Foreground="$007F8518"/>
+          <WatchValueShadowLast Foreground="clWindowText" ForeAlpha="128"/>
+          <WatchValueUnknown Foreground="clGrayText"/>
+        </SchemeLazDark>
+      </LangWatches_Locals>
+      <LangDisassembler_Window Version="13">
+        <SchemeLazDark>
+          <ahaDefault Foreground="$00DCDCDC" Background="$001E1E1E" UseSchemeGlobals="False"/>
+          <ahaAsmSourceFunc Foreground="$00AADCDC"/>
+          <ahaAsmSourceLine Foreground="$0062AB78"/>
+          <ahaAsmLinkTarget Foreground="$00FFBE75"/>
+        </SchemeLazDark>
+      </LangDisassembler_Window>
+    </ColorSchemes>
+  </Lazarus>
+</CONFIG>

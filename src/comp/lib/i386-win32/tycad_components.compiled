@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CONFIG>
+  <Lazarus Version="4.8"/>
+  <Compiler Value="C:\lazarus\fpc\3.2.2\bin\x86_64-win64\fpc.exe" Date="1556502373"/>
+  <Params Value="-Twin32 -Pi386 -MObjFPC -Scghi -O1 -g -gl -l -vewnhibq &quot;-FuQ:\Lazarus Projects\TyCAD\src\comp\&quot; -FuC:\lazarus\packager\units\i386-win32 -FuC:\lazarus\components\lazutils\lib\i386-win32 -FuC:\lazarus\components\freetype\lib\i386-win32 -FuC:\lazarus\lcl\units\i386-win32 &quot;-FUQ:\Lazarus Projects\TyCAD\src\comp\lib\i386-win32\&quot; tycad_components.pas"/>
+</CONFIG>

@@ -1,0 +1,172 @@
+inherited frmPageSetup: TfrmPageSetup
+  Left = 827
+  Height = 433
+  Top = 299
+  Width = 584
+  BorderIcons = [biSystemMenu]
+  BorderStyle = bsSingle
+  Caption = 'Page Setup'
+  ClientHeight = 433
+  ClientWidth = 584
+  Position = poOwnerFormCenter
+  OnCloseQuery = FormCloseQuery
+  OnCreate = FormCreate
+  inherited pnlButtons: TPanel
+    Height = 46
+    Top = 387
+    Width = 584
+    ClientHeight = 42
+    ClientWidth = 580
+    TabOrder = 8
+    inherited btnOK: TButton
+      Default = True
+      Left = 380
+      Height = 26
+      Top = 6
+      Width = 82
+    end
+    inherited btnCancel: TButton
+      Height = 26
+      Top = 6
+      Width = 82
+    end
+    inherited btnApply: TButton
+      Left = 281
+      Height = 26
+      Top = 6
+      Width = 82
+    end
+  end
+  object Label1: TLabel[1]
+    Left = 13
+    Height = 15
+    Top = 13
+    Width = 69
+    Caption = 'Paper family:'
+  end
+  object cbFamily: TComboBox[2]
+    Left = 26
+    Height = 23
+    Hint = 'The family of paper sizes'
+    Top = 32
+    Width = 160
+    ItemHeight = 15
+    Style = csDropDownList
+    TabOrder = 0
+    OnChange = FamilyChange
+  end
+  object Label2: TLabel[3]
+    Left = 13
+    Height = 15
+    Top = 64
+    Width = 55
+    Caption = 'Paper size:'
+  end
+  object lbPapers: TListBox[4]
+    Left = 26
+    Height = 291
+    Hint = 'The paper sizes of the family'
+    Top = 83
+    Width = 360
+    ItemHeight = 0
+    TabOrder = 1
+    OnSelectionChange = PaperSelect
+  end
+  object rgOrient: TRadioGroup[5]
+    Left = 410
+    Height = 83
+    Hint = 'Landscape or portrait'
+    Top = 8
+    Width = 160
+    AutoFill = True
+    Caption = 'Orientation'
+    ChildSizing.LeftRightSpacing = 6
+    ChildSizing.EnlargeHorizontal = crsHomogenousChildResize
+    ChildSizing.EnlargeVertical = crsHomogenousChildResize
+    ChildSizing.ShrinkHorizontal = crsScaleChilds
+    ChildSizing.ShrinkVertical = crsScaleChilds
+    ChildSizing.Layout = cclLeftToRightThenTopToBottom
+    ChildSizing.ControlsPerLine = 1
+    ClientHeight = 63
+    ClientWidth = 156
+    ItemIndex = 0
+    Items.Strings = (
+      'Landscape'
+      'Portrait'
+    )
+    TabOrder = 2
+    OnClick = OrientChange
+  end
+  object Label3: TLabel[6]
+    Left = 410
+    Height = 15
+    Top = 104
+    Width = 68
+    Caption = 'Width (mm):'
+  end
+  object edWidth: TEdit[7]
+    Left = 410
+    Height = 23
+    Hint = 'The width of the page, in millimetres'
+    Top = 123
+    Width = 96
+    TabOrder = 3
+    Text = 'edWidth'
+    OnChange = SizeEdited
+  end
+  object Label4: TLabel[8]
+    Left = 410
+    Height = 15
+    Top = 155
+    Width = 72
+    Caption = 'Height (mm):'
+  end
+  object edHeight: TEdit[9]
+    Left = 410
+    Height = 23
+    Hint = 'The height of the page, in millimetres'
+    Top = 175
+    Width = 96
+    TabOrder = 4
+    Text = 'edHeight'
+    OnChange = SizeEdited
+  end
+  object cbAllSheets: TCheckBox[10]
+    Left = 410
+    Height = 19
+    Hint = 'Use this page for every sheet of the design'
+    Top = 213
+    Width = 106
+    Caption = 'Use for all sheets'
+    TabOrder = 5
+  end
+  object lbInfo: TLabel[11]
+    Left = 410
+    Height = 64
+    Top = 239
+    Width = 160
+    AutoSize = False
+    Caption = 'lbInfo'
+    WordWrap = True
+  end
+  object btnPrinterPaper: TButton[12]
+    Left = 410
+    Height = 29
+    Hint = 'Take the page size from the printer'
+    Top = 311
+    Width = 160
+    Caption = 'Printer &Paper'
+    TabOrder = 6
+    OnClick = btnPrinterPaperClick
+  end
+  object btnPrinterSetup: TButton[13]
+    Left = 410
+    Height = 29
+    Hint = 'Choose the printer paper in the printer settings and use it'
+    Top = 346
+    Width = 160
+    Caption = 'Printer &Setup...'
+    TabOrder = 7
+    OnClick = btnPrinterSetupClick
+  end
+end

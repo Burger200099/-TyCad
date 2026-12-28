@@ -1,0 +1,40 @@
+inherited fmPropCloudRect: TfmPropCloudRect
+  Height = 111
+  Width = 247
+  ClientHeight = 111
+  ClientWidth = 247
+  DesignLeft = 581
+  DesignTop = 336
+  inherited lbCaption: TLabel
+    Top = 96
+    Width = 247
+    Caption = 'Cloud'
+  end
+  inherited cbWireType: TComboBox
+    Left = 96
+  end
+  inherited cbAngle: TComboBox
+    Width = 109
+    TabOrder = 3
+    Visible = False
+  end
+  object fseScallop: TFloatSpinEdit[6]
+    Left = 148
+    Height = 28
+    Top = 44
+    Width = 86
+    Alignment = taCenter
+    AutoSize = False
+    DecimalPlaces = 3
+    Font.Height = -17
+    ParentFont = False
+    TabOrder = 2
+  end
+  object lbScallop: TLabel[7]
+    Left = 96
+    Height = 15
+    Top = 52
+    Width = 41
+    Caption = 'Scallop:'
+  end
+end

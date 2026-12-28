@@ -1,0 +1,9 @@
+object frmBase: TfrmBase
+  Left = 400
+  Height = 300
+  Top = 300
+  Width = 400
+  ClientHeight = 300
+  ClientWidth = 400
+  LCLVersion = '4.8.0.0'
+end

@@ -1,0 +1,2474 @@
+object frmMain: TfrmMain
+  Left = 1063
+  Height = 478
+  Top = 355
+  Width = 1160
+  Caption = 'frmMain'
+  ClientHeight = 478
+  ClientWidth = 1160
+  Menu = mMain
+  Position = poScreenCenter
+  LCLVersion = '4.8.0.0'
+  OnActivate = FormActivate
+  OnCloseQuery = FormCloseQuery
+  OnCreate = FormCreate
+  OnKeyDown = FormKeyDown
+  OnResize = FormResize
+  object sbMainBar: TStatusBar
+    Left = 0
+    Height = 23
+    Hint = 'Messages, the position of the pointer and the grid settings'
+    Top = 455
+    Width = 1160
+    Panels = <    
+      item
+        Text = 'Ready'
+        Width = 40
+      end    
+      item
+        Text = 'WxH'
+        Width = 40
+      end    
+      item
+        Alignment = taRightJustify
+        Text = 'Paper'
+        Width = 40
+      end    
+      item
+        Alignment = taCenter
+        Text = 'center blank'
+        Width = 200
+      end    
+      item
+        Alignment = taRightJustify
+        Text = 'Zoom'
+        Width = 48
+      end    
+      item
+        Alignment = taRightJustify
+        Bevel = pbNone
+        Text = 'spacer'
+        Width = 40
+      end>
+    SimplePanel = False
+  end
+  object pnlPosition: TPanel
+    Left = 0
+    Height = 32
+    Top = 423
+    Width = 1160
+    Align = alBottom
+    BevelOuter = bvNone
+    BorderStyle = bsSingle
+    ClientHeight = 32
+    ClientWidth = 1160
+    TabOrder = 3
+    Visible = False
+    object lbZoomPct: TLabel
+      Left = 4
+      Height = 20
+      Hint = 'The zoom (100% is one pixel to each 0.2 mm unit)'
+      Top = 6
+      Width = 32
+      AutoSize = False
+      Layout = tlCenter
+      ParentColor = False
+      ParentShowHint = False
+      ShowHint = True
+    end
+    object lblPosition: TLabel
+      Left = 40
+      Height = 20
+      Hint = 'Where the pointer is (snapped to the grid, from the origin)'
+      Top = 6
+      Width = 168
+      Alignment = taRightJustify
+      AutoSize = False
+      Caption = ' '
+      Layout = tlCenter
+      ParentColor = False
+      ParentShowHint = False
+      ShowHint = True
+    end
+    object sbPosSnap: TSpeedButton
+      Left = 220
+      Height = 26
+      Hint = 'Snap to the grid'
+      Top = 1
+      Width = 72
+      AllowAllUp = True
+      Caption = 'Snap'
+      Flat = True
+      GroupIndex = 4
+      ShowHint = True
+      ParentShowHint = False
+      OnClick = DoToggleSnap
+    end
+    object sbPosGridSize: TSpeedButton
+      Left = 298
+      Height = 26
+      Hint = 'Change to the next standard grid size'
+      Top = 1
+      Width = 96
+      Caption = 'Grid size'
+      Flat = True
+      ShowHint = True
+      ParentShowHint = False
+      OnClick = DoToggleGridSize
+    end
+    object edPosGrid: TEdit
+      Left = 400
+      Height = 23
+      Hint = 'The grid size'
+      Top = 3
+      Width = 64
+      ReadOnly = True
+      TabStop = False
+      TabOrder = 0
+    end
+    object lblPosUnits: TLabel
+      Left = 470
+      Height = 15
+      Top = 7
+      Width = 31
+      Caption = '.1mm'
+      ParentColor = False
+    end
+  end
+  object pnlLeft: TPanel
+    Left = 0
+    Height = 257
+    Top = 166
+    Width = 220
+    Align = alLeft
+    Caption = 'Left'
+    ClientHeight = 257
+    ClientWidth = 220
+    TabOrder = 1
+    OnClick = pnlLeftClick
+    inline frameLibraryPanel: TfrLibraryPanel
+      Left = 1
+      Height = 255
+      Top = 1
+      Width = 218
+      Align = alClient
+      ClientHeight = 255
+      ClientWidth = 218
+      inherited lbCaption: TLabel
+        Width = 218
+      end
+      inherited edFilter: TEdit
+        Width = 218
+      end
+      inherited pbPreview: TPaintBox
+        Top = 119
+        Width = 218
+      end
+      inherited Splitter1: TSplitter
+        Top = 114
+        Width = 218
+      end
+      inherited tvLib: TTreeView
+        Height = 76
+        Width = 218
+      end
+    end
+  end
+  object pnlMain: TPanel
+    Left = 225
+    Height = 257
+    Top = 166
+    Width = 935
+    Align = alClient
+    Caption = 'Center'
+    ClientHeight = 257
+    ClientWidth = 935
+    TabOrder = 2
+    OnClick = pnlMainClick
+    object tcSheetTabs: TTabControl
+      Left = 1
+      Height = 26
+      Top = 230
+      Width = 933
+      Images = frmSharedControls.ilSheetTabs
+      OnChange = SheetTabChange
+      OnGetImageIndex = SheetTabImage
+      TabPosition = tpBottom
+      Align = alBottom
+      Font.Height = -16
+      Options = [nboShowAddTabButton]
+      ParentFont = False
+      PopupMenu = pmSheetTabs
+      TabOrder = 0
+      OnMouseDown = tcSheetTabsMouseDown
+    end
+  end
+  object Splitter1: TSplitter
+    Left = 220
+    Height = 257
+    Hint = 'Drag to change the size of the panel'
+    Top = 166
+    Width = 5
+  end
+  object FRibbon: TPageControl
+    Left = 0
+    Height = 140
+    Hint = 'The toolbars'
+    Top = 26
+    Width = 1160
+    ActivePage = FTabDraw
+    Align = alTop
+    Images = frmSharedControls.ilSpeedBtn
+    TabIndex = 3
+    TabOrder = 4
+    OnChange = RibbonPageChange
+    object FTabHome: TTabSheet
+      Caption = 'Home'
+      ClientHeight = 97
+      ClientWidth = 1152
+      object rpHomeFile: TPanel
+        Left = 0
+        Height = 97
+        Top = 0
+        Width = 210
+        Align = alLeft
+        BevelOuter = bvNone
+        ClientHeight = 97
+        ClientWidth = 210
+        TabOrder = 0
+        object lbHomeFile: TLabel
+          Left = 0
+          Height = 15
+          Top = 82
+          Width = 210
+          Align = alBottom
+          Alignment = taCenter
+          Caption = 'File'
+        end
+        object sbHomeFileNew: TSpeedButton
+          Left = 4
+          Height = 32
+          Hint = 'New Document (Ctrl+N)'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 0
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoNew
+        end
+        object sbHomeFileOpen: TSpeedButton
+          Left = 4
+          Height = 32
+          Hint = 'Open Document (Ctrl+O)'
+          Top = 45
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 1
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoOpen
+        end
+        object sbHomeFileSave: TSpeedButton
+          Left = 45
+          Height = 32
+          Hint = 'Save Document (Ctrl+S)'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 2
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoSave
+        end
+        object sbHomeFileNew1: TSpeedButton
+          Left = 83
+          Height = 32
+          Hint = 'Save the document under another name'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 3
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoSaveAs
+        end
+        object sbHomeFileSaveAll: TSpeedButton
+          Left = 83
+          Height = 32
+          Hint = 'Save every design that has unsaved changes (Ctrl+Shift+S)'
+          Top = 45
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 33
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoSaveAll
+        end
+        object sbHomeFilePrint: TSpeedButton
+          Left = 134
+          Height = 32
+          Hint = 'Print the design (Ctrl+P)'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 36
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoPrint
+        end
+        object Panel1: TPanel
+          Left = 122
+          Height = 66
+          Top = 4
+          Width = 2
+          TabOrder = 0
+        end
+        object sbHomeFilePageSetup: TSpeedButton
+          Left = 136
+          Height = 32
+          Hint = 'Paper size and orientation of this sheet'
+          Top = 45
+          Width = 29
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 38
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoPageSetup
+        end
+        object sbHomeFilePrintPreview: TSpeedButton
+          Left = 173
+          Height = 32
+          Hint = 'See the pages the design will print on'
+          Top = 4
+          Width = 29
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 37
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoPrintPreview
+        end
+        object sbHomeFilePrintSetup: TSpeedButton
+          Left = 173
+          Height = 32
+          Hint = 'Choose the printer and its settings'
+          Top = 45
+          Width = 29
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 39
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoPrintSetup
+        end
+      end
+      object rpSep1: TPanel
+        Left = 446
+        Height = 97
+        Top = 0
+        Width = 2
+        Align = alLeft
+        TabOrder = 1
+      end
+      object rpHomeEdit: TPanel
+        Left = 448
+        Height = 97
+        Top = 0
+        Width = 211
+        Align = alLeft
+        BevelOuter = bvNone
+        ClientHeight = 97
+        ClientWidth = 211
+        TabOrder = 2
+        object lbHomeEdit: TLabel
+          Left = 0
+          Height = 15
+          Top = 82
+          Width = 211
+          Align = alBottom
+          Alignment = taCenter
+          Caption = 'Edit'
+        end
+        object sbHomeEditUndo: TSpeedButton
+          Left = 96
+          Height = 32
+          Hint = 'Undo (Ctrl+Z)'
+          Top = 4
+          Width = 70
+          Alignment = taLeftJustify
+          Caption = ' Undo'
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 4
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoUndo
+        end
+        object sbHomeEditRedo: TSpeedButton
+          Left = 96
+          Height = 32
+          Hint = 'Redo (Ctrl+Y)'
+          Top = 45
+          Width = 70
+          Alignment = taLeftJustify
+          Caption = 'Redo'
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 5
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoRedo
+        end
+        object sbHomeEditDelete: TSpeedButton
+          Left = 173
+          Height = 32
+          Hint = 'Delete the selection (Del)'
+          Top = 4
+          Width = 32
+          Alignment = taLeftJustify
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 6
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoDelete
+        end
+        object sbHomeEditCut: TSpeedButton
+          Left = 13
+          Height = 32
+          Hint = 'Cut Selection (Ctrl+X)'
+          Top = 4
+          Width = 32
+          Alignment = taLeftJustify
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 7
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoCut
+        end
+        object sbHomeEditCopy: TSpeedButton
+          Left = 51
+          Height = 32
+          Hint = 'Copy Selection (Ctrl+C)'
+          Top = 4
+          Width = 32
+          Alignment = taLeftJustify
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 8
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoCopy
+        end
+        object sbHomeEditPaste: TSpeedButton
+          Left = 13
+          Height = 32
+          Hint = 'Paste Clipboard (Ctrl+V)'
+          Top = 45
+          Width = 32
+          Alignment = taLeftJustify
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 9
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoPaste
+        end
+        object sbHomeEditDupe: TSpeedButton
+          Left = 51
+          Height = 32
+          Hint = 'Duplicate Selection'
+          Top = 45
+          Width = 32
+          Alignment = taLeftJustify
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 10
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoDuplicate
+        end
+      end
+      object rpSep2: TPanel
+        Left = 659
+        Height = 97
+        Top = 0
+        Width = 2
+        Align = alLeft
+        TabOrder = 3
+      end
+      object rpHomeSelection: TPanel
+        Left = 661
+        Height = 97
+        Top = 0
+        Width = 307
+        Align = alLeft
+        BevelOuter = bvNone
+        ClientHeight = 97
+        ClientWidth = 307
+        TabOrder = 4
+        object lbHomeSelection: TLabel
+          Left = 0
+          Height = 15
+          Top = 82
+          Width = 307
+          Align = alBottom
+          Alignment = taCenter
+          Caption = 'Selection'
+        end
+        object sbHomeSelectOne: TSpeedButton
+          Left = 13
+          Height = 32
+          Hint = 'Select objects (Esc)'
+          Top = 4
+          Width = 75
+          Caption = ' Select'
+          Flat = True
+          GroupIndex = 8
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 11
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbHomeSelectAll: TSpeedButton
+          Left = 96
+          Height = 32
+          Hint = 'Select everything (Ctrl+A)'
+          Top = 4
+          Width = 88
+          Caption = 'Select All'
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 17
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoSelectAll
+        end
+        object sbHomeSelectRLeft: TSpeedButton
+          Left = 13
+          Height = 32
+          Hint = 'Rotate the selection left (Ctrl+L)'
+          Top = 45
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 15
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoRotateLeft
+        end
+        object sbHomeSelectRRight: TSpeedButton
+          Left = 51
+          Height = 32
+          Hint = 'Rotate the selection right (Ctrl+R)'
+          Top = 45
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 16
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoRotateRight
+        end
+        object sbHomeSelectFlip: TSpeedButton
+          Left = 96
+          Height = 32
+          Hint = 'Flip the selection left to right'
+          Top = 45
+          Width = 62
+          Caption = 'Flip'
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 14
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoFlip
+        end
+        object sbHomeSelectBackward: TSpeedButton
+          Left = 192
+          Height = 32
+          Hint = 'Send the selection to the back'
+          Top = 45
+          Width = 102
+          Alignment = taLeftJustify
+          Caption = 'Send to Back'
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 12
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoSendToBack
+        end
+        object sbHomeSelectForward: TSpeedButton
+          Left = 192
+          Height = 32
+          Hint = 'Bring the selection to the front'
+          Top = 4
+          Width = 109
+          Caption = 'Bring to Front'
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 13
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoBringToFront
+        end
+      end
+      object rpSheetDoc: TPanel
+        Left = 212
+        Height = 97
+        Top = 0
+        Width = 234
+        Align = alLeft
+        BevelOuter = bvNone
+        ClientHeight = 97
+        ClientWidth = 234
+        TabOrder = 5
+        object lbSheetDoc: TLabel
+          Left = 0
+          Height = 15
+          Top = 82
+          Width = 234
+          Align = alBottom
+          Alignment = taCenter
+          Caption = 'Document'
+        end
+        object sbHomeDocClose: TSpeedButton
+          Left = 51
+          Height = 32
+          Hint = 'Close this document (Ctrl+W)'
+          Top = 4
+          Width = 77
+          Caption = 'Close'
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 25
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoCloseDocument
+        end
+        object sbHomeDocCloseAll: TSpeedButton
+          Left = 51
+          Height = 32
+          Hint = 'Close every open document'
+          Top = 45
+          Width = 93
+          Caption = 'Close All'
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 25
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoCloseAllDocuments
+        end
+        object sbHomeDocDetails: TSpeedButton
+          Left = 141
+          Height = 32
+          Hint = 'Title block, rulers, border and revisions of this sheet (Ctrl+D)'
+          Top = 4
+          Width = 83
+          Caption = 'Details'
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 26
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoDesignDetails
+        end
+        object sbHomeDocSetup: TSpeedButton
+          Left = 144
+          Height = 32
+          Hint = 'Paper size and orientation of this sheet'
+          Top = 45
+          Width = 72
+          Alignment = taLeftJustify
+          Caption = 'Setup'
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 27
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoPageSetup
+        end
+        object sbHomeDocFind: TSpeedButton
+          Left = 13
+          Height = 32
+          Hint = 'Find text in the design'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 34
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoFind
+        end
+        object sbHomeDocFindReplace: TSpeedButton
+          Left = 13
+          Height = 32
+          Hint = 'Find and replace text in the design'
+          Top = 45
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 35
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoFindReplace
+        end
+      end
+      object rpSep4: TPanel
+        Left = 210
+        Height = 97
+        Top = 0
+        Width = 2
+        Align = alLeft
+        TabOrder = 6
+      end
+    end
+    object FSheet: TTabSheet
+      Caption = 'Sheet'
+      ClientHeight = 97
+      ClientWidth = 1152
+      object rpSheetSheets: TPanel
+        Left = 0
+        Height = 97
+        Top = 0
+        Width = 237
+        Align = alLeft
+        BevelOuter = bvNone
+        ClientHeight = 97
+        ClientWidth = 237
+        TabOrder = 0
+        object lbSheetSheets: TLabel
+          Left = 0
+          Height = 15
+          Top = 82
+          Width = 237
+          Align = alBottom
+          Alignment = taCenter
+          Caption = 'Sheets'
+        end
+        object sbSheetSheetsRename: TSpeedButton
+          Left = 6
+          Height = 32
+          Hint = 'Rename the current sheet (or double-click its tab)'
+          Top = 4
+          Width = 118
+          Caption = 'Rename Sheet'
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 18
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoRenameSheet
+        end
+        object sbSheetSheetsRemove: TSpeedButton
+          Left = 6
+          Height = 32
+          Hint = 'Remove the current sheet'
+          Top = 45
+          Width = 118
+          Caption = 'Remove Sheet'
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 19
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoRemoveSheet
+        end
+        object sbSheetSheetsLeft: TSpeedButton
+          Left = 134
+          Height = 32
+          Hint = 'Move the current sheet left'
+          Top = 4
+          Width = 90
+          Caption = 'Sheet Left'
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 20
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoMoveSheetLeft
+        end
+        object sbSheetSheetsRight: TSpeedButton
+          Left = 134
+          Height = 32
+          Hint = 'Move the current sheet right'
+          Top = 45
+          Width = 96
+          Caption = 'Sheet Right'
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 21
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoMoveSheetRight
+        end
+      end
+      object rpSep3: TPanel
+        Left = 237
+        Height = 97
+        Top = 0
+        Width = 2
+        Align = alLeft
+        TabOrder = 1
+      end
+      object rpSheetDetails: TPanel
+        Left = 239
+        Height = 97
+        Top = 0
+        Width = 340
+        Align = alLeft
+        BevelOuter = bvNone
+        ClientHeight = 97
+        ClientWidth = 340
+        TabOrder = 2
+        object lbSheetDetails: TLabel
+          Left = 0
+          Height = 15
+          Top = 82
+          Width = 340
+          Align = alBottom
+          Alignment = taCenter
+          Caption = 'Details'
+        end
+        object cbSheetDetailsShowRuler: TCheckBox
+          Left = 13
+          Height = 19
+          Hint = 'Show the rulers round the page'
+          Top = 10
+          Width = 79
+          Caption = 'Show rulers'
+          TabOrder = 0
+          OnClick = DoDesignDetailsRuler
+        end
+        object edSheetDetailsCols: TEdit
+          Left = 19
+          Height = 23
+          Hint = 'How many columns the horizontal ruler is divided into'
+          Top = 51
+          Width = 48
+          TabOrder = 1
+          Text = 'edSheetDetailsCols'
+        end
+        object lbSheetDetailsCols: TLabel
+          Left = 19
+          Height = 15
+          Top = 36
+          Width = 51
+          Caption = 'Columns:'
+        end
+        object edSheetDetailsRows: TEdit
+          Left = 77
+          Height = 23
+          Hint = 'How many rows the vertical ruler is divided into'
+          Top = 51
+          Width = 48
+          TabOrder = 2
+          Text = 'edSheetDetailsRows'
+        end
+        object lbSheetDetailsRows: TLabel
+          Left = 77
+          Height = 15
+          Top = 36
+          Width = 31
+          Caption = 'Rows:'
+        end
+        object cbSheetDetailsBorder: TCheckBox
+          Left = 134
+          Height = 19
+          Hint = 'Draw a border round the printable area'
+          Top = 10
+          Width = 53
+          Caption = 'Border'
+          TabOrder = 3
+          OnClick = DoDesignDetailsBorder
+        end
+        object cbSheetDetailsExtended: TCheckBox
+          Left = 214
+          Height = 19
+          Hint = 'Show the revision table beside the title block, and the notes and reference above it'
+          Top = 10
+          Width = 90
+          Caption = 'Extended info'
+          ParentShowHint = False
+          ShowHint = True
+          TabOrder = 5
+          OnClick = DoDesignDetailsExtended
+        end
+        object edSheetDetailsMargin: TEdit
+          Left = 141
+          Height = 23
+          Hint = 'The distance of the border from the edge of the page, in millimetres'
+          Top = 51
+          Width = 48
+          TabOrder = 4
+          Text = 'edSheetDetailsMargin'
+        end
+        object lbSheetDetailsMargin: TLabel
+          Left = 134
+          Height = 15
+          Top = 36
+          Width = 71
+          Caption = 'Margin (mm)'
+        end
+      end
+    end
+    object FTabView: TTabSheet
+      Caption = 'View'
+      ClientHeight = 97
+      ClientWidth = 1152
+      object rpViewView: TPanel
+        Left = 0
+        Height = 97
+        Top = 0
+        Width = 83
+        Align = alLeft
+        BevelOuter = bvNone
+        ClientHeight = 97
+        ClientWidth = 83
+        TabOrder = 0
+        object sbViewViewZoomIn: TSpeedButton
+          Left = 4
+          Height = 32
+          Hint = 'Zoom in'
+          Top = 4
+          Width = 32
+          Alignment = taLeftJustify
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 28
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoZoomIn
+        end
+        object lbViewView: TLabel
+          Left = 0
+          Height = 15
+          Top = 82
+          Width = 83
+          Align = alBottom
+          Alignment = taCenter
+          Caption = 'Zoom'
+        end
+        object sbViewViewZoomOut: TSpeedButton
+          Left = 45
+          Height = 32
+          Hint = 'Zoom out'
+          Top = 4
+          Width = 32
+          Alignment = taLeftJustify
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 29
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoZoomOut
+        end
+        object sbViewViewZoomFit: TSpeedButton
+          Left = 4
+          Height = 32
+          Hint = 'Show the whole page'
+          Top = 45
+          Width = 32
+          Alignment = taLeftJustify
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 30
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoZoomFit
+        end
+        object sbViewViewZoomPage: TSpeedButton
+          Left = 45
+          Height = 32
+          Hint = 'Actual size'
+          Top = 45
+          Width = 32
+          Alignment = taLeftJustify
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 31
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoZoom100
+        end
+      end
+      object rpSep6: TPanel
+        Left = 83
+        Height = 97
+        Top = 0
+        Width = 2
+        Align = alLeft
+        TabOrder = 1
+      end
+      object rpViewGrid: TPanel
+        Left = 85
+        Height = 97
+        Top = 0
+        Width = 170
+        Align = alLeft
+        Alignment = taLeftJustify
+        BevelOuter = bvNone
+        ClientHeight = 97
+        ClientWidth = 170
+        TabOrder = 2
+        object sbViewGridSnapTo: TSpeedButton
+          Left = 13
+          Height = 32
+          Hint = 'Turn snapping to the grid on or off'
+          Top = 6
+          Width = 102
+          AllowAllUp = True
+          Caption = 'Snap to Grid'
+          Flat = True
+          GroupIndex = 2
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 22
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToggleSnap
+        end
+        object sbViewGridSizeUp: TSpeedButton
+          Left = 13
+          Height = 32
+          Hint = 'Change the grid size'
+          Top = 45
+          Width = 32
+          Alignment = taLeftJustify
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 24
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoGridSizeUp
+        end
+        object lbViewGrid: TLabel
+          Left = 0
+          Height = 15
+          Top = 82
+          Width = 170
+          Align = alBottom
+          Alignment = taCenter
+          Caption = 'Grid'
+        end
+        object sbViewGridSize: TSpeedButton
+          Left = 51
+          Height = 32
+          Hint = 'Change the grid size'
+          Top = 45
+          Width = 111
+          Alignment = taLeftJustify
+          Caption = 'Grid Size'
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 23
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoGridButton
+        end
+        object sbViewGridShow: TSpeedButton
+          Left = 134
+          Height = 32
+          Hint = 'Show or hide the grid dots'
+          Top = 6
+          Width = 32
+          AllowAllUp = True
+          Flat = True
+          GroupIndex = 3
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 32
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToggleGrid
+        end
+      end
+      object rpSep7: TPanel
+        Left = 255
+        Height = 97
+        Top = 0
+        Width = 2
+        Align = alLeft
+        TabOrder = 3
+      end
+      object rpViewPosition: TPanel
+        Left = 257
+        Height = 97
+        Top = 0
+        Width = 120
+        Align = alLeft
+        BevelOuter = bvNone
+        ClientHeight = 97
+        ClientWidth = 120
+        TabOrder = 4
+        object lbViewPosition: TLabel
+          Left = 0
+          Height = 15
+          Top = 82
+          Width = 120
+          Align = alBottom
+          Alignment = taCenter
+          Caption = 'Alignment'
+        end
+        object cbViewPositionShow: TCheckBox
+          Left = 8
+          Height = 19
+          Top = 5
+          Width = 67
+          Caption = 'Show Bar'
+          TabOrder = 0
+          OnChange = DoShowPosition
+        end
+        object cbShowViewRulers: TCheckBox
+          Left = 8
+          Height = 19
+          Hint = 'Show or hide the rulers along the top and left of the drawing area'
+          Top = 29
+          Width = 87
+          Caption = 'Show Rulers'
+          ParentShowHint = False
+          ShowHint = True
+          TabOrder = 1
+          OnChange = DoShowViewRulers
+        end
+        object cbOnePxGrid: TCheckBox
+          Left = 8
+          Height = 19
+          Hint = 'Draw the symbol on a grid of 1 pixel (0.2 mm) instead of the sheet grid; Align to Grid still uses the sheet grid'
+          Top = 53
+          Width = 74
+          Caption = '1 px grid'
+          Enabled = False
+          ParentShowHint = False
+          ShowHint = True
+          TabOrder = 2
+          OnChange = DoOnePxGrid
+        end
+      end
+      object pnlPropsSep: TPanel
+        Left = 377
+        Height = 97
+        Top = 0
+        Width = 2
+        Align = alLeft
+        TabOrder = 5
+        Visible = False
+      end
+      object plPropsProperties: TPanel
+        Left = 379
+        Height = 97
+        Top = 0
+        Width = 170
+        Align = alLeft
+        BevelOuter = bvNone
+        ClientHeight = 97
+        ClientWidth = 170
+        TabOrder = 6
+        Visible = False
+        object lbPropsProperties: TLabel
+          Left = 0
+          Height = 15
+          Top = 82
+          Width = 170
+          Align = alBottom
+          Alignment = taCenter
+          Caption = 'lbPropsProperties'
+        end
+      end
+    end
+    object FTabDraw: TTabSheet
+      Caption = 'Draw'
+      ClientHeight = 97
+      ClientWidth = 1152
+      object rpDrawWires: TPanel
+        Left = 88
+        Height = 97
+        Top = 0
+        Width = 160
+        Align = alLeft
+        BevelOuter = bvNone
+        ClientHeight = 97
+        ClientWidth = 160
+        TabOrder = 0
+        object lbDrawWires: TLabel
+          Left = 0
+          Height = 15
+          Top = 82
+          Width = 160
+          Align = alBottom
+          Alignment = taCenter
+          Caption = 'Wires'
+        end
+        object sbDrawWiresWire: TSpeedButton
+          Left = 4
+          Height = 32
+          Hint = 'Draw wires'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 40
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawWiresWireLabel: TSpeedButton
+          Left = 4
+          Height = 32
+          Hint = 'Name a wire or bus'
+          Top = 45
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 41
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawWiresJunction: TSpeedButton
+          Left = 45
+          Height = 32
+          Hint = 'Place a junction dot'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 42
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawWiresNoConnect: TSpeedButton
+          Left = 45
+          Height = 32
+          Hint = 'Place a no-connect mark'
+          Top = 45
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 43
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawWiresPower: TSpeedButton
+          Left = 83
+          Height = 32
+          Hint = 'Place a power symbol'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 44
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawWiresBus: TSpeedButton
+          Left = 83
+          Height = 32
+          Hint = 'Draw a bus'
+          Top = 45
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 45
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawWiresBusSlash: TSpeedButton
+          Left = 122
+          Height = 32
+          Hint = 'Place a bus slash'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 46
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawWiresText: TSpeedButton
+          Left = 122
+          Height = 32
+          Hint = 'Place text'
+          Top = 45
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 47
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+      end
+      object plSep10: TPanel
+        Left = 248
+        Height = 97
+        Top = 0
+        Width = 2
+        Align = alLeft
+        TabOrder = 1
+      end
+      object plDrawShapes: TPanel
+        Left = 250
+        Height = 97
+        Top = 0
+        Width = 158
+        Align = alLeft
+        BevelOuter = bvNone
+        ClientHeight = 97
+        ClientWidth = 158
+        TabOrder = 2
+        object Label1: TLabel
+          Left = 0
+          Height = 15
+          Top = 82
+          Width = 158
+          Align = alBottom
+          Alignment = taCenter
+          Caption = 'Shapes'
+        end
+        object sbDrawShapesLine: TSpeedButton
+          Left = 6
+          Height = 32
+          Hint = 'Draw a line'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 48
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawShapesPoly: TSpeedButton
+          Left = 45
+          Height = 32
+          Hint = 'Draw a polygon'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 49
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawShapesRect: TSpeedButton
+          Left = 6
+          Height = 32
+          Hint = 'Draw a rectangle'
+          Top = 45
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 50
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawShapesCircle: TSpeedButton
+          Left = 45
+          Height = 32
+          Hint = 'Draw a circle'
+          Top = 45
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 51
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawShapesArc: TSpeedButton
+          Left = 83
+          Height = 32
+          Hint = 'Draw an arc'
+          Top = 45
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 52
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawShapesNote: TSpeedButton
+          Left = 122
+          Height = 32
+          Hint = 'Place a note'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 53
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawShapesCloud: TSpeedButton
+          Left = 122
+          Height = 32
+          Hint = 'Draw a revision cloud'
+          Top = 45
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 54
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+      end
+      object plDrawMeasure: TPanel
+        Left = 410
+        Height = 97
+        Top = 0
+        Width = 82
+        Align = alLeft
+        BevelOuter = bvNone
+        ClientHeight = 97
+        ClientWidth = 82
+        TabOrder = 3
+        object lbDrawMeasure: TLabel
+          Left = 0
+          Height = 15
+          Top = 82
+          Width = 82
+          Align = alBottom
+          Alignment = taCenter
+          Caption = 'Measurements'
+        end
+        object sbDrawMeasureRulerV: TSpeedButton
+          Left = 6
+          Height = 32
+          Hint = 'Place a vertical ruler line'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 55
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawMeasureRulerH: TSpeedButton
+          Left = 45
+          Height = 32
+          Hint = 'Place a horizontal ruler line'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 56
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawMeasureRulerAB: TSpeedButton
+          Left = 6
+          Height = 32
+          Hint = 'Measure the distance between two points'
+          Top = 45
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 57
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+      end
+      object plSep11: TPanel
+        Left = 408
+        Height = 97
+        Top = 0
+        Width = 2
+        Align = alLeft
+        TabOrder = 4
+      end
+      object plSep12: TPanel
+        Left = 492
+        Height = 97
+        Top = 0
+        Width = 2
+        Align = alLeft
+        TabOrder = 5
+      end
+      object plDrawLadder: TPanel
+        Left = 494
+        Height = 97
+        Top = 0
+        Width = 170
+        Align = alLeft
+        BevelOuter = bvNone
+        ClientHeight = 97
+        ClientWidth = 170
+        TabOrder = 6
+        object sbDrawLadderAdd: TSpeedButton
+          Left = 6
+          Height = 32
+          Hint = 'Draw ladder rails'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 58
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object lbDrawLadder: TLabel
+          Left = 0
+          Height = 15
+          Top = 82
+          Width = 170
+          Align = alBottom
+          Alignment = taCenter
+          Caption = 'Ladders'
+        end
+        object sbDrawLadderLink: TSpeedButton
+          Left = 45
+          Height = 32
+          Hint = 'Link a ladder rung to its contacts'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 59
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawLadderContact: TSpeedButton
+          Left = 83
+          Height = 32
+          Hint = 'Place a ladder contact'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 60
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object sbDrawLadderRungs: TSpeedButton
+          Left = 121
+          Height = 32
+          Hint = 'Rung numbers: add or select the sheet''s rung number grid'
+          Top = 4
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 60
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+      end
+      object plSelect: TPanel
+        Left = 0
+        Height = 97
+        Top = 0
+        Width = 86
+        Align = alLeft
+        BevelOuter = bvNone
+        ClientHeight = 97
+        ClientWidth = 86
+        TabOrder = 7
+        object sbDrawSelect: TSpeedButton
+          Left = 6
+          Height = 32
+          Hint = 'Select objects (Esc)'
+          Top = 4
+          Width = 32
+          Flat = True
+          GroupIndex = 9
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 61
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+        object miDrawInsertPicture: TSpeedButton
+          Left = 47
+          Height = 32
+          Hint = 'Select objects (Esc)'
+          Top = 4
+          Width = 32
+          Flat = True
+          GroupIndex = 9
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 62
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoInsertPicture
+        end
+        object miDrawPin: TSpeedButton
+          Left = 47
+          Height = 32
+          Hint = 'Add a wire connection pin'
+          Top = 45
+          Width = 32
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 63
+          Visible = False
+          ShowHint = True
+          ParentShowHint = False
+          OnClick = DoToolButton
+        end
+      end
+      object plSep13: TPanel
+        Left = 86
+        Height = 97
+        Top = 0
+        Width = 2
+        Align = alLeft
+        TabOrder = 8
+      end
+    end
+  end
+  object pbRibbonDisplay: TPaintBox
+    Left = 0
+    Height = 26
+    Hint = 'The toolbars'
+    Top = 0
+    Width = 1160
+    Align = alTop
+    OnMouseDown = RibbonTabsMouseDown
+    OnMouseLeave = RibbonTabsMouseLeave
+    OnMouseMove = RibbonTabsMouseMove
+    OnPaint = RibbonTabsPaint
+  end
+  object mMain: TMainMenu
+    Left = 200
+    Top = 192
+    object mFile: TMenuItem
+      Caption = '&File'
+      Hint = 'File commands'
+      object mNewProject: TMenuItem
+        Caption = '&New...'
+        Hint = 'Start a new drawing'
+        ShortCut = 16462
+        OnClick = DoNew
+      end
+      object mOpenFile: TMenuItem
+        Caption = '&Open...'
+        Hint = 'Open an existing drawing'
+        ShortCut = 16463
+        OnClick = DoOpen
+      end
+      object mSave: TMenuItem
+        Caption = '&Save'
+        Hint = 'Save the drawing'
+        ShortCut = 16467
+        OnClick = DoSave
+      end
+      object mSaveAs: TMenuItem
+        Caption = 'Save &As...'
+        Hint = 'Save the drawing under another name'
+        OnClick = DoSaveAs
+      end
+      object mSaveAll: TMenuItem
+        Caption = 'Save A&ll'
+        Hint = 'Save every open drawing'
+        ShortCut = 24659
+        OnClick = DoSaveAll
+      end
+      object miClose: TMenuItem
+        Caption = '&Close'
+        Hint = 'Close this drawing'
+        ShortCut = 16499
+        OnClick = DoCloseDocument
+      end
+      object miCloseAll: TMenuItem
+        Caption = 'Close &All'
+        Hint = 'Close every open drawing'
+        OnClick = DoCloseAllDocuments
+      end
+      object Separator2: TMenuItem
+        Caption = '-'
+      end
+      object miFileImport: TMenuItem
+        Caption = '&Import...'
+        ShortCut = 16457
+        OnClick = DoImport
+      end
+      object miExportImage: TMenuItem
+        Caption = 'Export Image...'
+        Hint = 'Save the sheet or the selection as a picture file'
+        OnClick = DoExportImage
+      end
+      object mSepPrint: TMenuItem
+        Caption = '-'
+      end
+      object mPrint: TMenuItem
+        Caption = '&Print...'
+        Hint = 'Print the design'
+        ShortCut = 16464
+        OnClick = DoPrint
+      end
+      object mPrintPreview: TMenuItem
+        Caption = 'Print Pre&view'
+        Hint = 'See the pages the design will print on'
+        OnClick = DoPrintPreview
+      end
+      object mPageSetup: TMenuItem
+        Caption = 'P&age Setup...'
+        Hint = 'Paper size and orientation of this sheet'
+        OnClick = DoPageSetup
+      end
+      object mPrintSetup: TMenuItem
+        Caption = 'Print Set&up...'
+        Hint = 'Choose the printer and its settings'
+        OnClick = DoPrintSetup
+      end
+      object Separator8: TMenuItem
+        Caption = '-'
+      end
+      object miDetails: TMenuItem
+        Caption = 'Design &Details...'
+        Hint = 'Change the title block, rulers and border of this sheet'
+        OnClick = DoDesignDetails
+      end
+      object mSep1: TMenuItem
+        Caption = '-'
+      end
+      object mExit: TMenuItem
+        Caption = 'E&xit'
+        Hint = 'Close the program'
+        OnClick = DoFileExit
+      end
+    end
+    object mEdit: TMenuItem
+      Caption = '&Edit'
+      Hint = 'Editing commands'
+      object mUndo: TMenuItem
+        Caption = '&Undo'
+        Hint = 'Take back the last change'
+        ShortCut = 16474
+        OnClick = DoUndo
+      end
+      object mRedo: TMenuItem
+        Caption = '&Redo'
+        Hint = 'Do the change again that was taken back'
+        ShortCut = 16473
+        OnClick = DoRedo
+      end
+      object Separator5: TMenuItem
+        Caption = '-'
+      end
+      object miCut: TMenuItem
+        Caption = '&Cut'
+        Hint = 'Cut the selection to the clipboard'
+        ShortCut = 16472
+        OnClick = DoCut
+      end
+      object miCopy: TMenuItem
+        Caption = 'Cop&y'
+        Hint = 'Copy the selection to the clipboard'
+        ShortCut = 16451
+        OnClick = DoCopy
+      end
+      object miCopyTo: TMenuItem
+        Caption = 'Copy &To...'
+        ShortCut = 16453
+        OnClick = DoCopyTo
+      end
+      object miPaste: TMenuItem
+        Caption = '&Paste'
+        Hint = 'Paste from the clipboard, then click where it goes'
+        ShortCut = 16470
+        OnClick = DoPaste
+      end
+      object miDupe: TMenuItem
+        Caption = 'Duplica&te'
+        Hint = 'Make a copy of the selection and place it'
+        ShortCut = 16452
+        OnClick = DoDuplicate
+      end
+      object mDelete: TMenuItem
+        Caption = '&Delete'
+        Hint = 'Delete the selection'
+        ShortCut = 46
+        OnClick = DoDelete
+      end
+      object Separator6: TMenuItem
+        Caption = '-'
+      end
+      object miSelect: TMenuItem
+        Caption = 'Select'
+        GroupIndex = 1
+        Hint = 'Select objects'
+        OnClick = DoToolButton
+      end
+      object mSelectAll: TMenuItem
+        Caption = 'Select &All'
+        Hint = 'Select everything on the sheet'
+        ShortCut = 16449
+        OnClick = DoSelectAll
+      end
+      object mSheetSep3: TMenuItem
+        Caption = '-'
+      end
+      object MenuItem1: TMenuItem
+        Caption = 'Tr&anslate'
+        object miRotateL: TMenuItem
+          Caption = 'Rotate &Left'
+          OnClick = DoRotateLeft
+        end
+        object miRotateR: TMenuItem
+          Caption = 'Rotate &Right'
+          OnClick = DoRotateRight
+        end
+        object miFlip: TMenuItem
+          Caption = 'Fl&ip'
+          OnClick = DoFlip
+        end
+        object miBringFront: TMenuItem
+          Caption = 'Bring to &Front'
+          OnClick = DoBringToFront
+        end
+        object miSendBack: TMenuItem
+          Caption = 'Send to &Back'
+          OnClick = DoSendToBack
+        end
+      end
+      object Separator7: TMenuItem
+        Caption = '-'
+      end
+      object miZoomIn: TMenuItem
+        Caption = 'Zoom In'
+        ShortCut = 33
+        OnClick = DoZoomIn
+      end
+      object miZoomOut: TMenuItem
+        Caption = 'Zoom Ou&t'
+        ShortCut = 34
+        OnClick = DoZoomOut
+      end
+      object Separator12: TMenuItem
+        Caption = '-'
+      end
+      object miColors: TMenuItem
+        Caption = 'Co&lors...'
+        OnClick = DoColors
+      end
+      object miObjProps: TMenuItem
+        Caption = 'Object &Properties'
+        OnClick = DoProperties
+      end
+      object mOptions: TMenuItem
+        Caption = '&Options...'
+        Hint = 'Change the grid, snap, automatic save and color settings'
+        OnClick = DoOptions
+      end
+    end
+    object miSearch: TMenuItem
+      Caption = '&Search'
+      object miFind: TMenuItem
+        Caption = '&Find'
+        ShortCut = 16454
+        OnClick = DoFind
+      end
+      object miFindNext: TMenuItem
+        Caption = 'Find &Next'
+        ShortCut = 114
+        OnClick = DoFindNext
+      end
+      object miFindPrev: TMenuItem
+        Caption = 'Find &Previous'
+        ShortCut = 8306
+        OnClick = DoFindPrevious
+      end
+      object miFindReplace: TMenuItem
+        Caption = '&Replace...'
+        ShortCut = 16456
+        OnClick = DoFindReplace
+      end
+    end
+    object mInsert: TMenuItem
+      Caption = '&Insert'
+      Hint = 'Draw and place objects'
+      object miWires: TMenuItem
+        Caption = '&Wires'
+        Hint = 'Wires, labels, power and text'
+        object miDrawWire: TMenuItem
+          Caption = 'Wire'
+          GroupIndex = 2
+          Hint = 'Draw wires'
+          RadioItem = True
+          OnClick = DoToolMenu
+        end
+        object miDrawLabel: TMenuItem
+          Caption = 'Label'
+          GroupIndex = 2
+          Hint = 'Name a wire or bus'
+          RadioItem = True
+          OnClick = DoToolMenu
+        end
+        object miDrawJunction: TMenuItem
+          Caption = 'Junction'
+          GroupIndex = 2
+          Hint = 'Place a junction dot'
+          RadioItem = True
+          OnClick = DoToolMenu
+        end
+        object miDrawWireNoCon: TMenuItem
+          Caption = 'Wire Without Connection'
+          GroupIndex = 2
+          Hint = 'Place a no-connect mark'
+          RadioItem = True
+          OnClick = DoToolMenu
+        end
+        object miDrawPower: TMenuItem
+          Caption = 'Power'
+          GroupIndex = 2
+          Hint = 'Place a power symbol'
+          RadioItem = True
+          OnClick = DoToolMenu
+        end
+        object miDrawBus: TMenuItem
+          Caption = 'Bus'
+          GroupIndex = 2
+          Hint = 'Draw a bus'
+          RadioItem = True
+          OnClick = DoToolMenu
+        end
+        object miDrawBusSlash: TMenuItem
+          Caption = 'Bus Slash'
+          GroupIndex = 2
+          Hint = 'Place a bus slash'
+          RadioItem = True
+          OnClick = DoToolMenu
+        end
+        object miDrawText: TMenuItem
+          Caption = 'Text'
+          GroupIndex = 2
+          Hint = 'Place text'
+          RadioItem = True
+          OnClick = DoToolMenu
+        end
+      end
+      object miShapes: TMenuItem
+        Caption = 'Shapes'
+        Hint = 'Lines, shapes and notes'
+        object miDrawLine: TMenuItem
+          Caption = 'Line'
+          Hint = 'Draw a line'
+          OnClick = DoToolMenu
+        end
+        object miDrawPolygon: TMenuItem
+          Caption = 'Polygon'
+          Hint = 'Draw a polygon'
+          OnClick = DoToolMenu
+        end
+        object miDrawRect: TMenuItem
+          Caption = 'Rectangle'
+          Hint = 'Draw a rectangle'
+          OnClick = DoToolMenu
+        end
+        object miDrawCircle: TMenuItem
+          Caption = 'Circle'
+          Hint = 'Draw a circle'
+          OnClick = DoToolMenu
+        end
+        object miDrawArc: TMenuItem
+          Caption = 'Arc'
+          Hint = 'Draw an arc'
+          OnClick = DoToolMenu
+        end
+        object miDrawNote: TMenuItem
+          Caption = 'Note'
+          Hint = 'Place a note'
+          OnClick = DoToolMenu
+        end
+        object miDrawCloud: TMenuItem
+          Caption = 'Cloud'
+          Hint = 'Draw a revision cloud'
+          OnClick = DoToolMenu
+        end
+      end
+      object miMeasure: TMenuItem
+        Caption = 'Measurements'
+        Hint = 'Rulers and measuring'
+        object miDrawRulerV: TMenuItem
+          Caption = 'Vertical Ruler'
+          Hint = 'Place a vertical ruler line'
+          OnClick = DoToolMenu
+        end
+        object miDrawRulerH: TMenuItem
+          Caption = 'Horizontal Ruler'
+          Hint = 'Place a horizontal ruler line'
+          OnClick = DoToolMenu
+        end
+        object miDrawRulerAB: TMenuItem
+          Caption = 'Point to Point Ruler'
+          Hint = 'Measure the distance between two points'
+          OnClick = DoToolMenu
+        end
+      end
+      object Separator1: TMenuItem
+        Caption = '-'
+      end
+      object mLadder: TMenuItem
+        Caption = '&Ladder'
+        Hint = 'Ladder diagram objects'
+        object miLadderRails: TMenuItem
+          Caption = 'Ladder Rails'
+          Hint = 'Draw ladder rails'
+          OnClick = DoInsertLadder
+        end
+        object miDrawRefLine: TMenuItem
+          Caption = 'Ladder Link'
+          Hint = 'Link a ladder rung to its contacts'
+          OnClick = DoToolMenu
+        end
+        object miDrawContact: TMenuItem
+          Caption = 'Ladder Contact'
+          Hint = 'Place a ladder contact'
+          OnClick = DoToolMenu
+        end
+        object miLadderRungs: TMenuItem
+          Caption = 'Rung Numbers'
+          Hint = 'Add or select the sheet''s rung number grid'
+          OnClick = DoToolMenu
+        end
+      end
+      object Separator11: TMenuItem
+        Caption = '-'
+      end
+      object miInsertPicture: TMenuItem
+        Caption = '&Insert Picture...'
+        OnClick = DoInsertPicture
+      end
+    end
+    object mSheet: TMenuItem
+      Caption = '&Sheet'
+      Hint = 'Sheet commands'
+      object mAddSheet: TMenuItem
+        Caption = '&Add Sheet'
+        Hint = 'Add a new sheet to the drawing'
+        OnClick = DoAddSheet
+      end
+      object mRemoveSheet: TMenuItem
+        Caption = '&Remove Sheet'
+        Hint = 'Remove this sheet from the drawing'
+        OnClick = DoRemoveSheet
+      end
+      object miRenameSheet: TMenuItem
+        Caption = 'R&ename Sheet...'
+        Hint = 'Change the name of this sheet'
+        OnClick = DoRenameSheet
+      end
+      object Separator9: TMenuItem
+        Caption = '-'
+      end
+      object miMoveSheetLeft: TMenuItem
+        Caption = 'Move &Left'
+        Hint = 'Move this sheet one place to the left'
+        OnClick = DoMoveSheetLeft
+      end
+      object miMoveSheetRight: TMenuItem
+        Caption = 'Move &Right'
+        Hint = 'Move this sheet one place to the right'
+        OnClick = DoMoveSheetRight
+      end
+      object Separator10: TMenuItem
+        Caption = '-'
+      end
+      object mAddHierSheet: TMenuItem
+        Caption = 'Add &Hierarchical Symbol'
+        Hint = 'Add the sheet that draws this design as a symbol, with its pins'
+        OnClick = DoAddHierarchicalSymbol
+      end
+    end
+    object mSpecial: TMenuItem
+      Caption = 'S&pecial'
+      Hint = 'Net lists, checks and reports'
+      object mNetList: TMenuItem
+        Caption = 'Create PCB &Net List...'
+        Hint = 'Make a net list for a PCB program'
+        OnClick = DoNetList
+      end
+      object mCheckRules: TMenuItem
+        Caption = '&Check Design Rules...'
+        Hint = 'Check the design for wiring mistakes'
+        OnClick = DoCheckRules
+      end
+      object mVhdlCheck: TMenuItem
+        Caption = 'V&HDL Check Design Rules...'
+        Hint = 'Check the design against VHDL layout rules'
+        OnClick = DoVhdlCheckRules
+      end
+      object mAnnotate: TMenuItem
+        Caption = '&Generate Symbol References...'
+        Hint = 'Automatically create or remove the symbol references'
+        OnClick = DoAnnotate
+      end
+      object mPartsList: TMenuItem
+        Caption = 'Create &Parts List...'
+        Hint = 'Make a list of the parts used'
+        OnClick = DoPartsList
+      end
+      object mSpecialSep1: TMenuItem
+        Caption = '-'
+      end
+      object mSpice: TMenuItem
+        Caption = 'Create Spice Net List...'
+        Hint = 'Make a SPICE net list'
+        OnClick = DoSpiceNetList
+      end
+      object mSpecialSep2: TMenuItem
+        Caption = '-'
+      end
+      object mVhdl: TMenuItem
+        Caption = 'Create &VHDL file'
+        Hint = 'Make a VHDL file'
+        OnClick = DoVhdlFile
+      end
+      object mSpecialSep3: TMenuItem
+        Caption = '-'
+      end
+      object mInsertDesign: TMenuItem
+        Caption = 'Insert another design as symbol...'
+        Hint = 'Place another design on this sheet as a symbol'
+        OnClick = DoInsertDesign
+      end
+      object mAddHierSymbol: TMenuItem
+        Caption = 'Add hierarchical symbol'
+        Hint = 'Add the sheet that draws this design as a symbol, with its pins'
+        OnClick = DoAddHierarchicalSymbol
+      end
+      object mSpecialSep4: TMenuItem
+        Caption = '-'
+      end
+      object mReloadHier: TMenuItem
+        Caption = 'Reload symbol from design'
+        Hint = 'Read the chosen symbol''s design again'
+        OnClick = DoReloadHierSymbol
+      end
+      object mChangeHier: TMenuItem
+        Caption = 'Change design of symbol...'
+        Hint = 'Choose another design for the chosen symbol'
+        OnClick = DoChangeHierDesign
+      end
+      object mOpenHier: TMenuItem
+        Caption = 'Open design of symbol'
+        Hint = 'Open the chosen symbol''s design'
+        OnClick = DoOpenHierDesign
+      end
+    end
+    object mLIbrary: TMenuItem
+      Caption = '&Library'
+      Hint = 'Symbol library commands'
+      object mLibraries: TMenuItem
+        Caption = '&Libraries...'
+        Hint = 'Add, remove and make the symbol libraries in use'
+        OnClick = DoLibraries
+      end
+      object sepLibraries: TMenuItem
+        Caption = '-'
+      end
+      object mLibSymbol: TMenuItem
+        Caption = '&Symbol from Library'
+        Hint = 'Place the symbol chosen in the library list'
+        OnClick = DoPlaceSymbol
+      end
+      object miReplaceSymbol: TMenuItem
+        Caption = '&Replace Symbol...'
+        OnClick = DoReplaceSymbol
+      end
+      object Separator4: TMenuItem
+        Caption = '-'
+      end
+      object mOpenLibs: TMenuItem
+        Caption = '&Open Symbol Libraries'
+        Hint = 'Open a symbol library file'
+        ShortCut = 16460
+        OnClick = DoOpenLibrary
+      end
+    end
+    object mView: TMenuItem
+      Caption = '&View'
+      Hint = 'Zoom and display settings'
+      object mZoomIn: TMenuItem
+        Caption = 'Zoom &In'
+        Hint = 'Make the drawing larger'
+        ShortCut = 33
+        OnClick = DoZoomIn
+      end
+      object mZoomOut: TMenuItem
+        Caption = 'Zoom &Out'
+        Hint = 'Make the drawing smaller'
+        ShortCut = 34
+        OnClick = DoZoomOut
+      end
+      object mZoomPage: TMenuItem
+        Caption = 'Zoom to &Page'
+        Hint = 'Show the whole page'
+        OnClick = DoZoomFit
+      end
+      object mZoom100: TMenuItem
+        Caption = 'Zoom &100%'
+        Hint = 'Show the drawing at its real size'
+        OnClick = DoZoom100
+      end
+      object Separator3: TMenuItem
+        Caption = '-'
+      end
+      object mShowGrid: TMenuItem
+        Caption = 'Show &Grid'
+        Checked = True
+        Hint = 'Show or hide the grid dots'
+        OnClick = DoToggleGrid
+      end
+      object mShowPosition: TMenuItem
+        Caption = 'Show &Position'
+        Checked = True
+        Hint = 'Show or hide the position bar'
+        OnClick = DoShowPosition
+      end
+      object mSepRepeat: TMenuItem
+        Caption = '-'
+      end
+      object mRepeatDirections: TMenuItem
+        Caption = 'Repeat &Directions'
+        Hint = 'Which way names and pin numbers count when repeating'
+        object mRepeatNameUp: TMenuItem
+          Caption = '&Name Increment'
+          Checked = True
+          GroupIndex = 11
+          Hint = 'Count names upwards when repeating'
+          RadioItem = True
+          OnClick = DoRepeatNameUp
+        end
+        object mRepeatNameDown: TMenuItem
+          Caption = 'Name &Decrement'
+          GroupIndex = 11
+          Hint = 'Count names downwards when repeating'
+          RadioItem = True
+          OnClick = DoRepeatNameDown
+        end
+        object mSepRepeatPin: TMenuItem
+          Caption = '-'
+        end
+        object mRepeatPinUp: TMenuItem
+          Caption = 'Pin &Increment'
+          Checked = True
+          GroupIndex = 12
+          Hint = 'Count pin numbers upwards when repeating'
+          RadioItem = True
+          OnClick = DoRepeatPinUp
+        end
+        object mRepeatPinDown: TMenuItem
+          Caption = 'Pin D&ecrement'
+          GroupIndex = 12
+          Hint = 'Count pin numbers downwards when repeating'
+          RadioItem = True
+          OnClick = DoRepeatPinDown
+        end
+      end
+      object miShowPositionBar: TMenuItem
+        Caption = 'Show Position Bar'
+        Hint = 'Show or hide the position bar'
+        OnClick = DoShowPosition
+      end
+      object miShowViewRulers: TMenuItem
+        Caption = 'Show Viewport Rulers'
+        Hint = 'Show or hide the rulers along the top and left of the drawing area'
+        OnClick = DoShowViewRulers
+      end
+      object mTheme: TMenuItem
+        Caption = 'Theme'
+        Hint = 'Switch between the light and dark look'
+        OnClick = DoTheme
+      end
+    end
+    object mWindow: TMenuItem
+      Caption = '&Window'
+      Hint = 'Switch between the open drawings'
+      object miNextDoc: TMenuItem
+        Caption = '&Next Document'
+        OnClick = DoNextDocument
+      end
+      object miPrevDoc: TMenuItem
+        Caption = '&Previous Document'
+        OnClick = DoPrevDocument
+      end
+      object miDocList: TMenuItem
+        Caption = 'Document &List...'
+        OnClick = DoWindowItem
+      end
+    end
+    object mHelp: TMenuItem
+      Caption = '&Help'
+      Hint = 'Help and information'
+      object miPropTest: TMenuItem
+        Caption = 'Property Ribbon Test...'
+        Hint = 'Shows every Properties frame side by side so a frame can be looked at while it is designed'
+        OnClick = DoTestPropRibbon
+      end
+      object mAbout: TMenuItem
+        Caption = '&About...'
+        Hint = 'Information about this program'
+        OnClick = DoAbout
+      end
+    end
+  end
+  object pmSheet: TPopupMenu
+    Left = 248
+    Top = 192
+    object pmSheetUndo: TMenuItem
+      Caption = 'Undo'
+      ShortCut = 16474
+      OnClick = DoUndo
+    end
+    object pmSheetRedo: TMenuItem
+      Caption = 'Redo'
+      ShortCut = 16473
+      OnClick = DoRedo
+    end
+    object pmSheetSep1: TMenuItem
+      Caption = '-'
+    end
+    object pmSheetZOrder: TMenuItem
+      Caption = 'Z-Order'
+      object pmSheetBringFront: TMenuItem
+        Caption = 'Bring to Front'
+        OnClick = DoBringToFront
+      end
+      object pmSheetSendBack: TMenuItem
+        Caption = 'Send to Back'
+        OnClick = DoSendToBack
+      end
+      object miAlignToGrid: TMenuItem
+        Caption = 'Align to Grid'
+        Hint = 'Move each selected object (not changing its shape) so that its first end, or the connection end of a pin, is on the nearest grid dot'
+        OnClick = DoAlignToGrid
+      end
+    end
+    object pmSheetSep2: TMenuItem
+      Caption = '-'
+    end
+    object pmSheetCut: TMenuItem
+      Caption = 'Cut'
+      ShortCut = 16472
+      OnClick = DoCut
+    end
+    object pmSheetCopy: TMenuItem
+      Caption = 'Copy'
+      ShortCut = 16451
+      OnClick = DoCopy
+    end
+    object pmSheetPaste: TMenuItem
+      Caption = 'Paste'
+      ShortCut = 16470
+      OnClick = DoPaste
+    end
+    object pmSheetDuplicate: TMenuItem
+      Caption = 'Duplicate'
+      ShortCut = 16469
+      OnClick = DoDuplicate
+    end
+    object pmSheetSelectAll: TMenuItem
+      Caption = 'Select All'
+      ShortCut = 16449
+      OnClick = DoSelectAll
+    end
+    object pmSheetSelectAllAlike: TMenuItem
+      Caption = 'Select All Alike'
+      Hint = 'Select everything of the same kind as the selection'
+      OnClick = DoSelectAllAlike
+    end
+    object pmSheetSep3: TMenuItem
+      Caption = '-'
+    end
+    object pmSheetDelete: TMenuItem
+      Caption = 'Delete'
+      ShortCut = 46
+      OnClick = DoDelete
+    end
+    object pmSheetSep4: TMenuItem
+      Caption = '-'
+    end
+    object pmSheetRotateLeft: TMenuItem
+      Caption = 'Rotate Left'
+      ShortCut = 16460
+      OnClick = DoRotateLeft
+    end
+    object pmSheetRotateRight: TMenuItem
+      Caption = 'Rotate Right'
+      ShortCut = 16466
+      OnClick = DoRotateRight
+    end
+    object pmSheetFlip: TMenuItem
+      Caption = 'Flip'
+      OnClick = DoFlip
+    end
+    object pmSheetSep5: TMenuItem
+      Caption = '-'
+    end
+    object pmSheetZoomIn: TMenuItem
+      Caption = 'Zoom In'
+      ShortCut = 33
+      OnClick = DoZoomIn
+    end
+    object pmSheetZoomOut: TMenuItem
+      Caption = 'Zoom Out'
+      ShortCut = 34
+      OnClick = DoZoomOut
+    end
+  end
+  object pmSheetTabs: TPopupMenu
+    OnPopup = pmSheetTabsPopup
+    Left = 304
+    Top = 192
+    object pmTabInsert: TMenuItem
+      Caption = 'Insert sheet'
+      OnClick = DoAddSheet
+    end
+    object pmTabDelete: TMenuItem
+      Caption = 'Delete sheet'
+      OnClick = DoRemoveSheet
+    end
+    object pmTabRename: TMenuItem
+      Caption = 'Rename sheet...'
+      OnClick = DoRenameSheet
+    end
+    object pmTabSep1: TMenuItem
+      Caption = '-'
+    end
+    object pmTabMoveLeft: TMenuItem
+      Caption = '<- Move Sheet left'
+      OnClick = DoMoveSheetLeft
+    end
+    object pmTabMoveRight: TMenuItem
+      Caption = 'Move Sheet right ->'
+      OnClick = DoMoveSheetRight
+    end
+    object pmTabSep2: TMenuItem
+      Caption = '-'
+    end
+    object pmTabHier: TMenuItem
+      Caption = 'Add hierarchical symbol'
+      OnClick = DoAddHierarchicalSymbol
+    end
+  end
+end

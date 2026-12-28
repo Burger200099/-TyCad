@@ -1,0 +1,143 @@
+inherited frmEnclPick: TfrmEnclPick
+  Left = 600
+  Height = 470
+  Top = 260
+  Width = 640
+  BorderIcons = [biSystemMenu]
+  BorderStyle = bsDialog
+  Caption = 'Enclosure Cover'
+  ClientHeight = 470
+  ClientWidth = 640
+  DesignTimePPI = 120
+  OnCloseQuery = FormCloseQuery
+  Position = poOwnerFormCenter
+  inherited pnlButtons: TPanel
+    inherited btnOK: TButton
+      Default = True
+    end
+  end
+  object rbLibrary: TRadioButton[1]
+    Left = 12
+    Height = 24
+    Hint = 'An enclosure of an open parts library (a part of the class Enclosure): its cover size and the hardware already on it'
+    Top = 8
+    Width = 300
+    Caption = 'An &enclosure of the parts libraries:'
+    Checked = True
+    OnChange = CustomChange
+    TabOrder = 0
+    TabStop = True
+  end
+  object lvEncl: TListView[2]
+    Left = 30
+    Height = 210
+    Hint = 'The enclosures of the open parts libraries'
+    Top = 36
+    Width = 598
+    Anchors = [akTop, akLeft, akRight]
+    Columns = <
+      item
+        Caption = 'Enclosure'
+        Width = 300
+      end
+      item
+        Caption = 'Cover'
+        Width = 140
+      end
+      item
+        Caption = 'Library'
+        Width = 150
+      end>
+    HideSelection = False
+    ReadOnly = True
+    RowSelect = True
+    TabOrder = 1
+    ViewStyle = vsReport
+    OnDblClick = ListDblClick
+    OnSelectItem = ListSelect
+  end
+  object rbCustom: TRadioButton[3]
+    Left = 12
+    Height = 24
+    Hint = 'A cover of the size typed in, with nothing on it yet'
+    Top = 258
+    Width = 300
+    Caption = '&Custom'
+    OnChange = CustomChange
+    TabOrder = 2
+  end
+  object lblW: TLabel[4]
+    Left = 30
+    Height = 20
+    Top = 294
+    Width = 50
+    Caption = '&Width:'
+    FocusControl = edW
+  end
+  object edW: TEdit[5]
+    Left = 90
+    Height = 28
+    Hint = 'The width of the cover'
+    Top = 290
+    Width = 90
+    TabOrder = 3
+    Text = '24'
+  end
+  object lblH: TLabel[6]
+    Left = 196
+    Height = 20
+    Top = 294
+    Width = 56
+    Caption = '&Height:'
+    FocusControl = edH
+  end
+  object edH: TEdit[7]
+    Left = 260
+    Height = 28
+    Hint = 'The height of the cover'
+    Top = 290
+    Width = 90
+    TabOrder = 4
+    Text = '30'
+  end
+  object cbUnits: TComboBox[8]
+    Left = 366
+    Height = 28
+    Hint = 'The units of the cover: its rulers and the places of the penetrations'
+    Top = 290
+    Width = 100
+    ItemHeight = 20
+    ItemIndex = 0
+    Items.Strings = (
+      'in'
+      'mm'
+    )
+    Style = csDropDownList
+    TabOrder = 5
+    Text = 'in'
+  end
+  object lblDisplay: TLabel[9]
+    Left = 12
+    Height = 20
+    Top = 342
+    Width = 60
+    Caption = '&Display:'
+    FocusControl = cbDisplay
+  end
+  object cbDisplay: TComboBox[10]
+    Left = 90
+    Height = 28
+    Hint = 'Layout: the devices as they will look. Stencil: the cutouts with their centres, sizes and positions'
+    Top = 338
+    Width = 160
+    ItemHeight = 20
+    ItemIndex = 0
+    Items.Strings = (
+      'Layout'
+      'Stencil'
+    )
+    Style = csDropDownList
+    TabOrder = 6
+    Text = 'Layout'
+  end
+end

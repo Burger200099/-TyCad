@@ -1,0 +1,550 @@
+object MainWindow: TMainWindow
+  Left = 0
+  Height = 510
+  Top = 0
+  Width = 800
+  Caption = 'LazDark controls'
+  ClientHeight = 510
+  ClientWidth = 800
+  Constraints.MinHeight = 510
+  Constraints.MinWidth = 800
+  Menu = MainMenu
+  Position = poScreenCenter
+  LCLVersion = '5.0.1.0'
+  OnCreate = FormCreate
+  object TopBar: TPanel
+    Left = 0
+    Height = 58
+    Top = 0
+    Width = 800
+    Align = alTop
+    BevelOuter = bvNone
+    ClientHeight = 58
+    ClientWidth = 800
+    TabOrder = 0
+    object ModeLabel: TLabel
+      Left = 16
+      Height = 15
+      Top = 21
+      Width = 63
+      AnchorSideTop.Control = Appearance
+      AnchorSideTop.Side = asrCenter
+      Caption = '&Appearance'
+      FocusControl = Appearance
+    end
+    object Appearance: TComboBox
+      Left = 87
+      Height = 23
+      Top = 17
+      Width = 128
+      AnchorSideLeft.Control = ModeLabel
+      AnchorSideLeft.Side = asrBottom
+      BorderSpacing.Left = 8
+      ItemHeight = 15
+      Items.Strings = (
+        'System'
+        'Light'
+        'Dark'
+      )
+      Style = csDropDownList
+      TabOrder = 0
+      OnChange = ModeChange
+    end
+    object AddButton: TButton
+      Left = 378
+      Height = 32
+      Top = 13
+      Width = 128
+      Anchors = [akTop, akRight]
+      Caption = '&Add field'
+      TabOrder = 1
+      OnClick = AddClick
+    end
+    object RecreateButton: TButton
+      Left = 514
+      Height = 32
+      Top = 13
+      Width = 134
+      Anchors = [akTop, akRight]
+      Caption = '&Recreate edit'
+      TabOrder = 2
+      OnClick = RecreateClick
+    end
+    object NotesButton: TButton
+      Left = 656
+      Height = 32
+      Top = 13
+      Width = 128
+      Anchors = [akTop, akRight]
+      Caption = 'Edit &notes...'
+      Default = True
+      TabOrder = 3
+      OnClick = NotesClick
+    end
+  end
+  object Pages: TPageControl
+    Left = 16
+    Height = 415
+    Top = 58
+    Width = 768
+    ActivePage = Overview
+    Align = alClient
+    BorderSpacing.Left = 16
+    BorderSpacing.Right = 16
+    BorderSpacing.Bottom = 14
+    TabIndex = 0
+    TabOrder = 1
+    object Overview: TTabSheet
+      Caption = 'Overview'
+      ClientHeight = 387
+      ClientWidth = 760
+      object Options: TGroupBox
+        Left = 16
+        Height = 349
+        Top = 14
+        Width = 338
+        Anchors = [akTop, akLeft, akBottom]
+        Caption = 'Task settings'
+        ClientHeight = 329
+        ClientWidth = 334
+        TabOrder = 0
+        object TaskName: TEdit
+          Left = 14
+          Height = 23
+          Hint = 'Task name'
+          Top = 14
+          Width = 306
+          ParentShowHint = False
+          ShowHint = True
+          TabOrder = 0
+          Text = 'Review the next release'
+        end
+        object ReadOnlyEdit: TEdit
+          Left = 14
+          Height = 23
+          Top = 52
+          Width = 306
+          ReadOnly = True
+          TabOrder = 1
+          Text = 'Project 12 (read only)'
+        end
+        object Priority: TComboBox
+          Left = 14
+          Height = 23
+          Top = 90
+          Width = 146
+          ItemHeight = 15
+          ItemIndex = 1
+          Items.Strings = (
+            'Low'
+            'Normal'
+            'High'
+          )
+          TabOrder = 2
+          Text = 'Normal'
+        end
+        object DuePanel: TPanel
+          Left = 172
+          Height = 23
+          Top = 90
+          Width = 148
+          BevelOuter = bvNone
+          Caption = 'Due date'
+          Hint = 'Due date'
+          ShowHint = True
+          TabOrder = 3
+        end
+        object Count: TSpinEdit
+          Left = 14
+          Height = 23
+          Top = 128
+          Width = 146
+          TabOrder = 4
+          Value = 3
+        end
+        object Effort: TFloatSpinEdit
+          Left = 172
+          Height = 23
+          Top = 128
+          Width = 148
+          TabOrder = 5
+          Value = 2.5
+        end
+        object Divider: TBevel
+          Left = 14
+          Height = 2
+          Top = 174
+          Width = 306
+          Shape = bsTopLine
+        end
+        object Remind: TCheckBox
+          Left = 14
+          Height = 19
+          Top = 192
+          Width = 104
+          Caption = 'Send a &reminder'
+          Checked = True
+          State = cbChecked
+          TabOrder = 6
+        end
+        object Unavailable: TCheckBox
+          Left = 14
+          Height = 19
+          Top = 224
+          Width = 115
+          Caption = 'Repeat every week'
+          Enabled = False
+          TabOrder = 7
+        end
+        object Personal: TRadioButton
+          Left = 14
+          Height = 19
+          Top = 270
+          Width = 63
+          Caption = 'Personal'
+          Checked = True
+          TabOrder = 8
+          TabStop = True
+        end
+        object Shared: TRadioButton
+          Left = 172
+          Height = 19
+          Top = 270
+          Width = 54
+          Caption = 'Shared'
+          TabOrder = 9
+        end
+      end
+      object Notes: TMemo
+        Left = 374
+        Height = 104
+        Top = 22
+        Width = 368
+        Anchors = [akTop, akLeft, akRight]
+        Lines.Strings = (
+          'Check the schedule and confirm the release date.'
+          'Notes support Unicode: Αθήνα, 東京.'
+        )
+        PopupMenu = ContextMenu
+        ScrollBars = ssVertical
+        TabOrder = 1
+      end
+      object Steps: TCheckListBox
+        Left = 374
+        Height = 127
+        Top = 140
+        Width = 368
+        Anchors = [akTop, akLeft, akRight, akBottom]
+        Items.Strings = (
+          'Review changes'
+          'Check keyboard navigation'
+          'Switch appearance'
+          'Verify high DPI'
+          'Update release notes'
+          'Publish'
+          'Archive'
+          'Notify team'
+        )
+        ItemHeight = 17
+        TabOrder = 2
+        Data = {
+          080000000100000000000000
+        }
+      end
+      object Slider: TTrackBar
+        Left = 374
+        Height = 44
+        Top = 283
+        Width = 368
+        Frequency = 10
+        Max = 100
+        Position = 60
+        OnChange = SliderChange
+        Anchors = [akLeft, akRight, akBottom]
+        TabOrder = 3
+      end
+      object Progress: TProgressBar
+        Left = 374
+        Height = 22
+        Top = 339
+        Width = 368
+        Anchors = [akLeft, akRight, akBottom]
+        TabOrder = 4
+      end
+    end
+    object DataPage: TTabSheet
+      Caption = 'Projects'
+      ClientHeight = 387
+      ClientWidth = 760
+      object Toolbar: TToolBar
+        Left = 0
+        Height = 36
+        Top = 0
+        Width = 760
+        ButtonHeight = 30
+        ButtonWidth = 108
+        ShowCaptions = True
+        TabOrder = 0
+        object ViewButton: TToolButton
+          Left = 1
+          Top = 2
+          Caption = 'Toggle view'
+          OnClick = ViewClick
+        end
+        object DetailsButton: TToolButton
+          Left = 109
+          Top = 2
+          Caption = 'Edit notes...'
+          OnClick = NotesClick
+        end
+      end
+      object Browser: TTreeView
+        Left = 0
+        Height = 351
+        Top = 36
+        Width = 178
+        Align = alLeft
+        TabOrder = 1
+      end
+      object Split: TSplitter
+        Left = 178
+        Height = 351
+        Top = 36
+        Width = 6
+      end
+      object Report: TListView
+        Left = 184
+        Height = 351
+        Top = 36
+        Width = 576
+        Align = alClient
+        Checkboxes = True
+        Columns = <        
+          item
+            Caption = 'Task'
+            Width = 200
+          end        
+          item
+            Caption = 'Stage'
+            Width = 244
+          end>
+        RowSelect = True
+        TabOrder = 2
+        ViewStyle = vsReport
+      end
+    end
+    object Extra: TTabSheet
+      Caption = 'Data and fields'
+      ClientHeight = 387
+      ClientWidth = 760
+      object Table: TStringGrid
+        Left = 14
+        Height = 353
+        Top = 14
+        Width = 410
+        Anchors = [akTop, akLeft, akBottom]
+        FixedCols = 0
+        Columns = <
+          item
+            Title.Caption = 'Task'
+            Width = 148
+          end
+          item
+            Title.Caption = 'Stage'
+            Width = 156
+          end
+          item
+            Title.Caption = 'Hours'
+            Width = 72
+          end>
+        RowCount = 31
+        TabOrder = 0
+      end
+      object Items: TListBox
+        Left = 440
+        Height = 116
+        Top = 14
+        Width = 304
+        Anchors = [akTop, akLeft, akRight]
+        ItemHeight = 0
+        TabOrder = 1
+      end
+      object EditNotes: TBitBtn
+        Left = 532
+        Height = 30
+        Top = 142
+        Width = 100
+        Anchors = [akTop, akRight]
+        Caption = 'Notes...'
+        TabOrder = 2
+        OnClick = NotesClick
+      end
+      object AddEntry: TSpeedButton
+        Left = 640
+        Height = 30
+        Top = 142
+        Width = 104
+        Anchors = [akTop, akRight]
+        Caption = 'Add field'
+        OnClick = AddClick
+      end
+      object Marker: TShape
+        Left = 440
+        Height = 14
+        Top = 150
+        Width = 14
+        Brush.Color = clTeal
+        Pen.Color = clTeal
+        Shape = stCircle
+      end
+      object Legend: TStaticText
+        Left = 462
+        Height = 19
+        Top = 148
+        Width = 40
+        AnchorSideTop.Control = EditNotes
+        AnchorSideTop.Side = asrCenter
+        AutoSize = True
+        Caption = 'Fields'
+        TabOrder = 4
+      end
+      object ScrollArea: TScrollBox
+        Left = 440
+        Height = 183
+        Top = 184
+        Width = 304
+        HorzScrollBar.Page = 1
+        VertScrollBar.Page = 1
+        Anchors = [akTop, akLeft, akRight, akBottom]
+        TabOrder = 3
+      end
+    end
+  end
+  object Status: TStatusBar
+    Left = 0
+    Height = 23
+    Top = 487
+    Width = 800
+    Panels = <    
+      item
+        Text = 'Project 12'
+        Width = 192
+      end    
+      item
+        Width = 196
+      end>
+    SimplePanel = False
+  end
+  object MainMenu: TMainMenu
+    Left = 672
+    Top = 224
+    object FileMenu: TMenuItem
+      Caption = '&File'
+      object OpenItem: TMenuItem
+        Caption = '&Open dialog...'
+        OnClick = DialogClick
+      end
+      object SaveItem: TMenuItem
+        Caption = '&Save dialog...'
+        OnClick = DialogClick
+      end
+      object UnavailableItem: TMenuItem
+        Caption = 'Print'
+        Enabled = False
+      end
+      object Separator: TMenuItem
+        Caption = '-'
+      end
+      object QuitItem: TMenuItem
+        Caption = 'E&xit'
+        OnClick = DialogClick
+      end
+    end
+    object DialogMenu: TMenuItem
+      Caption = '&Dialogs'
+      object MessageItem: TMenuItem
+        Caption = '&Message...'
+        OnClick = DialogClick
+      end
+      object TaskItem: TMenuItem
+        Caption = '&Task dialog...'
+        OnClick = DialogClick
+      end
+      object AppearanceItem: TMenuItem
+        Caption = '&Appearance'
+        object ColorItem: TMenuItem
+          Caption = '&Color...'
+          OnClick = DialogClick
+        end
+        object FontItem: TMenuItem
+          Caption = '&Font...'
+          OnClick = DialogClick
+        end
+      end
+    end
+  end
+  object ContextMenu: TPopupMenu
+    Left = 592
+    Top = 224
+    object NotesItem: TMenuItem
+      Caption = 'Edit notes...'
+      OnClick = NotesClick
+    end
+    object CheckedItem: TMenuItem
+      AutoCheck = True
+      Caption = 'Pinned'
+      Checked = True
+    end
+  end
+  object OpenDialog: TOpenDialog
+    Left = 528
+    Top = 144
+  end
+  object SaveDialog: TSaveDialog
+    Left = 592
+    Top = 144
+  end
+  object FontDialog: TFontDialog
+    MinFontSize = 0
+    MaxFontSize = 0
+    Left = 656
+    Top = 144
+  end
+  object ColorDialog: TColorDialog
+    Color = clBlack
+    CustomColors.Strings = (
+      'ColorA=000000'
+      'ColorB=000080'
+      'ColorC=008000'
+      'ColorD=008080'
+      'ColorE=800000'
+      'ColorF=800080'
+      'ColorG=808000'
+      'ColorH=808080'
+      'ColorI=C0C0C0'
+      'ColorJ=0000FF'
+      'ColorK=00FF00'
+      'ColorL=00FFFF'
+      'ColorM=FF0000'
+      'ColorN=FF00FF'
+      'ColorO=FFFF00'
+      'ColorP=FFFFFF'
+      'ColorQ=C0DCC0'
+      'ColorR=F0CAA6'
+      'ColorS=F0FBFF'
+      'ColorT=A4A0A0'
+    )
+    Left = 400
+    Top = 144
+  end
+  object TaskDialog: TTaskDialog
+    Buttons = <>
+    Caption = 'Project'
+    RadioButtons = <>
+    QueryItemIndex = 0
+    Text = 'Check the schedule before publishing.'
+    Title = 'Review project'
+    Left = 464
+    Top = 144
+  end
+end

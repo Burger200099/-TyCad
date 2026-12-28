@@ -1,0 +1,23 @@
+unit QPin;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils, Forms, Controls, QPropBase;
+
+type
+  TfmPin = class(TfmPropertyBase)
+  private
+
+  public
+
+  end;
+
+implementation
+
+{$R *.lfm}
+
+end.
+

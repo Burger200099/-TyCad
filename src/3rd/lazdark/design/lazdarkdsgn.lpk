@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CONFIG>
+  <Package Version="6">
+    <Name Value="LazDarkDsgn"/>
+    <Author Value="Senecovian &lt;senecovian@gmail.com&gt;"/>
+    <Type Value="DesignTime"/>
+    <CompilerOptions>
+      <Version Value="11"/>
+      <SearchPaths>
+        <UnitOutputDirectory Value="lib/$(TargetCPU)-$(TargetOS)/$(LCLWidgetType)"/>
+      </SearchPaths>
+      <Other><CustomOptions Value="$(IDEBuildOptions)"/></Other>
+    </CompilerOptions>
+    <Description Value="LazDark component palette and Lazarus IDE appearance for Win32"/>
+    <License Value="LGPL 2.1 or later with linking exception"/>
+    <Version Minor="3" Release="3"/>
+    <Files>
+      <Item>
+        <Filename Value="lazdarkreg.pas"/>
+        <HasRegisterProc Value="True"/>
+        <UnitName Value="LazDarkReg"/>
+      </Item>
+      <Item><Filename Value="lazdarkreg.lfm"/><Type Value="LFM"/></Item>
+      <Item><Filename Value="tlazdark.lrs"/><Type Value="LRS"/></Item>
+    </Files>
+    <RequiredPkgs>
+      <Item><PackageName Value="LazDarkRuntime"/></Item>
+      <Item><PackageName Value="IDEIntf"/></Item>
+      <Item><PackageName Value="SynEdit"/></Item>
+      <Item><PackageName Value="laz.virtualtreeview_package"/></Item>
+    </RequiredPkgs>
+    <UsageOptions><UnitPath Value="$(PkgOutDir)"/></UsageOptions>
+    <PublishOptions><Version Value="2"/></PublishOptions>
+  </Package>
+</CONFIG>

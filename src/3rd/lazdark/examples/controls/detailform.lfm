@@ -1,0 +1,25 @@
+object DetailsWindow: TDetailsWindow
+  ClientWidth = 390
+  ClientHeight = 206
+  Caption = 'Notes'
+  Position = poOwnerFormCenter
+  BorderStyle = bsDialog
+  object Description: TMemo
+    Left = 12
+    Top = 12
+    Width = 366
+    Height = 142
+    ScrollBars = ssVertical
+    TabOrder = 0
+  end
+  object DoneButton: TButton
+    Left = 282
+    Top = 164
+    Width = 96
+    Height = 30
+    Caption = 'OK'
+    Default = True
+    ModalResult = 1
+    TabOrder = 1
+  end
+end

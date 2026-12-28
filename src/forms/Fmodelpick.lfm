@@ -1,0 +1,86 @@
+inherited frmModelPick: TfrmModelPick
+  Left = 600
+  Height = 420
+  Top = 260
+  Width = 720
+  BorderIcons = [biSystemMenu, biMaximize]
+  Caption = 'Existing 3D Models'
+  ClientHeight = 420
+  ClientWidth = 720
+  Constraints.MinHeight = 300
+  Constraints.MinWidth = 480
+  OnCloseQuery = FormCloseQuery
+  Position = poOwnerFormCenter
+  inherited pnlButtons: TPanel
+    Top = 362
+    Width = 720
+    ClientWidth = 716
+    TabOrder = 2
+    inherited btnOK: TButton
+      Left = 470
+      Default = True
+    end
+    inherited btnCancel: TButton
+      Left = 592
+    end
+    inherited btnApply: TButton
+      Visible = False
+    end
+  end
+  object lbFilter: TLabel[1]
+    Left = 12
+    Height = 15
+    Top = 14
+    Width = 30
+    Caption = '&Filter:'
+    FocusControl = edFilter
+  end
+  object edFilter: TEdit[2]
+    Left = 56
+    Height = 23
+    Hint = 'Only the models whose product or file has this text'
+    Top = 10
+    Width = 300
+    ParentShowHint = False
+    ShowHint = True
+    TabOrder = 0
+    OnChange = FilterChange
+  end
+  object lvPick: TListView[3]
+    Left = 12
+    Height = 310
+    Hint = 'The 3D models of the other products of the library (double click to take one)'
+    Top = 42
+    Width = 696
+    Anchors = [akTop, akLeft, akRight, akBottom]
+    Columns = <    
+      item
+        Caption = 'Product'
+        Width = 200
+      end    
+      item
+        Caption = 'File'
+        Width = 220
+      end    
+      item
+        Caption = 'Format'
+        Width = 60
+      end    
+      item
+        Caption = 'Size W x H x D (mm)'
+        Width = 140
+      end    
+      item
+        Caption = 'Kept'
+        Width = 120
+      end>
+    HideSelection = False
+    ParentShowHint = False
+    ReadOnly = True
+    RowSelect = True
+    ShowHint = True
+    TabOrder = 1
+    ViewStyle = vsReport
+    OnDblClick = PickDblClick
+  end
+end
