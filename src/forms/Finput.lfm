@@ -15,6 +15,7 @@ inherited frmNumInput: TfrmNumInput
     ClientWidth = 506
     TabOrder = 1
     inherited btnOK: TButton
+      Default = True
       Hint = 'Accept the changes and close this window'
       Left = 202
     end

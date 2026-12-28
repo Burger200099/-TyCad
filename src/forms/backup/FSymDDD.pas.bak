@@ -1,0 +1,590 @@
+{ The parameter list of a placed symbol, dropped down from the Parameters button of the symbol's property frame (TinyCAD's list in the symbol tool options, CEditDlgMethodEdit:
+  Parameter, Show?, Value, with Add and Delete).
+    - every field of the symbol except the reference and the always hidden ones is a row;
+    - a click in the Show? column turns the field on or off; a click in the Value column edits the value, and in the Parameter column the name, but only of a parameter that was added
+      here (the others come from the library and keep their names);
+    - Add puts a new parameter 'Other' = '..' at the bottom; Delete takes the selected one away, and is enabled only for a parameter that was added here (extra_parameter).
+  Every change is one step: OnBeforeChange is called before it and OnAfterChange after, so the owner can make it one undo step (a symbol that is being placed has no undo).
+
+  Licence: LGPL 2.1 or later, as the rest of this port. }
+unit FSymDDD;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils, StrUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, StdCtrls, Grids, ImgList,
+  LCLType, LCLIntf, FDropDownBase, UDrawTypes, UDrawingObjects, UDPoint;
+
+type
+
+  { TfrmSymbolPropList }
+
+  TfrmSymbolPropList = class(TfrmDropDownBase)
+    btnAdd: TButton;
+    btnDelete: TButton;
+    grdParams: TStringGrid;
+    ilResize: TImage;
+    Panel1: TPanel;
+    procedure btnAddClick(Sender: TObject);
+    procedure btnDeleteClick(Sender: TObject);
+    procedure grdParamsMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure grdParamsSelectEditor(Sender: TObject; aCol, aRow: Integer; var Editor: TWinControl);
+    procedure grdParamsDrawCell(Sender: TObject; aCol, aRow: Integer; aRect: TRect; aState: TGridDrawState);
+    procedure grdParamsSelection(Sender: TObject; aCol, aRow: Integer);
+    procedure grdParamsValidateEntry(Sender: TObject; aCol, aRow: Integer; const OldValue: string; var NewValue: String);
+  private
+    FMethod: TDrawMethod;
+    FFieldOf: array of Integer;       // the field behind each row
+    FEditing: Boolean;                // a Parameter or Value cell is being edited in the grid
+    FEditRow, FEditCol: Integer;      // (row of the list, 0 based)
+    FPending: String;                 // the text typed when there is no editor on screen (the self-test script)
+    FSkipValidate: Boolean;
+    FSized: Boolean;
+    FOnBeforeChange: TNotifyEvent;
+    FOnAfterChange: TNotifyEvent;
+    function CheckImages: TImageList;
+    procedure CommitCell(ARow, ACol: Integer; const AText: String);
+    function CellEditable(ARow, ACol: Integer): Boolean;
+    function EditorText: String;
+    procedure UpdateDelete;
+    procedure DoBefore;
+    procedure DoAfter;
+  protected
+    procedure DoHide; override;
+    procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+  public
+    { the symbol whose parameters are listed (the one selected or the one being placed) }
+    procedure Attach(AMethod: TDrawMethod);
+    procedure ReadFields;
+    { a click on a cell as a person makes it: selects the row; Show? turns over; the others begin editing where that is allowed. Returns what happened: 'show', 'edit' or 'none' }
+    function ClickCell(Row, Col: Integer): String;
+    procedure EndEdit(Accept: Boolean);
+    function Editing: Boolean;
+    function EditText: String;
+    procedure SetEditText(const AText: String);
+    procedure AddParameter;
+    procedure DeleteParameter;
+    function RowCount: Integer;
+    function RowText(Row: Integer): String;
+    function SelectedRow: Integer;
+    function DeleteEnabled: Boolean;
+    property Method: TDrawMethod read FMethod;
+    property OnBeforeChange: TNotifyEvent read FOnBeforeChange write FOnBeforeChange;
+    property OnAfterChange: TNotifyEvent read FOnAfterChange write FOnAfterChange;
+  end;
+
+implementation
+
+{$R *.lfm}
+
+const
+  SPACING = 5;        // the space between the symbol and its texts (CEditDlgMethodEdit)
+
+{ ===========================================================================
+  TfrmSymbolPropList.DoBefore / DoAfter  (procedures)
+  Notes:
+    Tell the owner a change is about to be made and has been made.
+  =========================================================================== }
+procedure TfrmSymbolPropList.DoBefore;
+begin
+  if Assigned(FOnBeforeChange) then
+    FOnBeforeChange(Self);
+end;
+
+procedure TfrmSymbolPropList.DoAfter;
+begin
+  if Assigned(FOnAfterChange) then
+    FOnAfterChange(Self);
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.Attach  (procedure)
+  Parameters:
+    AMethod: TDrawMethod - the symbol
+  Notes:
+    Lists its parameters.
+  =========================================================================== }
+procedure TfrmSymbolPropList.Attach(AMethod: TDrawMethod);
+begin
+  EndEdit(False);
+  FMethod := AMethod;
+  ReadFields;
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.ReadFields  (procedure)
+  Notes:
+    CEditDlgMethodEdit::ReadFields: a row for each field but the reference and the always hidden ones: its description, Yes or No, and its value. Nothing is selected, so Delete is off.
+  =========================================================================== }
+procedure TfrmSymbolPropList.ReadFields;
+var
+  i: Integer;
+begin
+  if not FSized then
+  begin
+    FSized := True;
+    grdParams.ColCount := 3;
+    grdParams.FixedRows := 1;
+    grdParams.FixedCols := 0;
+    grdParams.ColWidths[0] := 90;
+    grdParams.ColWidths[1] := 50;
+    grdParams.ColWidths[2] := grdParams.Width - (grdParams.ColWidths[0] + grdParams.ColWidths[1] + 4);
+//    grdParams.ColWidths[2] := 140;
+  end;
+  grdParams.RowCount := 1;
+  grdParams.Cells[0, 0] := 'Parameter';
+  grdParams.Cells[1, 0] := 'Show?';
+  grdParams.Cells[2, 0] := 'Value';
+  SetLength(FFieldOf, 0);
+  if FMethod <> nil then
+    for i := 0 to High(FMethod.Fields) do
+    begin
+      if (i = FIELD_REF) or (FMethod.Fields[i].FieldType = always_hidden) then
+        Continue;
+      grdParams.RowCount := grdParams.RowCount + 1;
+      grdParams.Cells[0, grdParams.RowCount - 1] := FMethod.Fields[i].Description;
+      grdParams.Cells[1, grdParams.RowCount - 1] := IfThen(FMethod.Fields[i].Show <> 0, 'Yes', 'No');
+      grdParams.Cells[2, grdParams.RowCount - 1] := FMethod.Fields[i].Value;
+      SetLength(FFieldOf, Length(FFieldOf) + 1);
+      FFieldOf[High(FFieldOf)] := i;
+    end;
+  UpdateDelete;
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.UpdateDelete  (procedure)
+  Notes:
+    Delete is enabled for a selected parameter that was added in the schematic editor (extra_parameter) and for no other.
+  =========================================================================== }
+procedure TfrmSymbolPropList.UpdateDelete;
+begin
+  btnDelete.Enabled := DeleteEnabled;
+end;
+
+function TfrmSymbolPropList.DeleteEnabled: Boolean;
+var
+  R: Integer;
+begin
+  R := SelectedRow;
+  Result := (FMethod <> nil) and (R >= 0) and (R <= High(FFieldOf)) and (FMethod.Fields[FFieldOf[R]].FieldType = extra_parameter);
+end;
+
+function TfrmSymbolPropList.SelectedRow: Integer;
+begin
+  if (grdParams.Row < 1) or (grdParams.Row > Length(FFieldOf)) then
+    Result := -1
+  else
+    Result := grdParams.Row - 1;
+end;
+
+function TfrmSymbolPropList.RowCount: Integer;
+begin
+  Result := grdParams.RowCount - 1;
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.RowText  (function)
+  Parameters:
+    Row: Integer
+  Returns:
+    String - parameter|show|value as listed
+  =========================================================================== }
+function TfrmSymbolPropList.RowText(Row: Integer): String;
+begin
+  Result := grdParams.Cells[0, Row + 1] + '|' + grdParams.Cells[1, Row + 1] + '|' + grdParams.Cells[2, Row + 1];
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.CellEditable  (function)
+  Parameters:
+    ARow, ACol: Integer - the cell (row of the list, 0 based)
+  Returns:
+    Boolean - True for a Value, and for the name of a parameter that was added here (the names that come from the library are fixed); never for Show?
+  =========================================================================== }
+function TfrmSymbolPropList.CellEditable(ARow, ACol: Integer): Boolean;
+begin
+  Result := (FMethod <> nil) and (ARow >= 0) and (ARow <= High(FFieldOf)) and ((ACol = 2) or ((ACol = 0) and (FMethod.Fields[FFieldOf[ARow]].FieldType = extra_parameter)));
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.EditorText  (function)
+  Returns:
+    String - the text in the cell being edited: what is in the editor on screen, or what the script typed
+  =========================================================================== }
+function TfrmSymbolPropList.EditorText: String;
+begin
+  if grdParams.EditorMode and (grdParams.Editor is TCustomEdit) then
+    Result := TCustomEdit(grdParams.Editor).Text
+  else
+    Result := FPending;
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.CommitCell  (procedure)
+  Parameters:
+    ARow, ACol: Integer - the cell (row of the list, 0 based; column 0 the name, 2 the value)
+    const AText: String - the text now in it
+  Notes:
+    CEditDlgMethodEdit::EndEdit: the text becomes the name or the value of the field, as one change (nothing when it is the same text).
+  =========================================================================== }
+procedure TfrmSymbolPropList.CommitCell(ARow, ACol: Integer; const AText: String);
+var
+  F: Integer;
+begin
+  if not CellEditable(ARow, ACol) then
+    Exit;
+  F := FFieldOf[ARow];
+  if ACol = 0 then
+  begin
+    if FMethod.Fields[F].Description = AText then
+      Exit;
+    DoBefore;
+    FMethod.Fields[F].Description := AText;
+  end
+  else
+  begin
+    if FMethod.Fields[F].Value = AText then
+      Exit;
+    DoBefore;
+    FMethod.Fields[F].Value := AText;
+  end;
+  grdParams.Cells[ACol, ARow + 1] := AText;
+  DoAfter;
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.ClickCell  (function)
+  Parameters:
+    Row, Col: Integer - the cell (row of the list, 0 based; -1 for no row)
+  Returns:
+    String - 'show' (the field was turned on or off), 'edit' (the cell is being edited right in the grid) or 'none'
+  Notes:
+    CEditDlgMethodEdit::OnClickList. An edit open on another cell ends first (its text is kept). Show? turns the field over; Parameter edits the name of an extra parameter only;
+    Value edits any value. The editor is the grid's own, in the cell.
+  =========================================================================== }
+function TfrmSymbolPropList.ClickCell(Row, Col: Integer): String;
+var
+  F: Integer;
+begin
+  Result := 'none';
+  if FMethod = nil then
+    Exit;
+  EndEdit(True);
+  if (Row < 0) or (Row > High(FFieldOf)) then
+  begin
+    UpdateDelete;
+    Exit;
+  end;
+  grdParams.Row := Row + 1;
+  grdParams.Col := Col;
+  UpdateDelete;
+  F := FFieldOf[Row];
+  if Col = 1 then
+  begin
+    DoBefore;
+    FMethod.Fields[F].Show := Ord(FMethod.Fields[F].Show = 0);
+    grdParams.Cells[1, Row + 1] := IfThen(FMethod.Fields[F].Show <> 0, 'Yes', 'No');
+    DoAfter;
+    Result := 'show';
+  end
+  else if CellEditable(Row, Col) then
+  begin
+    FEditing := True;
+    FEditRow := Row;
+    FEditCol := Col;
+    FPending := grdParams.Cells[Col, Row + 1];
+    if Visible then
+      grdParams.EditorMode := True;
+    Result := 'edit';
+  end;
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.EndEdit  (procedure)
+  Parameters:
+    Accept: Boolean - keep the text typed
+  Notes:
+    Ends the edit in the grid: the text becomes the name or the value of the field (one change), or, with Accept false, the cell shows what the field has again.
+  =========================================================================== }
+procedure TfrmSymbolPropList.EndEdit(Accept: Boolean);
+var
+  T: String;
+begin
+  if not FEditing then
+    Exit;
+  FEditing := False;
+  T := EditorText;
+  FSkipValidate := True;
+  try
+    if grdParams.EditorMode then
+      grdParams.EditorMode := False;
+  finally
+    FSkipValidate := False;
+  end;
+  if (FMethod = nil) or (FEditRow > High(FFieldOf)) then
+    Exit;
+  if Accept then
+    CommitCell(FEditRow, FEditCol, T)
+  else if FEditCol = 0 then
+    grdParams.Cells[0, FEditRow + 1] := FMethod.Fields[FFieldOf[FEditRow]].Description
+  else
+    grdParams.Cells[2, FEditRow + 1] := FMethod.Fields[FFieldOf[FEditRow]].Value;
+end;
+
+function TfrmSymbolPropList.Editing: Boolean;
+begin
+  Result := FEditing;
+end;
+
+function TfrmSymbolPropList.EditText: String;
+begin
+  if FEditing then
+    Result := EditorText
+  else
+    Result := '';
+end;
+
+procedure TfrmSymbolPropList.SetEditText(const AText: String);
+begin
+  if not FEditing then
+    Exit;
+  FPending := AText;
+  if grdParams.EditorMode and (grdParams.Editor is TCustomEdit) then
+    TCustomEdit(grdParams.Editor).Text := AText;
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.grdParamsSelectEditor  (procedure)
+  Parameters:
+    Sender: TObject
+    aCol, aRow: Integer - the cell being entered (the grid's rows: 0 is the header)
+    var Editor: TWinControl - the editor to use (in/out: nil gives none)
+  Notes:
+    Only a Value and the name of an added parameter have an editor; Show? is a yes/no turned over by a click, and the library's names are fixed.
+  =========================================================================== }
+procedure TfrmSymbolPropList.grdParamsSelectEditor(Sender: TObject; aCol, aRow: Integer; var Editor: TWinControl);
+begin
+  if not CellEditable(aRow - 1, aCol) then
+    Editor := nil
+  else
+  begin
+    FEditing := True;
+    FEditRow := aRow - 1;
+    FEditCol := aCol;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.grdParamsValidateEntry  (procedure)
+  Parameters:
+    Sender: TObject
+    aCol, aRow: Integer - the cell
+    const OldValue: string - what it held
+    var NewValue: String - what was typed
+  Notes:
+    The grid finished an edit (Enter, or another cell chosen): the text is kept as one change.
+  =========================================================================== }
+procedure TfrmSymbolPropList.grdParamsValidateEntry(Sender: TObject; aCol, aRow: Integer; const OldValue: string; var NewValue: String);
+begin
+  if FSkipValidate then
+    Exit;
+  FEditing := False;
+  CommitCell(aRow - 1, aCol, NewValue);
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.CheckImages  (function)
+  Returns:
+    TImageList - the check box pictures of the Show? column: index 0 is checked (on), 1 is unchecked (off)
+  Notes:
+    The shared control form's ilChecked when it has one (so the pictures can be changed there, keeping that order); otherwise two boxes drawn here, once.
+  =========================================================================== }
+var
+  GBoxes: TImageList = nil;
+
+function TfrmSymbolPropList.CheckImages: TImageList;
+var
+  C: TComponent;
+  B: TBitmap;
+  i: Integer;
+begin
+  C := nil;
+  if Application.MainForm <> nil then
+    C := Application.MainForm.FindComponent('ilChecked');
+  if C is TImageList then
+    Exit(TImageList(C));
+  if GBoxes = nil then
+  begin
+    GBoxes := TImageList.Create(Application);
+    GBoxes.Width := 14;
+    GBoxes.Height := 14;
+    for i := 0 to 1 do
+    begin
+      B := TBitmap.Create;
+      try
+        B.SetSize(14, 14);
+        B.Canvas.Brush.Color := clWindow;
+        B.Canvas.Pen.Color := clGray;
+        B.Canvas.Rectangle(0, 0, 14, 14);
+        if i = 0 then
+        begin
+          B.Canvas.Pen.Color := clBlack;
+          B.Canvas.Pen.Width := 2;
+          B.Canvas.MoveTo(3, 7);
+          B.Canvas.LineTo(6, 10);
+          B.Canvas.LineTo(11, 3);
+        end;
+        GBoxes.Add(B, nil);
+      finally
+        B.Free;
+      end;
+    end;
+  end;
+  Result := GBoxes;
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.grdParamsDrawCell  (procedure)
+  Parameters:
+    Sender: TObject
+    aCol, aRow: Integer - the cell
+    aRect: TRect - where it is
+    aState: TGridDrawState
+  Notes:
+    The Show? column shows a check box instead of text: the picture is the field's Show cast to an Ord (0 checked, 1 not), centred in the cell.
+  =========================================================================== }
+procedure TfrmSymbolPropList.grdParamsDrawCell(Sender: TObject; aCol, aRow: Integer; aRect: TRect; aState: TGridDrawState);
+var
+  IL: TImageList;
+begin
+  if (aCol <> 1) or (aRow < 1) then
+    Exit;
+  IL := CheckImages;
+  grdParams.Canvas.FillRect(aRect);
+  IL.Draw(grdParams.Canvas, aRect.Left + (aRect.Right - aRect.Left - IL.Width) div 2, aRect.Top + (aRect.Bottom - aRect.Top - IL.Height) div 2,
+    Ord(grdParams.Cells[1, aRow] <> 'Yes'));
+end;
+
+procedure TfrmSymbolPropList.grdParamsSelection(Sender: TObject; aCol, aRow: Integer);
+begin
+  UpdateDelete;
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.grdParamsMouseDown  (procedure)
+  Parameters:
+    Sender: TObject
+    Button: TMouseButton
+    Shift: TShiftState
+    X, Y: Integer - where the mouse is pressed
+  Notes:
+    A click on Show? turns the field over at once (the grid has no editor there); a click on a Value or an added name goes to the grid, which puts its editor right in the cell.
+  =========================================================================== }
+procedure TfrmSymbolPropList.grdParamsMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  C, R: Integer;
+begin
+  if Button <> mbLeft then
+    Exit;
+  grdParams.MouseToCell(X, Y, C, R);
+  if (R >= 1) and (C = 1) then
+    ClickCell(R - 1, 1);
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.AddParameter  (procedure)
+  Notes:
+    CEditDlgMethodEdit::OnAdd: a new field 'Other' with the value '..', shown, of the extra_parameter type, put below the lowest field.
+  =========================================================================== }
+procedure TfrmSymbolPropList.AddParameter;
+var
+  P: TDPoint;
+  i: Integer;
+  F: TMethodField;
+begin
+  if FMethod = nil then
+    Exit;
+  EndEdit(True);
+  DoBefore;
+  P := FMethod.Fields[0].Position;
+  for i := 0 to High(FMethod.Fields) do
+    if FMethod.Fields[i].Position.y > P.y then
+      P := FMethod.Fields[i].Position;
+  P.y := P.y - PIN_HEIGHT + (SPACING div 2);
+  F.Description := 'Other';
+  F.Position := P;
+  F.Show := 1;
+  F.FieldType := extra_parameter;
+  F.Value := '..';
+  SetLength(FMethod.Fields, Length(FMethod.Fields) + 1);
+  FMethod.Fields[High(FMethod.Fields)] := F;
+  DoAfter;
+  ReadFields;
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.DeleteParameter  (procedure)
+  Notes:
+    CEditDlgMethodEdit::OnDelete: takes the selected parameter away (only one that was added here can be selected for it).
+  =========================================================================== }
+procedure TfrmSymbolPropList.DeleteParameter;
+var
+  i, F: Integer;
+begin
+  if not DeleteEnabled then
+    Exit;
+  EndEdit(True);
+  F := FFieldOf[SelectedRow];
+  DoBefore;
+  for i := F to High(FMethod.Fields) - 1 do
+    FMethod.Fields[i] := FMethod.Fields[i + 1];
+  SetLength(FMethod.Fields, Length(FMethod.Fields) - 1);
+  DoAfter;
+  ReadFields;
+end;
+
+procedure TfrmSymbolPropList.btnAddClick(Sender: TObject);
+begin
+  AddParameter;
+end;
+
+procedure TfrmSymbolPropList.btnDeleteClick(Sender: TObject);
+begin
+  DeleteParameter;
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.DoHide  (procedure)
+  Notes:
+    An edit that is open when the list closes (a click somewhere else) is kept.
+  =========================================================================== }
+procedure TfrmSymbolPropList.DoHide;
+begin
+  EndEdit(True);
+  FMethod := nil;      { (the symbol may be gone by the time the list opens again) }
+  SetLength(FFieldOf, 0);
+  inherited DoHide;
+end;
+
+{ ===========================================================================
+  TfrmSymbolPropList.KeyDown  (procedure)
+  Parameters:
+    var Key: Word
+    Shift: TShiftState
+  Notes:
+    Esc while a value is being edited drops the edit (the form stays); otherwise it closes the form.
+  =========================================================================== }
+procedure TfrmSymbolPropList.KeyDown(var Key: Word; Shift: TShiftState);
+begin
+  if (Key = VK_ESCAPE) and FEditing then
+  begin
+    Key := 0;
+    EndEdit(False);
+    Exit;
+  end;
+  inherited KeyDown(Key, Shift);
+end;
+
+end.

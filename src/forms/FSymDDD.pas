@@ -46,6 +46,7 @@ type
     procedure btnAddClick(Sender: TObject);
     procedure btnDeleteClick(Sender: TObject);
     procedure DoResizeWindow(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+    procedure FormShow(Sender: TObject);
     procedure grdParamsResize(Sender: TObject);
     procedure ilResizeMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure ilResizeMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
@@ -55,6 +56,7 @@ type
     procedure grdParamsSelection(Sender: TObject; aCol, aRow: Integer);
     procedure grdParamsValidateEntry(Sender: TObject; aCol, aRow: Integer; const OldValue: string; var NewValue: String);
     procedure grdParamsSetEditText(Sender: TObject; ACol, ARow: Integer; const Value: string);
+    procedure grdParamsPrepareCanvas(Sender: TObject; aCol, aRow: Integer; aState: TGridDrawState);
   private
     FMethods: TMethodArray;           // the symbols listed
     FRows: array of TParamRow;        // the fields behind each row
@@ -211,6 +213,7 @@ begin
   begin
     FSized := True;
     grdParams.OnSetEditText := @grdParamsSetEditText;
+    grdParams.OnPrepareCanvas := @grdParamsPrepareCanvas;
     grdParams.ColCount := 3;
     grdParams.FixedRows := 1;
     grdParams.FixedCols := 0;
@@ -723,6 +726,26 @@ begin
   end;
 end;
 
+{ ===========================================================================
+  TfrmSymbolPropList.grdParamsPrepareCanvas  (procedure)
+  Parameters:
+    Sender: TObject
+    aCol, aRow: Integer - the cell about to be drawn
+    aState: TGridDrawState
+  Notes:
+    Every cell of the current row is drawn in SelectedColor with the highlight text colour. The grid itself does not do that: the focused cell is not drawn as selected
+    (no goDrawFocusSelected), and goRowHighlight draws the rest of the row in the grid's Color xor $1F1F1F, which is near black whenever that colour comes out as black
+    (ColorToRGB of clDefault or clNone is 0). Hooked in ReadFields, so the form file needs no handler.
+  =========================================================================== }
+procedure TfrmSymbolPropList.grdParamsPrepareCanvas(Sender: TObject; aCol, aRow: Integer; aState: TGridDrawState);
+begin
+  if (aRow >= grdParams.FixedRows) and (aRow = grdParams.Row) then
+  begin
+    grdParams.Canvas.Brush.Color := grdParams.SelectedColor;
+    grdParams.Canvas.Font.Color := clHighlightText;
+  end;
+end;
+
 procedure TfrmSymbolPropList.grdParamsSelection(Sender: TObject; aCol, aRow: Integer);
 begin
   UpdateDelete;
@@ -849,6 +872,11 @@ begin
     Exit;
   P := Mouse.CursorPos;
   ResizeTo(FDragSize.X + (P.X - FDragFrom.X), FDragSize.Y + (P.Y - FDragFrom.Y));
+end;
+
+procedure TfrmSymbolPropList.FormShow(Sender: TObject);
+begin
+  grdParams.SelectedColor := clHighlight;
 end;
 
 procedure TfrmSymbolPropList.ResizeTo(NW, NH: Integer);

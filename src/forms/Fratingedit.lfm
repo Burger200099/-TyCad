@@ -15,6 +15,7 @@ inherited frmRatingEdit: TfrmRatingEdit
     Width = 560
     ClientWidth = 556
     inherited btnOK: TButton
+      Default = True
       Left = 300
     end
     inherited btnCancel: TButton

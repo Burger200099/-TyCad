@@ -3,7 +3,6 @@ inherited fmArc: TfmArc
   Width = 296
   ClientHeight = 94
   ClientWidth = 296
-  OnClick = FrameClick
   DesignLeft = 772
   DesignTop = 500
   inherited lbCaption: TLabel
@@ -31,7 +30,7 @@ inherited fmArc: TfmArc
   end
   object cbWireColor: TColorButton[3]
     Left = 4
-    Height = 30
+    Height = 31
     Top = 4
     Width = 75
     BorderWidth = 2

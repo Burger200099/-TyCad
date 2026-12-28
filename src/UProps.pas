@@ -14,11 +14,11 @@ unit UProps;
 interface
 
 uses
-  Classes, SysUtils, Math, UDPoint, UDrawTypes, UResources, UDrawingObjects, UDesign, UPaper, USymbols, UPartData;
+  Classes, SysUtils, Math, UDPoint, UDrawTypes, UResources, UDrawingObjects, UTable, UDesign, UPaper, USymbols, UPartData;
 
 const
   { the choices of a line style property; any list showing them is drawn with pictures (ilListBoxImages) }
-  DashChoices = 'Solid|Dash|Dot|Dash-dot|Dash-dot-dot';
+  DashChoices = 'Solid|Dash 50%|Dash|Dot|Dash-dot|Dash-dot-dot';     // item 1 is stored as LINESTYLE_DASH50, items 2 to 5 as 1 to 4 (DashOfChoice / ChoiceOfDash)
   AngleChoices = 'Free|90 degrees|45 degrees';  // wire angle options
   PhaseChoices = '1 phase|2 wires|3 phase|4 wires|5 wires|6 wires';   // the conductors of a bus: the number is the choice's index + 1
   ArcChoices = 'in|out';                        // the two kinds of arc (Arc_in, Arc_out): the arc tool's and an arc's 'arc.type'
@@ -27,7 +27,7 @@ const
   PagesChoices = '1 page|2 pages';         // pages of rungs on a sheet
   DirChoices = 'Up|Down|Left|Right';      // the directions of a text, label, power symbol, note or pin
   { Every property key ObjectProps can give (the names a property editor in a frame is recognised by: see QPropFrame) }
-  PropKeys: array[0..56] of String = (
+  PropKeys: array[0..64] of String = (
     'text', 'dir', 'label.style', 'power.type', 'font.face',
     'font.height', 'font.bold', 'font.italic', 'font.color', 'line.color',
     'line.width', 'line.style', 'fill.type', 'fill.color', 'poly.closed',
@@ -37,7 +37,8 @@ const
     'rungs.showheight', 'rungs.aboveblock', 'sym.ref', 'sym.name', 'symtext.text', 'sym.canscale', 'sym.scalex',
     'sym.scaley', 'sym.dir', 'sym.mirror', 'sym.showref', 'sym.showpower', 'sym.mfr', 'sym.model', 'pin.name', 'pin.number', 'pin.length', 'pin.numpos',
     'pin.dir', 'pin.shape', 'pin.elec', 'pin.showname', 'pin.shownumber',
-    'pin.centre', 'arc.type', 'bus.phases', 'bus.spacing');
+    'pin.centre', 'arc.type', 'bus.phases', 'bus.spacing', 'ladder.bottom', 'stencil.transparency', 'stencil.locked',
+    'dinrail.profile', 'dinrail.length', 'dinrail.vertical', 'dinrail.slotted', 'wire.number');
 
 type
   TPropKind = (pkText, pkMemo, pkInt, pkFloat, pkColor, pkChoice, pkBool);
@@ -81,16 +82,23 @@ function ParseFloat(const S: String; Default: Double): Double;
 function FontPointsOf(AHeight: Integer): Integer;
 function FontHeightOf(APoints: Integer): Integer;
 
+
+{ the line style stored for item Index of the Style list (DashChoices), and back: the items are solid, LINESTYLE_DASH50, then the styles 1 to 4 }
+function DashOfChoice(Index: Integer): Integer;
+function ChoiceOfDash(Dash: Integer): Integer;
+
 implementation
 
 
-uses UStrings;
+uses UStrings, consts, USubpanel;
 
 const
   LabelChoices = 'Normal|Input|Output|Input/Output';
   PowerChoices = 'Bar|Circle|Wave|Arrow|Earth';
 
-  UnitChoices = 'Millimetres|Inches';
+  UnitChoices = 'Millimetres|Inches (decimal)|Inches (fractional)|Feet and inches';
+  { J64: the DIN rail profiles, in the order of USubpanel's RAIL_* }
+  RailChoices = '35 x 7.5 mm|35 x 15 mm|15 mm mini';
   ModeChoices = 'Line number|Contact line numbers|Contact types and rungs';
   PinShapeChoices = 'Normal|Dot|Clock|Dot Clock|Power|Hidden|Cross';                           // TinyCAD's pin types (CEditDlgPinEdit)
   PinElecChoices = 'Input|Output|Tristate|Open Collector|Passive|Input/Output|Not Connected';   // ... and electrical types
@@ -551,7 +559,9 @@ begin
   else if Obj is TDrawRefText then
     Result := (Obj as TDrawRefText).FontStyle
   else if Obj is TDrawMeasure then
-    Result := (Obj as TDrawMeasure).FontStyle;
+    Result := (Obj as TDrawMeasure).FontStyle
+  else if Obj is TDrawTable then
+    Result := (Obj as TDrawTable).FontStyle;
 end;
 
 { ===========================================================================
@@ -577,7 +587,9 @@ begin
   else if Obj is TDrawRefText then
     (Obj as TDrawRefText).FontStyle := N
   else if Obj is TDrawMeasure then
-    (Obj as TDrawMeasure).FontStyle := N;
+    (Obj as TDrawMeasure).FontStyle := N
+  else if Obj is TDrawTable then
+    (Obj as TDrawTable).FontStyle := N;
 end;
 
 { ===========================================================================
@@ -607,6 +619,8 @@ begin
     C := (Obj as TDrawRefText).FontColor
   else if Obj is TDrawMeasure then
     C := (Obj as TDrawMeasure).FontColor
+  else if Obj is TDrawTable then
+    C := (Obj as TDrawTable).FontColor
   else
     Result := False;
 end;
@@ -634,7 +648,9 @@ begin
   else if Obj is TDrawRefText then
     (Obj as TDrawRefText).FontColor := C
   else if Obj is TDrawMeasure then
-    (Obj as TDrawMeasure).FontColor := C;
+    (Obj as TDrawMeasure).FontColor := C
+  else if Obj is TDrawTable then
+    (Obj as TDrawTable).FontColor := C;
 end;
 
 { ===========================================================================
@@ -851,7 +867,7 @@ begin
   else if What = 'width' then
     Width := Max(1, Min(50, StrToIntDef(Trim(Value), Width)))
   else if What = 'style' then
-    Dash := Max(0, ChoiceIndex(DashChoices, Value));
+    Dash := DashOfChoice(Max(0, ChoiceIndex(DashChoices, Value)));
   if Obj is TDrawMeasure then
   begin
     (Obj as TDrawMeasure).LineColor := Col;
@@ -991,6 +1007,8 @@ begin
     Add(Result, Def('fill.type', rsFill, pkChoice, FillChoices));
     Add(Result, Def('fill.color', rsFillColor, pkColor));
   end;
+  if (Obj is TDrawLine) and ((Obj as TDrawLine).Kind = xWire) then
+    Add(Result, Def('wire.number', rsWireNumber, pkText));
   if (Obj is TDrawLine) and ((Obj as TDrawLine).Kind = xBus) then
   begin
     Add(Result, Def('bus.phases', rsPhases, pkChoice, PhaseChoices));
@@ -1009,6 +1027,18 @@ begin
   end;
   if Obj is TDrawRuler then
     Add(Result, Def('ruler.pos', rsPositionMm, pkFloat));
+  if Obj is TDrawDinRail then
+  begin
+    Add(Result, Def('dinrail.profile', rsRailProfile, pkChoice, RailChoices));
+    Add(Result, Def('dinrail.length', rsRailLengthMm, pkFloat));
+    Add(Result, Def('dinrail.vertical', rsRailVertical, pkBool));
+    Add(Result, Def('dinrail.slotted', rsRailSlotted, pkBool));
+  end;
+  if Obj is TDrawStencil then
+  begin
+    Add(Result, Def('stencil.transparency', rsTransparency, pkInt));
+    Add(Result, Def('stencil.locked', rsLockPosition, pkBool));
+  end;
   if Obj is TDrawRefText then
   begin
     Add(Result, Def('xref.mode', rsShows, pkChoice, ModeChoices));
@@ -1020,6 +1050,7 @@ begin
   begin
     Add(Result, Def('ladder.left', rsLeftBusWireNo, pkText));
     Add(Result, Def('ladder.right', rsRightBusWireNo, pkText));
+    Add(Result, Def('ladder.bottom', rsBusTextAtBothEnds, pkBool));
   end;
   if Obj is TDrawRungGrid then
   begin
@@ -1226,7 +1257,7 @@ begin
     else if Name = 'line.width' then
       Value := IntToStr(W)
     else if Name = 'line.style' then
-      Value := ChoiceText(DashChoices, Dash)
+      Value := ChoiceText(DashChoices, ChoiceOfDash(Dash))
     else
       Result := False;
   end
@@ -1253,6 +1284,13 @@ begin
   begin
     if IsArcPolygon(Obj) then
       Value := ArcTypeText(Obj as TDrawPolygon)
+    else
+      Result := False;
+  end
+  else if Name = 'wire.number' then
+  begin
+    if (Obj is TDrawLine) and ((Obj as TDrawLine).Kind = xWire) then
+      Value := (Obj as TDrawLine).WireNumber
     else
       Result := False;
   end
@@ -1296,6 +1334,33 @@ begin
     else
       Result := False;
   end
+  else if Name = 'stencil.transparency' then
+  begin
+    if Obj is TDrawStencil then
+      Value := IntToStr((Obj as TDrawStencil).Transparency)
+    else
+      Result := False;
+  end
+  else if Name = 'stencil.locked' then
+  begin
+    if Obj is TDrawStencil then
+      Value := BoolText((Obj as TDrawStencil).Locked)
+    else
+      Result := False;
+  end
+  else if (Name = 'dinrail.profile') or (Name = 'dinrail.length') or (Name = 'dinrail.vertical') or (Name = 'dinrail.slotted') then
+  begin
+    if not (Obj is TDrawDinRail) then
+      Result := False
+    else if Name = 'dinrail.profile' then
+      Value := ChoiceText(RailChoices, (Obj as TDrawDinRail).Profile)
+    else if Name = 'dinrail.length' then
+      Value := FloatText(System.Round((Obj as TDrawDinRail).LengthMm * 100) / 100)
+    else if Name = 'dinrail.vertical' then
+      Value := BoolText((Obj as TDrawDinRail).Vertical)
+    else
+      Value := BoolText((Obj as TDrawDinRail).Slotted);
+  end
   else if Name = 'ruler.pos' then
   begin
     if Obj is TDrawRuler then
@@ -1337,6 +1402,8 @@ begin
         Value := LeftWire
       else if Name = 'ladder.right' then
         Value := RightWire
+      else if Name = 'ladder.bottom' then
+        Value := BoolText(BottomText)
       else
         Result := False;
   end
@@ -1495,6 +1562,12 @@ begin
     ChangeFill(Obj, Copy(Name, 6, MaxInt), Value)
   else if Name = 'arc.type' then
     SetArcType(Obj as TDrawPolygon, Value)
+  else if Name = 'wire.number' then
+  begin
+    { a number typed in is the person's own: it is not shifted when wires are drawn before it }
+    (Obj as TDrawLine).WireNumber := Trim(Value);
+    (Obj as TDrawLine).NumberAuto := False;
+  end
   else if Name = 'bus.phases' then
     (Obj as TDrawLine).Phases := Max(0, ChoiceIndex(PhaseChoices, Value)) + 1
   else if Name = 'bus.spacing' then
@@ -1507,6 +1580,18 @@ begin
     (Obj as TDrawMeasure).UnitMode := Max(0, ChoiceIndex(UnitChoices, Value))
   else if Name = 'measure.ticks' then
     (Obj as TDrawMeasure).Ticks := Ord(Value = '1')
+  else if Name = 'stencil.transparency' then
+    (Obj as TDrawStencil).Transparency := Max(0, Min(100, StrToIntDef(Value, 50)))
+  else if Name = 'stencil.locked' then
+    (Obj as TDrawStencil).Locked := Value = '1'
+  else if Name = 'dinrail.profile' then
+    (Obj as TDrawDinRail).Profile := EnsureRange(ChoiceIndex(RailChoices, Value), 0, RAIL_PROFILES - 1)
+  else if Name = 'dinrail.length' then
+    (Obj as TDrawDinRail).SetLengthMm(ParseFloat(Value, (Obj as TDrawDinRail).LengthMm))
+  else if Name = 'dinrail.vertical' then
+    (Obj as TDrawDinRail).SetVertical(Value = '1')
+  else if Name = 'dinrail.slotted' then
+    (Obj as TDrawDinRail).Slotted := Value = '1'
   else if Name = 'ruler.pos' then
   begin
     if (Obj as TDrawRuler).Horizontal <> 0 then
@@ -1527,6 +1612,8 @@ begin
     (Obj as TDrawLadder).LeftWire := Value
   else if Name = 'ladder.right' then
     (Obj as TDrawLadder).RightWire := Value
+  else if Name = 'ladder.bottom' then
+    (Obj as TDrawLadder).BottomText := Value = '1'
   else if Name = 'rungs.rows' then
     (Obj as TDrawRungGrid).Rows := Max(1, Min(200, StrToIntDef(Trim(Value), (Obj as TDrawRungGrid).Rows)))
   else if Name = 'rungs.start' then
@@ -1648,6 +1735,36 @@ begin
   for i := 0 to Objs.Count - 1 do
     if SetProp(TDrawingObject(Objs[i]), Name, Value) then
       Inc(Result);
+end;
+
+{ ===========================================================================
+  DashOfChoice / ChoiceOfDash  (functions)
+  Parameters:
+    Index: Integer - an item of the Style list; Dash: Integer - a stored line style
+  Returns:
+    Integer - the line style to store; the item that shows it
+  Notes:
+    Item 0 is solid (style 0); item 1, the 50 % dash, is stored as LINESTYLE_DASH50 (6), which TinyCAD draws solid; items 2 to 5 are the Windows pen styles
+    1 to 4 (dash, dot, dash-dot, dash-dot-dot) TinyCAD stores. The order matches the pictures of ilListBoxImages (fsharedctls.lfm).
+  =========================================================================== }
+function DashOfChoice(Index: Integer): Integer;
+begin
+  if Index = 1 then
+    Result := LINESTYLE_DASH50
+  else if Index > 1 then
+    Result := Index - 1
+  else
+    Result := Index;
+end;
+
+function ChoiceOfDash(Dash: Integer): Integer;
+begin
+  if Dash = LINESTYLE_DASH50 then
+    Result := 1
+  else if Dash > 0 then
+    Result := Dash + 1
+  else
+    Result := Dash;
 end;
 
 end.

@@ -1,20 +1,20 @@
 inherited fmPropRibbonWire: TfmPropRibbonWire
   Height = 101
-  Width = 236
+  Width = 316
   ClientHeight = 101
-  ClientWidth = 236
-  DesignLeft = 581
-  DesignTop = 336
+  ClientWidth = 316
+  DesignLeft = 572
+  DesignTop = 450
   inherited lbCaption: TLabel
     Top = 86
-    Width = 236
+    Width = 316
     Caption = 'Wire'
   end
   object cbWireColor: TColorButton[1]
     Left = 5
-    Height = 28
+    Height = 30
     Top = 5
-    Width = 75
+    Width = 77
     BorderWidth = 2
     ButtonColorSize = 16
     ButtonColor = clBlack
@@ -23,7 +23,7 @@ inherited fmPropRibbonWire: TfmPropRibbonWire
   object seWireSize: TSpinEdit[2]
     Left = 34
     Height = 23
-    Top = 48
+    Top = 44
     Width = 48
     Alignment = taCenter
     MinValue = 20
@@ -33,12 +33,12 @@ inherited fmPropRibbonWire: TfmPropRibbonWire
   end
   object cbWireType: TComboBox[3]
     Left = 88
-    Height = 34
+    Height = 30
     Top = 5
     Width = 138
     AutoSelect = False
     AutoSize = False
-    ItemHeight = 28
+    ItemHeight = 24
     Items.Strings = (
       '1'
       '2'
@@ -48,23 +48,51 @@ inherited fmPropRibbonWire: TfmPropRibbonWire
     )
     Style = csOwnerDrawFixed
     TabOrder = 1
-    OnChange = DrawWireChange
     OnDrawItem = DrawWireTypeItems
   end
   object lbSize: TLabel[4]
     Left = 5
     Height = 15
-    Top = 52
+    Top = 48
     Width = 23
     Caption = 'Size:'
   end
   object cbAngle: TComboBox[5]
     Left = 96
     Height = 23
-    Top = 48
-    Width = 109
+    Top = 44
+    Width = 128
     ItemHeight = 15
     Style = csDropDownList
     TabOrder = 2
+  end
+  object pnNumber: TPanel[6]
+    Left = 232
+    Height = 64
+    Top = 3
+    Width = 80
+    BevelOuter = bvNone
+    ClientHeight = 64
+    ClientWidth = 80
+    ParentBackground = False
+    TabOrder = 3
+    OnPaint = pnNumberPaint
+    object lbNumber: TLabel
+      Left = 6
+      Height = 15
+      Top = 6
+      Width = 34
+      Caption = 'Wire #'
+    end
+    object edWireNumber: TEdit
+      Left = 4
+      Height = 23
+      Hint = 'The wire number: given when the wire is drawn (rung number and a trailing number, or the number of the wire it was started from)'
+      Top = 27
+      Width = 72
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 0
+    end
   end
 end

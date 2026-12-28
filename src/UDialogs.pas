@@ -11,7 +11,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Dialogs, Graphics, Math, UDPoint,
-  UDrawingObjects, UDesign, UPaper;
+  UDrawingObjects, UDesign, UPaper, FTyBase;
 
 type
   { ---- New Document ---- }
@@ -37,7 +37,7 @@ type
   end;}
 
   { ---- ladder rails ---- }
-  TLadderForm = class(TForm)
+  TLadderForm = class(TfrmBase)
   private
     FLeft, FRight, FWidth: TEdit;
     FX1, FX2, FY1, FY2: TEdit;

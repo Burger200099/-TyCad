@@ -11,13 +11,13 @@ unit Fvalueedit;
 interface
 
 uses
-  Classes, SysUtils, StrUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Fbase, UPartsDb;
+  Classes, SysUtils, StrUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, FDlgBase, UPartsDb;
 
 type
 
   { TfrmValueEdit }
 
-  TfrmValueEdit = class(TfrmBase)
+  TfrmValueEdit = class(TfrmDialogBase)
     cbValue: TComboBox;
     edValue: TEdit;
     lblHint: TLabel;

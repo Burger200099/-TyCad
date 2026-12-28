@@ -12,13 +12,13 @@ unit Fnetlist;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Fbase, UNetWriters, USettings, consts;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, FDlgBase, UNetWriters, UAppSettings, consts;
 
 type
 
   { TfrmNetlist }
 
-  TfrmNetlist = class(TfrmBase)
+  TfrmNetlist = class(TfrmDialogBase)
     btnBrowse: TButton;
     cbPrefix: TCheckBox;
     cbType: TComboBox;
@@ -95,8 +95,8 @@ end;
   =========================================================================== }
 procedure TfrmNetlist.LoadFromSettings(const ADesignFile: String);
 begin
-  cbType.ItemIndex := ProgramSettings.NetType;
-  cbPrefix.Checked := ProgramSettings.NetPrefix;
+  cbType.ItemIndex := AppSettings.NetType;
+  cbPrefix.Checked := AppSettings.NetPrefix;
   edFile.Text := NetListDefaultFileName(ADesignFile);
   TypeChange(nil);
 end;
@@ -109,8 +109,8 @@ end;
   =========================================================================== }
 procedure TfrmNetlist.KeepInSettings;
 begin
-  ProgramSettings.NetType := cbType.ItemIndex;
-  ProgramSettings.NetPrefix := cbPrefix.Checked;
+  AppSettings.NetType := cbType.ItemIndex;
+  AppSettings.NetPrefix := cbPrefix.Checked;
 end;
 
 { ===========================================================================

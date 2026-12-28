@@ -1,0 +1,126 @@
+object fmMeasure: TfmMeasure
+  Left = 0
+  Height = 240
+  Top = 0
+  Width = 431
+  ClientHeight = 240
+  ClientWidth = 431
+  LCLVersion = '4.8.0.0'
+  TabOrder = 0
+  DesignLeft = 350
+  DesignTop = 27
+  object plFont: TPanel
+    Left = 0
+    Height = 240
+    Top = 0
+    Width = 206
+    Align = alLeft
+    BevelOuter = bvNone
+    ClientHeight = 240
+    ClientWidth = 206
+    TabOrder = 0
+    object lbFont: TLabel
+      Left = 0
+      Height = 15
+      Top = 225
+      Width = 206
+      Align = alBottom
+      Alignment = taCenter
+      Caption = 'Font'
+    end
+    object cbFont: TComboBox
+      Left = 12
+      Height = 32
+      Top = 8
+      Width = 188
+      ItemHeight = 26
+      Style = csOwnerDrawFixed
+      TabOrder = 0
+      OnDrawItem = DrawFonts
+      OnKeyPress = FontKeyPress
+    end
+    object cbFontSize: TComboBox
+      Left = 12
+      Height = 23
+      Top = 49
+      Width = 52
+      ItemHeight = 15
+      ItemIndex = 4
+      Items.Strings = (
+        '8'
+        '9'
+        '10'
+        '11'
+        '12'
+        '14'
+        '16'
+        '18'
+        '20'
+        '22'
+        '24'
+        '26'
+        '28'
+        '32'
+        '38'
+        '48'
+        '72'
+      )
+      TabOrder = 1
+      Text = '12'
+    end
+    object sbBold: TSpeedButton
+      Left = 72
+      Height = 32
+      Top = 45
+      Width = 32
+      GroupIndex = 1
+      ImageIndex = 0
+    end
+    object sbItalic: TSpeedButton
+      Left = 112
+      Height = 32
+      Top = 45
+      Width = 32
+      GroupIndex = 2
+      ImageIndex = 1
+    end
+    object cbFontColor: TColorButton
+      Left = 152
+      Height = 32
+      Top = 45
+      Width = 48
+      BorderWidth = 2
+      ButtonColorSize = 16
+      ButtonColor = clBlack
+      ColorDialog = frmSharedControls.DlgColor
+    end
+  end
+  object plSep1: TPanel
+    Left = 206
+    Height = 240
+    Top = 0
+    Width = 2
+    Align = alLeft
+    TabOrder = 1
+  end
+  object plHmm: TPanel
+    Left = 208
+    Height = 240
+    Top = 0
+    Width = 170
+    Align = alLeft
+    BevelOuter = bvNone
+    ClientHeight = 240
+    ClientWidth = 170
+    TabOrder = 2
+    object Label1: TLabel
+      Left = 0
+      Height = 15
+      Top = 225
+      Width = 170
+      Align = alBottom
+      Alignment = taCenter
+      Caption = 'hmm'
+    end
+  end
+end

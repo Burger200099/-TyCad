@@ -45,9 +45,6 @@ inherited fmPropNote: TfmPropNote
     inherited lbFont: TLabel
       Top = 105
     end
-    inherited sbBold: TSpeedButton
-      OnClick = nil
-    end
   end
   object pnlSep2: TPanel[4]
     Left = 478
@@ -61,17 +58,17 @@ inherited fmPropNote: TfmPropNote
     Left = 480
     Height = 120
     Top = 0
-    Width = 376
+    Width = 248
     Align = alLeft
     BevelOuter = bvNone
     ClientHeight = 120
-    ClientWidth = 376
+    ClientWidth = 248
     TabOrder = 4
     object lbNote: TLabel
       Left = 0
       Height = 15
       Top = 105
-      Width = 376
+      Width = 248
       Align = alBottom
       Alignment = taCenter
       Caption = 'Note'
@@ -113,7 +110,7 @@ inherited fmPropNote: TfmPropNote
     end
     object bbFill: TSpeedButton
       Left = 192
-      Height = 72
+      Height = 70
       Top = 5
       Width = 52
       Caption = 'Fill'
@@ -128,12 +125,12 @@ inherited fmPropNote: TfmPropNote
     end
     object cbWireType: TComboBox
       Left = 48
-      Height = 32
+      Height = 30
       Top = 45
       Width = 138
       AutoSelect = False
       AutoSize = False
-      ItemHeight = 26
+      ItemHeight = 24
       Items.Strings = (
         '1'
         '2'

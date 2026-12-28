@@ -13,14 +13,14 @@ unit Fcolors;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Fbase, UDrawTypes, UResources;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, FDlgBase, UDrawTypes, UResources;
 
 type
   TColorIds = array of Integer;     // color ids (UC_*)
 
   { TfrmColors }
 
-  TfrmColors = class(TfrmBase)
+  TfrmColors = class(TfrmDialogBase)
     btnReset: TButton;
     ColorDlg: TColorDialog;
     pnlColors: TPanel;

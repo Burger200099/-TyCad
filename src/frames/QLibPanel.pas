@@ -13,7 +13,7 @@ interface
 
 uses
   Classes, SysUtils, Contnrs, Forms, Controls, ExtCtrls, StdCtrls, ComCtrls, Menus, Graphics, Math, Types,
-  UDPoint, UDrawTypes, UGeometry, UDrawingObjects, USymbols, UDesign, ULibrary, UPainter, UPartsDb, UPartPreview, Dialogs;
+  UDPoint, UDrawTypes, UGeometry, UDrawingObjects, USymbols, UDesign, ULibrary, UPainter, UPartsDb, UPartPreview, UGlyph, zGlyphThread, Dialogs, Clipbrd, StrUtils;
 
 type
   TPlaceRequest = procedure(Sender: TObject; Lib: TSymbolLibrary; SetIndex, RecIndex: Integer) of object;
@@ -42,7 +42,14 @@ type
   { TfrLibraryPanel }
 
   TfrLibraryPanel = class(TFrame)
+    btnPartsClose: TButton;
     btnPartsOpen: TButton;
+    btnPartsRecent: TButton;
+    cbPartsLib: TComboBox;
+    pnlPartsLibs: TPanel;
+    cbPartsGroup: TCheckBox;
+    edPartsFilter: TEdit;
+    pnlPartsFilter: TPanel;
     dlgPartsOpen: TOpenDialog;
     dlgPartsNew: TSaveDialog;
     edFilter: TEdit;
@@ -72,10 +79,23 @@ type
     tsSymbols: TTabSheet;
     tsParts: TTabSheet;
     tvLib: TTreeView;
-    procedure Label1Click(Sender: TObject);
     procedure PartsOpenClick(Sender: TObject);
     procedure PartsDblClick(Sender: TObject);
     procedure PartsSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
+    procedure PartsLibChange(Sender: TObject);
+    procedure PartsCloseClick(Sender: TObject);
+    procedure PartsRecentClick(Sender: TObject);
+    procedure PartsRecentItemClick(Sender: TObject);
+    procedure PartsMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure PartsMenuPopup(Sender: TObject);
+    procedure PartsMenuClick(Sender: TObject);
+    procedure PartsIconsClick(Sender: TObject);
+    procedure PartsMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+    procedure PartsMouseWheel(Sender: TObject; Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
+    procedure PartsFilterChange(Sender: TObject);
+    procedure PartsGroupClick(Sender: TObject);
+    procedure PartsColumnClick(Sender: TObject; Column: TListColumn);
+    procedure PartsCustomDrawItem(Sender: TCustomListView; Item: TListItem; State: TCustomDrawState; var DefaultDraw: Boolean);
     procedure ShowPartPreview(PartIndex: Integer);
     procedure FilterChange(Sender: TObject);
     procedure PreviewPaint(Sender: TObject);
@@ -105,10 +125,50 @@ type
     FCommandItems: array[TSymbolCommand] of TMenuItem;
     FCopyToItem: TMenuItem;
     FPopup: TPopupMenu;
-    FPartsLib: TPartsLibrary;      // the open parts library, nil for none
+    FLibs: TObjectList;            // the open parts libraries (TPartsLibrary, owned), in the order opened
+    FRecent: TStringList;          // the parts files opened lately, newest first
+    FRecentMenu: TPopupMenu;
+    FPartsLib: TPartsLibrary;      // the parts library the Parts tab shows (one of FLibs), nil for none
     FPartsError: String;
     FOnPartSelected, FOnPartPlace: TPartRequest;
+    FGlyphSz: array of Integer;    // the size each part's picture was stored at
+    FGlyph: array of Integer;      // the image of each part of the library in ilParts (-1 none), made once for a library
+    FGlyphThread: TzGlyphThread;   // reads and draws the icons in the background (zGlyphThread.pas); nil when none is running
+    FGlyphPending: Integer;        // icons not read yet
+    FRowOfSlot: array of Integer;  // the row of the list that shows each part (-1 not shown)
+    FLoadMs, FShowMs: QWord;       // how long the last LoadPartGlyphs and ShowParts took (milliseconds; the performance test reads them)
+    FDragRow: TListItem;           // the part row the left button went down on (a drag may start from it)
+    FDragFrom: TPoint;
+    FDragging: Boolean;
+    FPartsMenu: TPopupMenu;        // the pop-up menu of the Parts list (made in code: Place, Edit part, Show products, Copy GUID)
+    FPartsMenuItems: array[0..3] of TMenuItem;
+    FIconsItem: TMenuItem;
+    FGlyphRetry: Boolean;          // the thread gave some icons back (it could not read or decode them): the rows in view are read by the main thread
+    FIconLogical: Integer;         // the picture size as set (16..64, at 100 percent screen scaling)
+    FScalePct: Integer;            // the screen scaling in percent (100, 125, 150 ..), from the system; the script can set it to test         // Make missing icons
+    FOnPartEdit, FOnPartProducts: TPartRequest;
+    FHintItem: TListItem;          // the row the hint of the list is made for
+    FOnPartsIconSize: TNotifyEvent;
+    FPartsShown: Integer;          // how many parts the list shows (a filter hides some)
+    FPartsSortCol: Integer;        // -1 = the library's order (class, then name), 0 = by part name, 1 = by class
+    FPartsSortAsc: Boolean;
+    FPartsGroup: Boolean;
     procedure FillParts;
+    procedure SetActiveLib(Index: Integer);
+    procedure UpdateLibCombo;
+    procedure AddRecent(const FileName: String);
+    procedure LoadPartGlyphs;
+    procedure LoadOneGlyph(Ix: Integer);
+    procedure LoadVisibleGlyphs;
+    procedure LoadRowGlyphs(Row, Count: Integer);
+    procedure GlyphBatch(const Results: TGlyphResults);
+    procedure StopGlyphThread;
+    procedure PrioritiseVisible;
+    procedure PartsViewChanged(Sender: TObject);
+    procedure PartsViewKey(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure PartsViewMouse(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure ShowParts;
+    function PartMatches(Index: Integer; const Words: TStringArray; const Extra: array of TInt64Array): Boolean;
     procedure Changed;
     procedure Rebuild;
     procedure BuildPreview;
@@ -161,6 +221,23 @@ type
     function PartsFileName: String;
     { reads the part list from the file again (after the library editor changed it) and shows it }
     procedure ReloadParts;
+    { C4: several parts libraries can be open; the Parts tab shows one (the drop-down above the list). PartsLibrary and PartsFileName are that one. }
+    function PartsLibraryCount: Integer;
+    function PartsLibraryAt(Index: Integer): TPartsLibrary;
+    function ActivePartsIndex: Integer;
+    procedure ActivatePartsLibrary(Index: Integer);
+    { the open library that has the part with that GUID (the shown one first); the shown one when none has it, nil when none is open }
+    function PartsLibraryFor(const PartUID: String): TPartsLibrary;
+    { the open library with that file name (nil for none) }
+    function PartsLibraryOfFile(const FileName: String): TPartsLibrary;
+    { a library file was changed by the editor: that library is read again (and its list shown again when it is the one shown) }
+    procedure ReloadPartsFile(const FileName: String);
+    { the files of the open libraries and the recent ones, as one text each with | between the names; SetRecentFiles starts the recent list (from the settings) }
+    function OpenFilesText: String;
+    function RecentFilesText: String;
+    procedure SetRecentFiles(const AText: String);
+    function RecentCount: Integer;
+    function RecentFile(Index: Integer): String;
     procedure ClosePartsFile;
     function PartsRowCount: Integer;
     function PartsRowText(Index: Integer): String;
@@ -170,6 +247,46 @@ type
     function PartPreviewShown: Boolean;
     procedure DoubleClickPartPreview;
     function SelectedPartIndex: Integer;
+    { C5: a part row can be dragged onto the sheet; the owner's drop handler asks IsPartsDrag(Source) and takes SelectedPartIndex }
+    function IsPartsDrag(Source: TObject): Boolean;
+    { starts the drag as the mouse would after moving off the row (the self-test script); False when no part is chosen }
+    function StartPartsDrag: Boolean;
+    procedure PartsDragEnd(Sender, Target: TObject; X, Y: Integer);
+    procedure LoadAllGlyphs;
+    { draws and stores the icon of every part that has a symbol but no icon, then shows them; returns how many parts got one }
+    function MakeMissingIcons: Integer;
+    { the screen scaling the pictures follow (percent); a change makes the pictures again at the new size. For a screen whose scaling changed while the program runs, and the self-test. }
+    procedure SetScalePercent(Percent: Integer);
+    function ScalePercent: Integer;
+    function IconPixels: Integer;
+    property PartsGlyphPending: Integer read FGlyphPending;
+    function PartsGlyphsMade: Integer;           // icons in the image list now (not read on demand)
+    function PartsThreadDelivered: Integer;      // icons the thread has put in so far (-1 no thread)
+    property PartsLoadMs: QWord read FLoadMs;
+    property PartsShowMs: QWord read FShowMs;
+    property PartsDragging: Boolean read FDragging;
+    { C1: the search text (words are all needed; each is looked for in the name, class and description of a part, in the manufacturer, model number and series of its products, and in its
+      tags), grouping by class, and the sort (click on a column heading: the same heading again turns the order round) }
+    procedure SetPartsFilter(const AText: String);
+    procedure SetPartsGroup(Value: Boolean);
+    procedure ClickPartsColumn(Index: Integer);
+    function PartsRowIsGroup(Index: Integer): Boolean;
+    function PartsShownCount: Integer;
+    { C2: the hint of a row (name and class, description, reference letters, how many products are suggested); '' for a class heading }
+    function PartHintText(Row: Integer): String;
+    { the side of the pictures in the list in pixels (16 to 64); the pictures are picked again from the nearest size each part stores. Ctrl and the mouse wheel over the list change it }
+    procedure SetPartIconSize(Size: Integer);
+    function PartIconSize: Integer;
+    { the size of the picture a row shows, as stored with the part (0 for none) }
+    function PartsRowGlyphSize(Row: Integer): Integer;
+    { C3: the pop-up menu of the Parts list. The commands act on the part under the pointer (it is chosen first): 0 Place (the same as a double click), 1 Edit part (the owner opens it in the
+      parts library editor), 2 Show products (the Products page of the editor for that part), 3 Copy GUID (the part's UID goes on the clipboard) }
+    procedure PartsMenuCommand(Cmd: Integer);
+    { which commands are enabled now, e.g. '1111' (none for a class heading or no choice) }
+    function PartsMenuState: String;
+    property OnPartEdit: TPartRequest read FOnPartEdit write FOnPartEdit;
+    property OnPartProducts: TPartRequest read FOnPartProducts write FOnPartProducts;
+    property OnPartsIconSizeChanged: TNotifyEvent read FOnPartsIconSize write FOnPartsIconSize;
     property PartsLibrary: TPartsLibrary read FPartsLib;
     property PartsError: String read FPartsError;
     { a part of the Parts tab was chosen (OnPartSelected) or double clicked (OnPartPlace: the owner places it) }
@@ -191,10 +308,12 @@ type
 
 implementation
 
-
 uses UStrings;
 
 {$R *.lfm}
+
+const
+  RECENT_PARTS_MAX = 8;       // how many files the recent list keeps
 
 { ===========================================================================
   TLibEntry.Destroy  (destructor)
@@ -206,17 +325,6 @@ destructor TLibEntry.Destroy;
 begin
   Lib.Free;
   inherited Destroy;
-end;
-
-{ ===========================================================================
-  TfrLibraryPanel.Label1Click  (procedure)
-  Parameters:
-    Sender: TObject - the component that raised the event
-  Notes:
-    TfrLibraryPanel
-  =========================================================================== }
-procedure TfrLibraryPanel.Label1Click(Sender: TObject);
-begin
 end;
 
 { ===========================================================================
@@ -842,11 +950,60 @@ end;
     (Close library, Close all libraries) of the tree.
   =========================================================================== }
 constructor TfrLibraryPanel.Create(AOwner: TComponent);
+var
+  k: Integer;
+  Sep: TMenuItem;
 begin
   inherited Create(AOwner);
   FEntries := TObjectList.Create(True);
   FRefs := TObjectList.Create(True);
   FPartPreview := TSymbolPreview.Create;
+  FPartsSortCol := -1;
+  FIconLogical := 24;
+  FScalePct := Max(100, Scale96ToScreen(100));
+  ilParts.Width := ((FIconLogical * FScalePct + 50) div 100);
+  ilParts.Height := ilParts.Width;
+  lvParts.OnResize := @PartsViewChanged;
+  lvParts.OnKeyUp := @PartsViewKey;
+  lvParts.OnMouseUp := @PartsViewMouse;
+  FLibs := TObjectList.Create(True);
+  FRecent := TStringList.Create;
+  FRecentMenu := TPopupMenu.Create(Self);
+  FPartsMenu := TPopupMenu.Create(Self);
+  FPartsMenu.OnPopup := @PartsMenuPopup;
+  for k := 0 to 3 do
+  begin
+    FPartsMenuItems[k] := TMenuItem.Create(FPartsMenu);
+    FPartsMenuItems[k].Tag := k;
+    FPartsMenuItems[k].OnClick := @PartsMenuClick;
+    if k = 3 then
+    begin
+      Sep := TMenuItem.Create(FPartsMenu);
+      Sep.Caption := '-';
+      FPartsMenu.Items.Add(Sep);
+    end;
+    FPartsMenu.Items.Add(FPartsMenuItems[k]);
+  end;
+  FPartsMenuItems[0].Caption := rsPartMenuPlace;
+  FPartsMenuItems[0].Hint := rsPartMenuPlaceHint;
+  FPartsMenuItems[1].Caption := rsPartMenuEdit;
+  FPartsMenuItems[1].Hint := rsPartMenuEditHint;
+  FPartsMenuItems[2].Caption := rsPartMenuProducts;
+  FPartsMenuItems[2].Hint := rsPartMenuProductsHint;
+  FPartsMenuItems[3].Caption := rsPartMenuCopyGuid;
+  FPartsMenuItems[3].Hint := rsPartMenuCopyGuidHint;
+  Sep := TMenuItem.Create(FPartsMenu);
+  Sep.Caption := '-';
+  FPartsMenu.Items.Add(Sep);
+  FIconsItem := TMenuItem.Create(FPartsMenu);
+  FIconsItem.Caption := rsPartMenuMakeIcons;
+  FIconsItem.Hint := rsPartMenuMakeIconsHint;
+  FIconsItem.OnClick := @PartsIconsClick;
+  FPartsMenu.Items.Add(FIconsItem);
+  lvParts.PopupMenu := FPartsMenu;
+  lvParts.OnMouseDown := @PartsMouseDown;
+  lvParts.OnEndDrag := @PartsDragEnd;
+  FPartsSortAsc := True;
   { the pop-up menu is in the designer (pmLibView); the code keeps the items its commands and the Copy to list belong to }
   FPopup := pmLibView;
   FCommandItems[scNew] := miNew;
@@ -869,8 +1026,10 @@ end;
   =========================================================================== }
 destructor TfrLibraryPanel.Destroy;
 begin
+  StopGlyphThread;
   FPartPreview.Free;
-  FPartsLib.Free;
+  FLibs.Free;
+  FRecent.Free;
   ClearPreview;
   if tvLib <> nil then
     tvLib.Items.Clear;     // (not there if the frame could not be created)
@@ -978,9 +1137,18 @@ end;
 function TfrLibraryPanel.OpenPartsFile(const FileName: String): Boolean;
 var
   New: TPartsLibrary;
+  At: Integer;
 begin
   Result := False;
   FPartsError := '';
+  { a file that is open already is shown, not opened twice }
+  for At := 0 to FLibs.Count - 1 do
+    if SameFileName(TPartsLibrary(FLibs[At]).FileName, FileName) then
+    begin
+      AddRecent(FileName);
+      SetActiveLib(At);
+      Exit(True);
+    end;
   New := TPartsLibrary.Create;
   try
     New.Open(FileName);
@@ -992,12 +1160,10 @@ begin
       Exit;
     end;
   end;
-  FPartsLib.Free;
-  FPartsLib := New;
-  FillParts;
+  FLibs.Add(New);
+  AddRecent(FileName);
+  SetActiveLib(FLibs.Count - 1);
   Result := True;
-  if Assigned(FOnPartsFileChanged) then
-    FOnPartsFileChanged(Self);
 end;
 
 { ===========================================================================
@@ -1018,8 +1184,11 @@ begin
   try
     if FileExists(FileName) then
     begin
-      if (FPartsLib <> nil) and SameFileName(FPartsLib.FileName, FileName) then
+      if PartsLibraryOfFile(FileName) <> nil then
+      begin
+        ActivatePartsLibrary(FLibs.IndexOf(PartsLibraryOfFile(FileName)));
         ClosePartsFile;
+      end;
       if not DeleteFile(FileName) then
         raise EPartsError.Create(Format(rsTheExistingFileCannotBe, [FileName]));
     end;
@@ -1085,9 +1254,17 @@ end;
     Closes the parts library and empties the list.
   =========================================================================== }
 procedure TfrLibraryPanel.ClosePartsFile;
+var
+  At: Integer;
 begin
-  FreeAndNil(FPartsLib);
-  FillParts;
+  At := FLibs.IndexOf(FPartsLib);
+  if At < 0 then
+    Exit;
+  FPartsLib := nil;
+  FLibs.Delete(At);                       // (frees the library)
+  if At >= FLibs.Count then
+    At := FLibs.Count - 1;
+  SetActiveLib(At);
 end;
 
 { ===========================================================================
@@ -1099,59 +1276,488 @@ end;
   =========================================================================== }
 procedure TfrLibraryPanel.FillParts;
 var
-  i, Sz: Integer;
+  T0: QWord;
+begin
+  T0 := GetTickCount64;
+  LoadPartGlyphs;
+  FLoadMs := GetTickCount64 - T0;
+  ShowParts;
+end;
+
+{ ===========================================================================
+  TfrLibraryPanel.LoadPartGlyphs  (procedure)
+  Notes:
+    Makes the images of the parts of the open library once (the stored size nearest to the 24 pixels of the image list, drawn into it at that size): FGlyph holds the place of each
+    part's image in the image list, so showing the list again (a new search, another sort) does not read the pictures again. A picture that is not a PNG that can be read is left out.
+  =========================================================================== }
+procedure TfrLibraryPanel.LoadPartGlyphs;
+var
+  i: Integer;
+  Jobs: TGlyphJobs;
+begin
+  { the icons are made by a thread (zGlyphThread): every part's icon waits (-2) until the thread has put it in the image list; a row that needs its icon sooner reads it itself }
+  StopGlyphThread;
+  ilParts.Clear;
+  FGlyphRetry := False;
+  SetLength(FGlyph, 0);
+  SetLength(FGlyphSz, 0);
+  SetLength(FRowOfSlot, 0);
+  FGlyphPending := 0;
+  if FPartsLib = nil then
+    Exit;
+  SetLength(FGlyph, FPartsLib.PartCount);
+  SetLength(FGlyphSz, FPartsLib.PartCount);
+  SetLength(FRowOfSlot, FPartsLib.PartCount);
+  for i := 0 to High(FGlyph) do
+  begin
+    FGlyph[i] := -2;
+    FRowOfSlot[i] := -1;
+  end;
+  FGlyphPending := Length(FGlyph);
+  if (FPartsLib.FileName = '') or (Length(FGlyph) = 0) then
+    Exit;
+  SetLength(Jobs, Length(FGlyph));
+  for i := 0 to High(Jobs) do
+  begin
+    Jobs[i].Slot := i;
+    Jobs[i].PartID := FPartsLib.Parts[i].ID;
+  end;
+  FGlyphThread := TzGlyphThread.Create(FPartsLib.FileName, Jobs, ilParts, ilParts.Width, @GlyphBatch);
+end;
+
+function TfrLibraryPanel.PartsGlyphsMade: Integer;
+var
+  i: Integer;
+begin
+  Result := 0;
+  for i := 0 to High(FGlyph) do
+    if FGlyph[i] >= 0 then
+      Inc(Result);
+end;
+
+function TfrLibraryPanel.PartsThreadDelivered: Integer;
+begin
+  if FGlyphThread = nil then
+    Result := -1
+  else
+    Result := FGlyphThread.Delivered;
+end;
+
+procedure TfrLibraryPanel.StopGlyphThread;
+begin
+  if FGlyphThread = nil then
+    Exit;
+  FGlyphThread.Stop;
+  FreeAndNil(FGlyphThread);
+end;
+
+{ the main thread, after the thread put a group of pictures in the image list: they go on the rows that show them }
+procedure TfrLibraryPanel.GlyphBatch(const Results: TGlyphResults);
+var
+  i, Slot, Row: Integer;
+begin
+  lvParts.Items.BeginUpdate;
+  try
+    for i := 0 to High(Results) do
+    begin
+      Slot := Results[i].Slot;
+      if (Slot < 0) or (Slot >= Length(FGlyph)) or (FGlyph[Slot] <> -2) or (Results[i].ImageIndex = -2) then
+        Continue;
+      if Results[i].ImageIndex = -3 then
+      begin
+        FGlyphRetry := True;               // (the thread could not make this one: it stays waiting (-2) and is read here, on the main connection, when a row shows it)
+        Continue;
+      end;
+      FGlyph[Slot] := Results[i].ImageIndex;
+      FGlyphSz[Slot] := Results[i].StoredSize;
+      Dec(FGlyphPending);
+      Row := FRowOfSlot[Slot];
+      if (Row >= 0) and (Row < lvParts.Items.Count) and (lvParts.Items[Row].ImageIndex <> FGlyph[Slot]) then
+        lvParts.Items[Row].ImageIndex := FGlyph[Slot];
+    end;
+  finally
+    lvParts.Items.EndUpdate;
+  end;
+  if FGlyphRetry then
+    LoadVisibleGlyphs;
+end;
+
+{ the icons of the rows in view and a screenful after them are read here, in the main thread (for what the background thread could not do) }
+procedure TfrLibraryPanel.LoadVisibleGlyphs;
+var
+  TopRow, Vis: Integer;
+begin
+  if lvParts.Items.Count = 0 then
+    Exit;
+  TopRow := 0;
+  if lvParts.TopItem <> nil then
+    TopRow := lvParts.TopItem.Index;
+  Vis := lvParts.Height div Max(ilParts.Height + 4, 16) + 2;
+  LoadRowGlyphs(TopRow, 2 * Vis);
+end;
+
+{ the rows in view (and a screenful after them) are done next }
+procedure TfrLibraryPanel.PrioritiseVisible;
+var
+  TopRow, Vis, k, Ix, N: Integer;
+  Slots: array of Integer;
+begin
+  LoadVisibleGlyphs;                 // (the rows in view get their icons now, whatever the thread is doing: a slot done here is marked done for the thread)
+  if (FGlyphThread = nil) or (lvParts.Items.Count = 0) then
+    Exit;
+  TopRow := 0;
+  if lvParts.TopItem <> nil then
+    TopRow := lvParts.TopItem.Index;
+  Vis := lvParts.Height div Max(ilParts.Height + 4, 16) + 2;
+  SetLength(Slots, 2 * Vis);
+  N := 0;
+  for k := TopRow to Min(TopRow + 2 * Vis - 1, lvParts.Items.Count - 1) do
+  begin
+    Ix := PtrInt(lvParts.Items[k].Data);
+    if (Ix >= 0) and (Ix < Length(FGlyph)) and (FGlyph[Ix] = -2) then
+    begin
+      Slots[N] := Ix;
+      Inc(N);
+    end;
+  end;
+  SetLength(Slots, N);
+  FGlyphThread.Prioritise(Slots);
+end;
+
+procedure TfrLibraryPanel.PartsViewChanged(Sender: TObject);
+begin
+  PrioritiseVisible;
+end;
+
+procedure TfrLibraryPanel.PartsViewKey(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  PrioritiseVisible;
+end;
+
+procedure TfrLibraryPanel.PartsViewMouse(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  PrioritiseVisible;
+end;
+
+{ reads the icon of one part when that was not done yet; the row (if one shows it) gets it }
+procedure TfrLibraryPanel.LoadOneGlyph(Ix: Integer);
+var
+  Sz: Integer;
   Png: String;
   Ms: TMemoryStream;
   G: TPortableNetworkGraphic;
   Bmp: TBitmap;
-  It: TListItem;
 begin
+  if (Ix < 0) or (Ix >= Length(FGlyph)) or (FGlyph[Ix] <> -2) then
+    Exit;
+  FGlyph[Ix] := -1;
+  Dec(FGlyphPending);
+  if FGlyphThread <> nil then
+    FGlyphThread.MarkDone(Ix);
+  Png := FPartsLib.GlyphPng(FPartsLib.Parts[Ix].ID, ilParts.Width, Sz);
+  FGlyphSz[Ix] := Sz;
+  if Png = '' then
+    Exit;
+  Ms := TMemoryStream.Create;
+  G := TPortableNetworkGraphic.Create;
+  Bmp := TBitmap.Create;
+  try
+    try
+      Ms.WriteBuffer(Png[1], Length(Png));
+      Ms.Position := 0;
+      G.LoadFromStream(Ms);
+      Bmp.SetSize(ilParts.Width, ilParts.Height);
+      Bmp.Canvas.Brush.Color := clWhite;
+      Bmp.Canvas.FillRect(0, 0, ilParts.Width, ilParts.Height);
+      Bmp.Canvas.StretchDraw(Rect(0, 0, ilParts.Width, ilParts.Height), G);      // (the same size draws 1:1; another size is scaled)
+      FGlyph[Ix] := ilParts.Add(Bmp, nil);
+    except
+      FGlyph[Ix] := -1;
+    end;
+  finally
+    Bmp.Free;
+    G.Free;
+    Ms.Free;
+  end;
+end;
+
+{ reads the icons of the rows Row .. Row+Count-1 of the list (only the ones not read yet) and puts them on the rows }
+procedure TfrLibraryPanel.LoadRowGlyphs(Row, Count: Integer);
+var
+  k, Ix: Integer;
+begin
+  for k := Max(Row, 0) to Min(Row + Count - 1, lvParts.Items.Count - 1) do
+  begin
+    Ix := PtrInt(lvParts.Items[k].Data);
+    if (Ix >= 0) and (Ix < Length(FGlyph)) then
+    begin
+      if FGlyph[Ix] = -2 then
+        LoadOneGlyph(Ix);
+      if lvParts.Items[k].ImageIndex <> FGlyph[Ix] then
+        lvParts.Items[k].ImageIndex := FGlyph[Ix];
+    end;
+  end;
+end;
+
+{ every icon is read now (the self-test script, and anything that needs them all) }
+procedure TfrLibraryPanel.LoadAllGlyphs;
+begin
+  LoadRowGlyphs(0, lvParts.Items.Count);
+end;
+
+{ ===========================================================================
+  TfrLibraryPanel.PartMatches  (function)
+  Parameters:
+    Index: Integer - the part
+    const Words: TStringArray - the search words (lower case)
+    const Extra: array of TInt64Array - for each word the IDs of the parts it is found in beyond name, class and description
+  Returns:
+    Boolean - True when every word is found
+  =========================================================================== }
+function TfrLibraryPanel.PartMatches(Index: Integer; const Words: TStringArray; const Extra: array of TInt64Array): Boolean;
+var
+  w, k: Integer;
+  Hay: String;
+  Found: Boolean;
+begin
+  Result := True;
+  with FPartsLib.Parts[Index] do
+    Hay := LowerCase(Name + #1 + ClassName + #1 + Description);
+  for w := 0 to High(Words) do
+  begin
+    Found := Pos(Words[w], Hay) > 0;
+    if not Found then
+      for k := 0 to High(Extra[w]) do
+        if Extra[w][k] = FPartsLib.Parts[Index].ID then
+        begin
+          Found := True;
+          Break;
+        end;
+    if not Found then
+      Exit(False);
+  end;
+end;
+
+{ ===========================================================================
+  TfrLibraryPanel.ShowParts  (procedure)
+  Notes:
+    C1. Fills the list from the open library: the parts that match the search words, sorted by the heading last clicked (the library's order, class then name, until one is), and with a
+    heading row for each class when grouping is on (the headings follow the class order of the sort; the parts under a heading by name, turned round when the name heading was clicked
+    twice). The part that was chosen stays chosen when it is still shown.
+  =========================================================================== }
+procedure TfrLibraryPanel.ShowParts;
+type
+  TRow = record
+    Idx: Integer;
+    Name, Cls: String;
+  end;
+var
+  Rows: array of TRow;
+  Words: TStringArray;
+  Extra: array of TInt64Array;
+  i, j, n, Chosen: Integer;
+  It: TListItem;
+  Cnt, Total: Integer;
+  Cur: String;
+  T: String;
+  Tmp: TRow;
+  T0: QWord;
+
+  { is A to come before B? }
+  function Before(const A, B: TRow): Boolean;
+  var
+    c: Integer;
+  begin
+    if FPartsGroup or (FPartsSortCol <> 0) then
+    begin
+      { class first (grouping, sorting by class, or the library's order): in the class heading's direction when that is the sort, else ascending }
+      c := CompareText(A.Cls, B.Cls);
+      if c <> 0 then
+      begin
+        if (FPartsSortCol = 1) and not FPartsSortAsc then
+          Exit(c > 0)
+        else
+          Exit(c < 0);
+      end;
+    end;
+    c := CompareText(A.Name, B.Name);
+    if c = 0 then
+      Exit(A.Idx < B.Idx);
+    if (FPartsSortCol = 0) and not FPartsSortAsc then
+      Result := c > 0
+    else
+      Result := c < 0;
+  end;
+
+begin
+  T0 := GetTickCount64;
+  Chosen := SelectedPartIndex;
   lvParts.Items.BeginUpdate;
   try
     lvParts.Items.Clear;
-    ilParts.Clear;
     FPartPreview.Clear;
     pbPartPreview.Invalidate;
+    FPartsShown := 0;
     if FPartsLib = nil then
     begin
       lbPartsCaption.Caption := rsPartsLibraryNoneOpen;
       Exit;
     end;
-    lbPartsCaption.Caption := Format(rsPartsLibrary2, [FPartsLib.LibraryName]);
-    for i := 0 to FPartsLib.PartCount - 1 do
+    { the search words }
+    SetLength(Words, 0);
+    T := LowerCase(Trim(edPartsFilter.Text));
+    while T <> '' do
     begin
-      It := lvParts.Items.Add;
-      It.Caption := FPartsLib.Parts[i].Name;
-      It.SubItems.Add(FPartsLib.Parts[i].ClassName);
-      It.Data := Pointer(PtrInt(i));
-      It.ImageIndex := -1;
-      Png := FPartsLib.GlyphPng(FPartsLib.Parts[i].ID, ilParts.Width, Sz);
-      if Png <> '' then
+      n := Pos(' ', T);
+      SetLength(Words, Length(Words) + 1);
+      if n = 0 then
       begin
-        Ms := TMemoryStream.Create;
-        G := TPortableNetworkGraphic.Create;
-        Bmp := TBitmap.Create;
-        try
-          try
-            Ms.WriteBuffer(Png[1], Length(Png));
-            Ms.Position := 0;
-            G.LoadFromStream(Ms);
-            Bmp.SetSize(ilParts.Width, ilParts.Height);
-            Bmp.Canvas.StretchDraw(Rect(0, 0, ilParts.Width, ilParts.Height), G);      // (the same size draws 1:1; another size is scaled)
-            It.ImageIndex := ilParts.Add(Bmp, nil);
-          except
-            It.ImageIndex := -1;
-          end;
-        finally
-          Bmp.Free;
-          G.Free;
-          Ms.Free;
-        end;
+        Words[High(Words)] := T;
+        T := '';
+      end
+      else
+      begin
+        Words[High(Words)] := Copy(T, 1, n - 1);
+        T := TrimLeft(Copy(T, n + 1, MaxInt));
       end;
+    end;
+    SetLength(Extra, Length(Words));
+    for i := 0 to High(Words) do
+      Extra[i] := FPartsLib.PartIDsWithText(Words[i]);
+    SetLength(Rows, 0);
+    Total := FPartsLib.PartCount;
+    for i := 0 to Total - 1 do
+      if PartMatches(i, Words, Extra) then
+      begin
+        SetLength(Rows, Length(Rows) + 1);
+        Rows[High(Rows)].Idx := i;
+        Rows[High(Rows)].Name := FPartsLib.Parts[i].Name;
+        Rows[High(Rows)].Cls := FPartsLib.Parts[i].ClassName;
+      end;
+    { sort (insertion would be slow for thousands: a merge sort by halves is not needed, the library is already in class and name order, so most orders are nearly sorted) }
+    if (FPartsSortCol >= 0) or FPartsGroup then
+      for i := 1 to High(Rows) do
+      begin
+        Tmp := Rows[i];
+        j := i - 1;
+        while (j >= 0) and Before(Tmp, Rows[j]) do
+        begin
+          Rows[j + 1] := Rows[j];
+          Dec(j);
+        end;
+        Rows[j + 1] := Tmp;
+      end;
+    FPartsShown := Length(Rows);
+    Cur := #0;
+    i := 0;
+    while i <= High(Rows) do
+    begin
+      if FPartsGroup and (CompareText(Rows[i].Cls, Cur) <> 0) then
+      begin
+        Cur := Rows[i].Cls;
+        Cnt := 0;
+        for j := i to High(Rows) do
+          if CompareText(Rows[j].Cls, Cur) = 0 then
+            Inc(Cnt)
+          else
+            Break;
+        It := lvParts.Items.Add;
+        It.Caption := Format('%s (%d)', [Cur, Cnt]);
+        It.SubItems.Add('');
+        It.Data := Pointer(PtrInt(-1));
+        It.ImageIndex := -1;
+      end;
+      It := lvParts.Items.Add;
+      It.Caption := Rows[i].Name;
+      It.SubItems.Add(Rows[i].Cls);
+      It.Data := Pointer(PtrInt(Rows[i].Idx));
+      if FGlyph[Rows[i].Idx] >= 0 then
+        It.ImageIndex := FGlyph[Rows[i].Idx]
+      else
+        It.ImageIndex := -1;
+      Inc(i);
+    end;
+    if (Length(Words) > 0) then
+      lbPartsCaption.Caption := Format(rsPartsLibraryFiltered, [FPartsLib.LibraryName, FPartsShown, Total])
+    else
+      lbPartsCaption.Caption := Format(rsPartsLibrary2, [FPartsLib.LibraryName]);
+    lvParts.Columns[0].SortIndicator := siNone;
+    lvParts.Columns[1].SortIndicator := siNone;
+    if FPartsSortCol in [0, 1] then
+    begin
+      if FPartsSortAsc then
+        lvParts.Columns[FPartsSortCol].SortIndicator := siAscending
+      else
+        lvParts.Columns[FPartsSortCol].SortIndicator := siDescending;
     end;
   finally
     lvParts.Items.EndUpdate;
   end;
+  for i := 0 to High(FRowOfSlot) do
+    FRowOfSlot[i] := -1;
+  for i := 0 to lvParts.Items.Count - 1 do
+    if (PtrInt(lvParts.Items[i].Data) >= 0) and (PtrInt(lvParts.Items[i].Data) < Length(FRowOfSlot)) then
+      FRowOfSlot[PtrInt(lvParts.Items[i].Data)] := i;
+  PrioritiseVisible;
+  { the part that was chosen stays chosen }
+  if Chosen >= 0 then
+    for i := 0 to lvParts.Items.Count - 1 do
+      if PtrInt(lvParts.Items[i].Data) = Chosen then
+      begin
+        lvParts.Selected := lvParts.Items[i];
+        Break;
+      end;
+  FShowMs := GetTickCount64 - T0;
+end;
+
+procedure TfrLibraryPanel.PartsFilterChange(Sender: TObject);
+begin
+  ShowParts;
+end;
+
+procedure TfrLibraryPanel.PartsGroupClick(Sender: TObject);
+begin
+  FPartsGroup := cbPartsGroup.Checked;
+  ShowParts;
+end;
+
+procedure TfrLibraryPanel.PartsColumnClick(Sender: TObject; Column: TListColumn);
+begin
+  ClickPartsColumn(Column.Index);
+end;
+
+{ the heading of a column was clicked: sort by it; the same heading again turns the order round }
+procedure TfrLibraryPanel.ClickPartsColumn(Index: Integer);
+begin
+  if (Index < 0) or (Index > 1) then
+    Exit;
+  if FPartsSortCol = Index then
+    FPartsSortAsc := not FPartsSortAsc
+  else
+  begin
+    FPartsSortCol := Index;
+    FPartsSortAsc := True;
+  end;
+  ShowParts;
+end;
+
+procedure TfrLibraryPanel.SetPartsFilter(const AText: String);
+begin
+  edPartsFilter.Text := AText;      // (OnChange shows the list)
+end;
+
+procedure TfrLibraryPanel.SetPartsGroup(Value: Boolean);
+begin
+  cbPartsGroup.Checked := Value;    // (OnClick shows the list)
+end;
+
+{ bold class headings }
+procedure TfrLibraryPanel.PartsCustomDrawItem(Sender: TCustomListView; Item: TListItem; State: TCustomDrawState; var DefaultDraw: Boolean);
+begin
+  if PtrInt(Item.Data) < 0 then
+    Sender.Canvas.Font.Style := [fsBold]
+  else
+    Sender.Canvas.Font.Style := [];
 end;
 
 { ===========================================================================
@@ -1178,6 +1784,11 @@ end;
   =========================================================================== }
 procedure TfrLibraryPanel.PartsSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
 begin
+  if Selected and (PtrInt(Item.Data) < 0) then       // a class heading is no part
+  begin
+    ShowPartPreview(-1);
+    Exit;
+  end;
   if Selected then
     ShowPartPreview(PtrInt(Item.Data));
   if Selected and Assigned(FOnPartSelected) then
@@ -1209,7 +1820,7 @@ end;
   =========================================================================== }
 procedure TfrLibraryPanel.PartsDblClick(Sender: TObject);
 begin
-  if (lvParts.Selected <> nil) and Assigned(FOnPartPlace) then
+  if (lvParts.Selected <> nil) and (PtrInt(lvParts.Selected.Data) >= 0) and Assigned(FOnPartPlace) then
     FOnPartPlace(Self, PtrInt(lvParts.Selected.Data));
 end;
 
@@ -1225,7 +1836,18 @@ end;
 
 function TfrLibraryPanel.PartsRowImage(Index: Integer): Integer;
 begin
+  LoadRowGlyphs(Index, 1);
   Result := lvParts.Items[Index].ImageIndex;
+end;
+
+function TfrLibraryPanel.PartsRowIsGroup(Index: Integer): Boolean;
+begin
+  Result := PtrInt(lvParts.Items[Index].Data) < 0;
+end;
+
+function TfrLibraryPanel.PartsShownCount: Integer;
+begin
+  Result := FPartsShown;
 end;
 
 function TfrLibraryPanel.PartPreviewShown: Boolean;
@@ -1248,7 +1870,7 @@ begin
   if lvParts.Selected = nil then
     Result := -1
   else
-    Result := PtrInt(lvParts.Selected.Data);
+    Result := PtrInt(lvParts.Selected.Data);       // (a class heading is -1 too)
 end;
 
 { ===========================================================================
@@ -1509,6 +2131,509 @@ begin
     Result := ''
   else
     Result := N.Text;
+end;
+
+{ ===========================================================================
+  TfrLibraryPanel.PartHintText  (function)
+  Parameters:
+    Row: Integer - the row of the list
+  Returns:
+    String - the lines of the hint, '' for a class heading or a row that is not there
+  =========================================================================== }
+function TfrLibraryPanel.PartHintText(Row: Integer): String;
+var
+  Ix: Integer;
+begin
+  Result := '';
+  if (FPartsLib = nil) or (Row < 0) or (Row >= lvParts.Items.Count) then
+    Exit;
+  Ix := PtrInt(lvParts.Items[Row].Data);
+  if Ix < 0 then
+    Exit;
+  with FPartsLib.Parts[Ix] do
+  begin
+    Result := Name + ' (' + ClassName + ')';
+    if Description <> '' then
+      Result := Result + LineEnding + Description;
+    if RefPrefix <> '' then
+      Result := Result + LineEnding + Format(rsPartHintRef, [RefPrefix]);
+    Result := Result + LineEnding + Format(rsPartHintProducts, [FPartsLib.SuggestedProductCount(ID)]);
+  end;
+end;
+
+{ the pointer moves over the list: the hint is the one of the row under it }
+procedure TfrLibraryPanel.PartsMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+var
+  It: TListItem;
+begin
+  { C5: the left button held and moved a few pixels off the part it went down on starts a drag }
+  if (ssLeft in Shift) and (FDragRow <> nil) and not FDragging and
+     ((Abs(X - FDragFrom.X) >= 6) or (Abs(Y - FDragFrom.Y) >= 6)) then
+  begin
+    lvParts.Selected := FDragRow;
+    FDragging := True;
+    lvParts.BeginDrag(True);
+    Exit;
+  end;
+  It := lvParts.GetItemAt(X, Y);
+  if It = FHintItem then
+    Exit;
+  FHintItem := It;
+  if It = nil then
+    lvParts.Hint := rsPartsListHint
+  else if PartHintText(It.Index) = '' then
+    lvParts.Hint := rsPartsListHint
+  else
+    lvParts.Hint := PartHintText(It.Index);
+  Application.CancelHint;
+end;
+
+function TfrLibraryPanel.PartIconSize: Integer;
+begin
+  Result := FIconLogical;
+end;
+
+function TfrLibraryPanel.PartsRowGlyphSize(Row: Integer): Integer;
+var
+  Ix: Integer;
+begin
+  Result := 0;
+  if (Row < 0) or (Row >= lvParts.Items.Count) then
+    Exit;
+  LoadRowGlyphs(Row, 1);
+  Ix := PtrInt(lvParts.Items[Row].Data);
+  if (Ix >= 0) and (Ix < Length(FGlyphSz)) then
+    Result := FGlyphSz[Ix];
+end;
+
+procedure TfrLibraryPanel.SetPartIconSize(Size: Integer);
+begin
+  if Size < 16 then
+    Size := 16;
+  if Size > 64 then
+    Size := 64;
+  if (Size = FIconLogical) and (ilParts.Width = ((Size * FScalePct + 50) div 100)) then
+    Exit;
+  FIconLogical := Size;
+  ilParts.Width := ((Size * FScalePct + 50) div 100);       // (C8: the picture is as many pixels as the screen scaling makes of Size: 24 is 36 at 150 percent)
+  ilParts.Height := ilParts.Width;
+  FHintItem := nil;
+  if FPartsLib <> nil then
+  begin
+    LoadPartGlyphs;
+    ShowParts;
+  end;
+  if Assigned(FOnPartsIconSize) then
+    FOnPartsIconSize(Self);
+end;
+
+{ Ctrl and the wheel over the list make the pictures larger or smaller, one step of 16, 20, 24, 32, 40, 48, 64 each notch }
+procedure TfrLibraryPanel.PartsMouseWheel(Sender: TObject; Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
+const
+  Steps: array[0..6] of Integer = (16, 20, 24, 32, 40, 48, 64);
+var
+  i, At: Integer;
+begin
+  if not (ssCtrl in Shift) then
+  begin
+    PrioritiseVisible;
+    Exit;
+  end;
+  At := 0;
+  for i := 0 to High(Steps) do
+    if Steps[i] <= FIconLogical then
+      At := i;
+  if WheelDelta > 0 then
+    Inc(At)
+  else
+    Dec(At);
+  if At < 0 then
+    At := 0;
+  if At > High(Steps) then
+    At := High(Steps);
+  SetPartIconSize(Steps[At]);
+  Handled := True;
+end;
+
+{ a right click over a row chooses it first (a class heading or empty space chooses nothing) }
+procedure TfrLibraryPanel.PartsMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  It: TListItem;
+begin
+  It := lvParts.GetItemAt(X, Y);
+  if Button = mbLeft then
+  begin
+    if (It <> nil) and (PtrInt(It.Data) >= 0) then
+      FDragRow := It
+    else
+      FDragRow := nil;
+    FDragFrom := Point(X, Y);
+    Exit;
+  end;
+  if Button <> mbRight then
+    Exit;
+  if (It <> nil) and (PtrInt(It.Data) >= 0) then
+    lvParts.Selected := It;
+end;
+
+function TfrLibraryPanel.IsPartsDrag(Source: TObject): Boolean;
+begin
+  Result := (Source = lvParts) and (SelectedPartIndex >= 0);
+end;
+
+function TfrLibraryPanel.StartPartsDrag: Boolean;
+begin
+  Result := SelectedPartIndex >= 0;
+  FDragging := Result;
+end;
+
+procedure TfrLibraryPanel.PartsDragEnd(Sender, Target: TObject; X, Y: Integer);
+begin
+  FDragging := False;
+  FDragRow := nil;
+end;
+
+{ ===========================================================================
+  TfrLibraryPanel.PartsMenuState  (function)
+  Parameters:  none
+  Notes:
+    Return one enabled flag for each of the four parts menu commands based on the active library and
+    selected row.
+  =========================================================================== }
+function TfrLibraryPanel.PartsMenuState: String;
+var
+  i: Integer;
+  Ok: Boolean;
+begin
+  Ok := (FPartsLib <> nil) and (lvParts.Selected <> nil) and (PtrInt(lvParts.Selected.Data) >= 0);
+  Result := '';
+  for i := 0 to 3 do
+    Result := Result + IfThen(Ok and ((i = 0) or (i = 3) or (FPartsLib.FileName <> '')), '1', '0');
+end;
+
+{ ===========================================================================
+  TfrLibraryPanel.PartsMenuPopup  (procedure)
+  Parameters:
+    Sender: TObject - Parts popup menu
+  Notes:
+    Update the enabled state of the parts menu items immediately before the popup opens.
+  =========================================================================== }
+procedure TfrLibraryPanel.PartsMenuPopup(Sender: TObject);
+var
+  St: String;
+  i: Integer;
+begin
+  St := PartsMenuState;
+  for i := 0 to 3 do
+    FPartsMenuItems[i].Enabled := St[i + 1] = '1';
+  FIconsItem.Enabled := FPartsLib <> nil;
+end;
+
+procedure TfrLibraryPanel.SetScalePercent(Percent: Integer);
+begin
+  if Percent < 100 then
+    Percent := 100;
+  if Percent > 400 then
+    Percent := 400;
+  if Percent = FScalePct then
+    Exit;
+  FScalePct := Percent;
+  ilParts.Width := ((FIconLogical * FScalePct + 50) div 100);
+  ilParts.Height := ilParts.Width;
+  FHintItem := nil;
+  if FPartsLib <> nil then
+  begin
+    LoadPartGlyphs;
+    ShowParts;
+  end;
+end;
+
+function TfrLibraryPanel.ScalePercent: Integer;
+begin
+  Result := FScalePct;
+end;
+
+function TfrLibraryPanel.IconPixels: Integer;
+begin
+  Result := ilParts.Width;
+end;
+
+function TfrLibraryPanel.MakeMissingIcons: Integer;
+var
+  Tmp: TPartsLibrary;
+begin
+  Result := 0;
+  if FPartsLib = nil then
+    Exit;
+  Screen.Cursor := crHourGlass;
+  try
+    try
+      { the Parts tab reads the file only; the pictures are written by a copy opened for editing (refused when the editor has the file) }
+      Tmp := TPartsLibrary.Create;
+      try
+        Tmp.OpenForEdit(FPartsLib.FileName);
+        Result := MakeMissingGlyphs(Tmp);
+      finally
+        Tmp.Free;
+      end;
+    except
+      on E: EPartsError do
+        FPartsError := E.Message;       // (the menu command shows it)
+    end;
+    if Result > 0 then
+      FillParts;
+  finally
+    Screen.Cursor := crDefault;
+  end;
+end;
+
+procedure TfrLibraryPanel.PartsIconsClick(Sender: TObject);
+begin
+  FPartsError := '';
+  MakeMissingIcons;
+  if FPartsError <> '' then
+    MessageDlg(rsPartsLibrary, FPartsError, mtError, [mbOK], 0);
+end;
+
+procedure TfrLibraryPanel.PartsMenuClick(Sender: TObject);
+begin
+  PartsMenuCommand((Sender as TMenuItem).Tag);
+end;
+
+{ ===========================================================================
+  TfrLibraryPanel.PartsMenuCommand  (procedure)
+  Parameters:
+    Cmd: Integer - Command number stored in the menu item tag
+  Notes:
+    Dispatch the requested library command using the current parts list selection.
+  =========================================================================== }
+procedure TfrLibraryPanel.PartsMenuCommand(Cmd: Integer);
+var
+  Ix: Integer;
+begin
+  if PartsMenuState[Cmd + 1] <> '1' then
+    Exit;
+  Ix := PtrInt(lvParts.Selected.Data);
+  case Cmd of
+    0: if Assigned(FOnPartPlace) then FOnPartPlace(Self, Ix);
+    1: if Assigned(FOnPartEdit) then FOnPartEdit(Self, Ix);
+    2: if Assigned(FOnPartProducts) then FOnPartProducts(Self, Ix);
+    3: Clipboard.AsText := FPartsLib.Parts[Ix].UID;
+  end;
+end;
+
+{ ===========================================================================
+  TfrLibraryPanel.SetActiveLib  (procedure)
+  Parameters:
+    Index: Integer - the library to show, -1 for none
+  Notes:
+    C4. Shows that library in the Parts tab (the list, the drop-down, the caption) and tells the owner (OnPartsFileChanged).
+  =========================================================================== }
+procedure TfrLibraryPanel.SetActiveLib(Index: Integer);
+begin
+  if (Index >= 0) and (Index < FLibs.Count) then
+    FPartsLib := TPartsLibrary(FLibs[Index])
+  else
+    FPartsLib := nil;
+  FHintItem := nil;
+  UpdateLibCombo;
+  FillParts;
+  if Assigned(FOnPartsFileChanged) then
+    FOnPartsFileChanged(Self);
+end;
+
+{ the drop-down lists the open libraries by name (with the file name too when two have the same name) }
+procedure TfrLibraryPanel.UpdateLibCombo;
+var
+  i, j: Integer;
+  Nm: String;
+  Dup: Boolean;
+begin
+  cbPartsLib.Items.BeginUpdate;
+  try
+    cbPartsLib.Items.Clear;
+    for i := 0 to FLibs.Count - 1 do
+    begin
+      Nm := TPartsLibrary(FLibs[i]).LibraryName;
+      Dup := False;
+      for j := 0 to FLibs.Count - 1 do
+        if (j <> i) and SameText(TPartsLibrary(FLibs[j]).LibraryName, Nm) then
+          Dup := True;
+      if Dup then
+        Nm := Nm + ' (' + ExtractFileName(TPartsLibrary(FLibs[i]).FileName) + ')';
+      cbPartsLib.Items.Add(Nm);
+    end;
+    cbPartsLib.ItemIndex := FLibs.IndexOf(FPartsLib);
+  finally
+    cbPartsLib.Items.EndUpdate;
+  end;
+  btnPartsClose.Enabled := FPartsLib <> nil;
+end;
+
+procedure TfrLibraryPanel.PartsLibChange(Sender: TObject);
+begin
+  if cbPartsLib.ItemIndex <> FLibs.IndexOf(FPartsLib) then
+    SetActiveLib(cbPartsLib.ItemIndex);
+end;
+
+procedure TfrLibraryPanel.PartsCloseClick(Sender: TObject);
+begin
+  ClosePartsFile;
+end;
+
+function TfrLibraryPanel.PartsLibraryCount: Integer;
+begin
+  Result := FLibs.Count;
+end;
+
+function TfrLibraryPanel.PartsLibraryAt(Index: Integer): TPartsLibrary;
+begin
+  Result := TPartsLibrary(FLibs[Index]);
+end;
+
+function TfrLibraryPanel.ActivePartsIndex: Integer;
+begin
+  Result := FLibs.IndexOf(FPartsLib);
+end;
+
+procedure TfrLibraryPanel.ActivatePartsLibrary(Index: Integer);
+begin
+  if (Index >= 0) and (Index < FLibs.Count) and (TPartsLibrary(FLibs[Index]) <> FPartsLib) then
+    SetActiveLib(Index);
+end;
+
+function TfrLibraryPanel.PartsLibraryFor(const PartUID: String): TPartsLibrary;
+var
+  i: Integer;
+begin
+  Result := FPartsLib;
+  if (PartUID = '') or (FPartsLib = nil) or (FPartsLib.FindPart(PartUID) >= 0) then
+    Exit;
+  for i := 0 to FLibs.Count - 1 do
+    if TPartsLibrary(FLibs[i]).FindPart(PartUID) >= 0 then
+      Exit(TPartsLibrary(FLibs[i]));
+end;
+
+function TfrLibraryPanel.PartsLibraryOfFile(const FileName: String): TPartsLibrary;
+var
+  i: Integer;
+begin
+  Result := nil;
+  for i := 0 to FLibs.Count - 1 do
+    if SameFileName(TPartsLibrary(FLibs[i]).FileName, FileName) then
+      Exit(TPartsLibrary(FLibs[i]));
+end;
+
+procedure TfrLibraryPanel.ReloadPartsFile(const FileName: String);
+var
+  L: TPartsLibrary;
+begin
+  L := PartsLibraryOfFile(FileName);
+  if L = nil then
+    Exit;
+  L.Reload;
+  if L = FPartsLib then
+    FillParts;
+end;
+
+function TfrLibraryPanel.OpenFilesText: String;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 0 to FLibs.Count - 1 do
+    Result := Result + IfThen(i > 0, '|', '') + TPartsLibrary(FLibs[i]).FileName;
+end;
+
+function TfrLibraryPanel.RecentFilesText: String;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 0 to FRecent.Count - 1 do
+    Result := Result + IfThen(i > 0, '|', '') + FRecent[i];
+end;
+
+procedure TfrLibraryPanel.SetRecentFiles(const AText: String);
+var
+  T, Item: String;
+  n: Integer;
+begin
+  FRecent.Clear;
+  T := AText;
+  while T <> '' do
+  begin
+    n := Pos('|', T);
+    if n = 0 then
+    begin
+      Item := T;
+      T := '';
+    end
+    else
+    begin
+      Item := Copy(T, 1, n - 1);
+      T := Copy(T, n + 1, MaxInt);
+    end;
+    if (Item <> '') and (FRecent.Count < RECENT_PARTS_MAX) then
+      FRecent.Add(Item);
+  end;
+end;
+
+function TfrLibraryPanel.RecentCount: Integer;
+begin
+  Result := FRecent.Count;
+end;
+
+function TfrLibraryPanel.RecentFile(Index: Integer): String;
+begin
+  Result := FRecent[Index];
+end;
+
+{ the file is put first in the recent list (once), the list keeps RECENT_PARTS_MAX files }
+procedure TfrLibraryPanel.AddRecent(const FileName: String);
+var
+  i: Integer;
+begin
+  for i := FRecent.Count - 1 downto 0 do
+    if SameFileName(FRecent[i], FileName) then
+      FRecent.Delete(i);
+  FRecent.Insert(0, ExpandFileName(FileName));
+  while FRecent.Count > RECENT_PARTS_MAX do
+    FRecent.Delete(FRecent.Count - 1);
+end;
+
+{ the Recent button: a menu of the files opened lately (the ones that are no longer there are left out) }
+procedure TfrLibraryPanel.PartsRecentClick(Sender: TObject);
+var
+  i: Integer;
+  Mi: TMenuItem;
+  P: TPoint;
+begin
+  FRecentMenu.Items.Clear;
+  for i := 0 to FRecent.Count - 1 do
+    if FileExists(FRecent[i]) then
+    begin
+      Mi := TMenuItem.Create(FRecentMenu);
+      Mi.Caption := FRecent[i];
+      Mi.Tag := i;
+      Mi.OnClick := @PartsRecentItemClick;
+      FRecentMenu.Items.Add(Mi);
+    end;
+  if FRecentMenu.Items.Count = 0 then
+  begin
+    Mi := TMenuItem.Create(FRecentMenu);
+    Mi.Caption := rsPartsNoRecent;
+    Mi.Enabled := False;
+    FRecentMenu.Items.Add(Mi);
+  end;
+  P := btnPartsRecent.ClientToScreen(Point(0, btnPartsRecent.Height));
+  FRecentMenu.PopUp(P.X, P.Y);
+end;
+
+procedure TfrLibraryPanel.PartsRecentItemClick(Sender: TObject);
+begin
+  if not OpenPartsFile(FRecent[(Sender as TMenuItem).Tag]) then
+    MessageDlg(rsPartsLibrary, FPartsError, mtError, [mbOK], 0);
 end;
 
 end.

@@ -11,11 +11,10 @@ uses
 
 type
 
-  { TfmRectCircle }
+  { TfmPropRectCircle }
 
-  TfmRectCircle = class(TfmPropRibbonWire)
+  TfmPropRectCircle = class(TfmPropRibbonWire)
     sbFill: TSpeedButton;
-    procedure WireTypeChange(Sender: TObject);
     procedure WireTypeDrawItem(Control: TWinControl; Index: Integer;
       ARect: TRect; State: TOwnerDrawState);
   private
@@ -29,16 +28,16 @@ implementation
 {$R *.lfm}
 
 { ===========================================================================
-  TfmRectCircle.WireTypeDrawItem  (procedure)
+  TfmPropRectCircle.WireTypeDrawItem  (procedure)
   Parameters:
     Control: TWinControl
     Index: Integer - zero-based index
     ARect: TRect
     State: TOwnerDrawState
   Notes:
-    TfmRectCircle
+    TfmPropRectCircle
   =========================================================================== }
-procedure TfmRectCircle.WireTypeDrawItem(Control: TWinControl;
+procedure TfmPropRectCircle.WireTypeDrawItem(Control: TWinControl;
   Index: Integer; ARect: TRect; State: TOwnerDrawState);
 var
   X, Y: Integer;
@@ -75,26 +74,16 @@ begin
 end;
 
 { ===========================================================================
-  TfmRectCircle.WireTypeChange  (procedure)
-  Parameters:
-    Sender: TObject - the component that raised the event
-  Notes:
-    TODO: describe.
-  =========================================================================== }
-procedure TfmRectCircle.WireTypeChange(Sender: TObject);
-begin
-
-end;
-
-{ ===========================================================================
-  TfmRectCircle.AfterCreate  (procedure)
+  TfmPropRectCircle.AfterCreate  (procedure)
   Parameters:  none
   Notes:
-    TODO: describe.
+    Initialize the inherited wire controls and hide the line angle selector for rectangles and circles.
   =========================================================================== }
-procedure TfmRectCircle.AfterCreate;
+procedure TfmPropRectCircle.AfterCreate;
 begin
   inherited;
+  { (the Free / 45 / 90 drawing angle of the wire pane it comes from is for lines, not for a rectangle or a circle) }
+  cbAngle.Visible := False;
 end;
 
 end.

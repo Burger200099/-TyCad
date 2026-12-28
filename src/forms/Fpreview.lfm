@@ -1,4 +1,4 @@
-object frmPreview: TfrmPreview
+inherited frmPreview: TfrmPreview
   Left = 300
   Height = 760
   Top = 80

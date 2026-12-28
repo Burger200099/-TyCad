@@ -22,6 +22,7 @@ const
   { the Print dialog refuses a scale above this: TinyCAD takes any number and would try to make
     millions of pages }
   PRINT_MAX_SCALE = 10000;
+  MAX_COPIES = 999;                 // the most copies the Print dialog takes
   PRINT_DEFAULT_SCALE = 100.0;       // CTinyCadRegistry::GetPrintScale's default
 
 type

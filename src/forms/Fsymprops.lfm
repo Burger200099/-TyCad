@@ -10,6 +10,11 @@ object frmSymbolProps: TfrmSymbolProps
   ClientWidth = 720
   OnCreate = FormCreate
   Position = poOwnerFormCenter
+  inherited pnlButtons: TPanel
+    inherited btnOK: TButton
+      Default = True
+    end
+  end
   object lblLibrary: TLabel
     Left = 12
     Height = 20

@@ -11,13 +11,14 @@ uses
 
 type
 
-  { TfmLadder }
+  { TfmPropLadder }
 
-  TfmLadder = class(TfmPropertyBase)
+  TfmPropLadder = class(TfmPropertyBase)
     cbFont: TFontNameCombo;
     cbLineColor: TColorButton;
     cbFontSize: TComboBox;
     cbFontColor: TColorButton;
+    cbBottomBusText: TCheckBox;
     edLeft: TEdit;
     edRight: TEdit;
     lbLeft: TLabel;
@@ -31,7 +32,6 @@ type
     sbBold: TSpeedButton;
     sbItalic: TSpeedButton;
     seLineWidth: TSpinEdit;
-    procedure sbBoldClick(Sender: TObject);
   private
 
   public
@@ -43,19 +43,14 @@ implementation
 
 {$R *.lfm}
 
-procedure TfmLadder.sbBoldClick(Sender: TObject);
-begin
-
-end;
-
 { ===========================================================================
-  TfmLadder.AfterCreate  (procedure)
+  TfmPropLadder.AfterCreate  (procedure)
   Parameters:  none
   Notes:
     Frame set-up: hides the caption label and fills the font list with the installed fonts,
     drawn in their own faces.
   =========================================================================== }
-procedure TfmLadder.AfterCreate;
+procedure TfmPropLadder.AfterCreate;
 begin
   lbCaption.Visible := false;
 end;

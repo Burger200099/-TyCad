@@ -6,13 +6,13 @@ unit FShared;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, FTyBase;
 
 type
 
   { TfrmSharedControls }
 
-  TfrmSharedControls = class(TForm)
+  TfrmSharedControls = class(TfrmBase)
     ColorDialog1: TColorDialog;
   private
 

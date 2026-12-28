@@ -14,7 +14,7 @@ unit UEdit;
 interface
 
 uses
-  Classes, SysUtils, contnrs, Math, UDPoint, UDrawTypes, UGeometry, UDrawingObjects, UDesign;
+  Classes, SysUtils, contnrs, Math, UDPoint, UDrawTypes, UGeometry, UDrawingObjects, UDesign, UWireNumbers;
 
 const
   POINT_ON_LINE = 0.01; // CLineUtils::pointOnLineDistance
@@ -72,7 +72,7 @@ type
     { The point the cursor "sticks" to: a pin, a power or label connection point, or a point on a
       wire, when within the snap range; otherwise the grid point. IsJunction: sticking here would
       join three or more things. }
-    function StickyPoint(const NoSnap: TDPoint; Pins, Wires: Boolean; out IsStuck, IsJunction: Boolean): TDPoint;
+    function StickyPoint(const NoSnap: TDPoint; Pins, Wires: Boolean; out IsStuck, IsJunction: Boolean; Exclude: TDrawingObject = nil): TDPoint;
     function AddNewJunction(const Q: TDPoint): TDrawJunction;
     { Does a junction belong at Q? Adds, removes or (PerformSplit) splits wires to make it so. }
     procedure CheckJunctionRequirement(const Q: TDPoint; PerformSplit: Boolean); overload;
@@ -95,6 +95,7 @@ type
     procedure MoveBy(const R: TDPoint);
     procedure FinishDrag;
     property Sheet: TDesignSheet read FSheet;
+    property Design: TDesignFile read FDesign;
   end;
 
   { The connection points of an object: pins, power, input/output labels, bus slashes (GetActive) }
@@ -124,6 +125,11 @@ type
     Style: Integer;
     Angle: TAngleMode;
     Stored: Integer;        // how many segments this tool has stored so far
+    WireNumber: String;     // the number the wire being drawn gets (all its segments; UWireNumbers); '' = none
+    NumberAuto: Boolean;    // ... given by the program (TDrawLine.NumberAuto)
+    NumberRung: Integer;    // ... the rung it was given for
+    NumberPending: Boolean; // a new wire not started on a wire: it is numbered when its first segment is stored (PlaceAutoNumber), at NumberAt
+    NumberAt: TDPoint;
     OnNewLine: TNewLineEvent;
     constructor Create(AEngine: TWireEngine; AKind: TObjType);
     procedure BeginEdit;
@@ -334,6 +340,7 @@ end;
     Pins: Boolean - consider connection points of symbols, power symbols and labels
     Wires: Boolean - consider points on existing wires
     out IsStuck: Boolean - set True when the result is a pin or wire point
+    Exclude: TDrawingObject - an object that is left out of the search (nil for none)
     out IsJunction: Boolean - set True when a junction would be needed there
   Returns:
     TDPoint - the point to use
@@ -344,7 +351,7 @@ end;
     is wanted. With auto-snap off it returns the grid point.
   =========================================================================== }
 function TWireEngine.StickyPoint(const NoSnap: TDPoint; Pins, Wires: Boolean;
-  out IsStuck, IsJunction: Boolean): TDPoint;
+  out IsStuck, IsJunction: Boolean; Exclude: TDrawingObject): TDPoint;
 var
   R, Q, QSnapX, QSnapY, D, D2, Dpt: TDPoint;
   First: Boolean;
@@ -379,6 +386,8 @@ begin
   for i := 0 to FSheet.Drawing.Count - 1 do
   begin
     Obj := FSheet.Drawing[i];
+    if (Exclude <> nil) and (Obj = Exclude) then
+      Continue;      // (the wire whose end is being dragged does not stick to itself)
     if Obj.GetType = xWire then
     begin
       if Wires then
@@ -768,6 +777,24 @@ begin
 end;
 
 { ===========================================================================
+  AdoptWireNumber  (procedure)
+  Parameters:
+    Keep: TDrawingObject - the wire that stays (it takes in the other)
+    Gone: TDrawingObject - the wire merged into it, about to be deleted
+  Notes:
+    Two wires merged into one: the one that stays keeps its number; when it has none it takes the number of the one merged into it.
+  =========================================================================== }
+procedure AdoptWireNumber(Keep, Gone: TDrawingObject);
+begin
+  if (Keep is TDrawLine) and (Gone is TDrawLine) and ((Keep as TDrawLine).WireNumber = '') then
+  begin
+    (Keep as TDrawLine).WireNumber := (Gone as TDrawLine).WireNumber;
+    (Keep as TDrawLine).NumberAuto := (Gone as TDrawLine).NumberAuto;
+    (Keep as TDrawLine).NumberRung := (Gone as TDrawLine).NumberRung;
+  end;
+end;
+
+{ ===========================================================================
   TWireEngine.Merge  (procedure)
   Parameters:  none
   Notes:
@@ -844,6 +871,7 @@ begin
           Pointer_.PointA := NewA;
           Pointer_.PointB := NewB;
         end;
+        AdoptWireNumber(Pointer_, MergeA);
         FDDiscards.Add(MergeA);
       end;
       if (MergeB <> nil) and (not IsJuncB) then
@@ -858,6 +886,7 @@ begin
           Pointer_.PointA := NewA;
           Pointer_.PointB := NewB;
         end;
+        AdoptWireNumber(Pointer_, MergeB);
         FDDiscards.Add(MergeB);
       end;
     end;
@@ -1497,6 +1526,19 @@ begin
   Result.PointB := B;
   Result.UseDefaultStyle := UseDefaultStyle;
   Result.Style := Style;
+  if FKind = xWire then
+  begin
+    if NumberPending then
+    begin
+      { the first segment of a new wire: it takes its place on the rung now (the automatic numbers after it are shifted up), so a wire that is never stored moves nothing }
+      NumberPending := False;
+      WireNumber := PlaceAutoNumber(FEngine.Design, FEngine.Sheet, NumberAt, NumberRung);
+      NumberAuto := WireNumber <> '';
+    end;
+    Result.WireNumber := WireNumber;
+    Result.NumberAuto := NumberAuto;
+    Result.NumberRung := NumberRung;
+  end;
   if Assigned(OnNewLine) then
     OnNewLine(Result);
   FEngine.AddObject(Result);
@@ -1516,14 +1558,15 @@ end;
     const NoSnap: TDPoint - the raw mouse position
   Notes:
     Handles a left click as TinyCAD's line tool does. The first click starts a segment (adding a
-    junction if it starts on a wire or pin junction and copying the style of a wire under it).
+    junction if it starts on a wire or pin junction and copying the style of a wire under it, and
+    for a wire its number: see UWireNumbers).
     Later clicks store the segment (as an L of two wires in 90 degree mode when the end sticks)
     and carry on from the end, or finish when the end stuck to a pin or wire.
   =========================================================================== }
 procedure TWireTool.LButtonDown(const NoSnap: TDPoint);
 var
   P, C: TDPoint;
-  WasStuck, OldJunction: Boolean;
+  WasStuck, OldJunction, Extended: Boolean;
   i: Integer;
   Obj: TDrawingObject;
   Dd: Double;
@@ -1540,7 +1583,12 @@ begin
       Segment := 1;
     if IsJunction then
       FEngine.AddNewJunction(A);
-    { if there was an object of the same type under this point, take its color and style }
+    { if there was an object of the same type under this point, take its color and style (and a wire's number: the wire is extended) }
+    WireNumber := '';
+    NumberAuto := False;
+    NumberRung := 0;
+    NumberPending := False;
+    Extended := False;
     for i := 0 to FEngine.Sheet.Drawing.Count - 1 do
     begin
       Obj := FEngine.Sheet.Drawing[i];
@@ -1549,8 +1597,19 @@ begin
         begin
           UseDefaultStyle := (Obj as TDrawLine).UseDefaultStyle;
           Style := (Obj as TDrawLine).Style;
+          WireNumber := (Obj as TDrawLine).WireNumber;
+          NumberAuto := (Obj as TDrawLine).NumberAuto;
+          NumberRung := (Obj as TDrawLine).NumberRung;
+          Extended := True;
           Break;
         end;
+    end;
+    { a wire started from nothing, a symbol or a part is numbered after the rung it starts on and its place on it, when its first segment is stored; a wire
+      started on a wire has that wire's number exactly (none, when it has none) }
+    if (FKind = xWire) and (not Extended) then
+    begin
+      NumberPending := True;
+      NumberAt := A;
     end;
   end
   else

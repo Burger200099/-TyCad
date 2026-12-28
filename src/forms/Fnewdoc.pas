@@ -7,12 +7,12 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
-  Spin, UPaper, UDesign, Math, Fbase, consts, USettings;
+  Spin, UPaper, UDesign, Math, FDlgBase, consts, UAppSettings;
 type
 
   { TfrmNewDoc }
 
-  TfrmNewDoc = class(TfrmBase)
+  TfrmNewDoc = class(TfrmDialogBase)
     cbFamily: TComboBox;
     cbBorder: TCheckBox;
     cbAutoNumber: TCheckBox;
@@ -102,8 +102,8 @@ begin
     PaperList.Free;
   end;
   cbFamily.ItemIndex := 0;
-  edMargin.Value := ProgramSettings.NewSheetMarginMm;      // (Options > Sheets)
-  cbBorder.Checked := ProgramSettings.NewSheetBorder;
+  edMargin.Value := AppSettings.NewSheetMarginMm;      // (Options > Sheets)
+  cbBorder.Checked := AppSettings.NewSheetBorder;
   edAuthor.Text := '';
   edTitle.Text := '';
   edOrg.Text := '';
@@ -113,8 +113,8 @@ begin
   AutoNumberClick(nil);
   FillPapers;
   { the paper size and orientation chosen last time (ISO A4 landscape the first time, or when that paper is no longer in the table) }
-  if PaperIndexByName(ProgramSettings.NewDocPaper) >= 0 then
-    SelectPaper(ProgramSettings.NewDocPaper, ProgramSettings.NewDocLandscape)
+  if PaperIndexByName(AppSettings.NewDocPaper) >= 0 then
+    SelectPaper(AppSettings.NewDocPaper, AppSettings.NewDocLandscape)
   else
     SelectPaper('ISO A4', true);
 
@@ -237,16 +237,16 @@ end;
   TfrmNewDoc.RememberChoice  (procedure)
   Parameters:  none
   Notes:
-    Puts the paper size and orientation now chosen in ProgramSettings (NewDocPaper and
+    Puts the paper size and orientation now chosen in AppSettings (NewDocPaper and
     NewDocLandscape) and saves the settings; FormCreate starts the dialog on them. The caller
     does this when the dialog is accepted, so a cancelled dialog and a script's new document do
     not change what is remembered.
   =========================================================================== }
 procedure TfrmNewDoc.RememberChoice;
 begin
-  ProgramSettings.NewDocPaper := PaperInfo(PaperIndex).Name;
-  ProgramSettings.NewDocLandscape := Landscape;
-  SaveSettings;
+  AppSettings.NewDocPaper := PaperInfo(PaperIndex).Name;
+  AppSettings.NewDocLandscape := Landscape;
+  AppSettings.Save;
 end;
 
 { ===========================================================================
@@ -308,11 +308,11 @@ begin
     S.Details.DocNo := edDocNo.Text;
   S.Details.AutoSheets := cbAutoNumber.Checked;
   S.Details.ShowBorder := cbBorder.Checked;
-  S.Details.HasRulers := ProgramSettings.NewSheetRulers;      // (Options > Sheets: the rulers a new sheet starts with)
-  S.Details.HorizRulerSize := ProgramSettings.NewSheetCols;
-  S.Details.VertRulerSize := ProgramSettings.NewSheetRows;
+  S.Details.HasRulers := AppSettings.NewSheetRulers;      // (Options > Sheets: the rulers a new sheet starts with)
+  S.Details.HorizRulerSize := AppSettings.NewSheetCols;
+  S.Details.VertRulerSize := AppSettings.NewSheetRows;
   if not (TryStrToFloat(StringReplace(edMargin.Text, ',', '.', []), M, Fs)) then
-    M := ProgramSettings.NewSheetMarginMm;
+    M := AppSettings.NewSheetMarginMm;
   S.Details.BorderMargin := Max(0, M) * UNITS_PER_MM;
   S.Details.AddRevision('A', '', S.Details.Author, '', 'Initial issue');
 end;

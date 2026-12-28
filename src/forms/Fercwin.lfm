@@ -1,4 +1,4 @@
-object frmErcList: TfrmErcList
+inherited frmErcList: TfrmErcList
   Left = 300
   Height = 350
   Top = 120

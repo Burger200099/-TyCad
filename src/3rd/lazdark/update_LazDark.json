@@ -1,0 +1,21 @@
+{
+  "UpdateLazPackages": [
+    {
+      "ForceNotify": false,
+      "InternalVersion": 7,
+      "Name": "lazdarkruntime.lpk",
+      "Version": "0.3.3.0"
+    },
+    {
+      "ForceNotify": false,
+      "InternalVersion": 7,
+      "Name": "lazdarkdsgn.lpk",
+      "Version": "0.3.3.0"
+    }
+  ],
+  "UpdatePackageData": {
+    "DisableInOPM": false,
+    "DownloadZipURL": "https://github.com/senecovian/LazDark/archive/refs/heads/main.zip",
+    "Name": "LazDark"
+  }
+}

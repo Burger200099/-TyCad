@@ -10,9 +10,9 @@ uses
 
 type
 
-  { TfmCloudRect }
+  { TfmPropCloudRect }
 
-  TfmCloudRect = class(TfmPropRibbonWire)
+  TfmPropCloudRect = class(TfmPropRibbonWire)
     fseScallop: TFloatSpinEdit;
     lbScallop: TLabel;
   private
@@ -27,12 +27,12 @@ implementation
 {$R *.lfm}
 
 { ===========================================================================
-  TfmCloudRect.AfterCreate  (procedure)
+  TfmPropCloudRect.AfterCreate  (procedure)
   Parameters:  none
   Notes:
-    TfmCloudRect
+    TfmPropCloudRect
   =========================================================================== }
-procedure TfmCloudRect.AfterCreate;
+procedure TfmPropCloudRect.AfterCreate;
 begin
   cbAngle.Visible := false;
 end;

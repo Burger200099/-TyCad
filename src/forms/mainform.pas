@@ -7,6 +7,170 @@
   the properties they share and a change applies to all of them (the mass change). Nothing pops up.
 
   Licence: LGPL 2.1 or later, as the rest of this port. }
+
+{ ===========================================================================
+  HOW TO ADD A BUTTON OR MENU ITEM
+
+  Start with the control, then decide whether the command already exists.
+  Search for the handler or primary menu item in this unit. For example, search
+  for actZoomIn to see all four controls that invoke DoZoomIn.
+
+  TRibbonContext.Create in src/URibbonContext.pas creates the shared TActionList
+  at run time. TfrmMain.BuildRibbon calls BindCommands, which registers the
+  actions and connects the controls. Leave the Action property empty in the
+  designer. There is no ActionList component to edit in mainform.lfm.
+
+  1. ADD THE CONTROL IN LAZARUS
+
+     Open mainform.lfm, or the owning frame's .lfm for a frame control. Add
+     the button or TMenuItem and give it a unique Name. Lazarus adds the field
+     to the form or frame class. Set Caption, Hint and ImageIndex as needed.
+     Leave OnClick empty for a command that will be bound to an action.
+
+     For a shared command, choose one primary TMenuItem. Set its ShortCut,
+     Tag, Checked, AutoCheck and GroupIndex as appropriate before binding.
+     BindCommand copies these properties and the initial enabled and visible
+     states to the action. Check for shortcut conflicts before assigning a key.
+     Give the shortcut to the primary item only.
+
+  2. IF THE COMMAND EXISTS, EXTEND ITS BINDING
+
+     For example, this is the Zoom In registration in TfrmMain.BindCommands,
+     split across lines here for readability.
+
+       FRibbonContext.BindCommand('actZoomIn', @DoZoomIn, mZoomIn,
+         [sbViewViewZoomIn, miZoomIn, pmSheetZoomIn], crSheet);
+
+     To add a second Zoom In button named sbMyZoomIn, append sbMyZoomIn
+     inside those square brackets. Leave mZoomIn outside the list. The list
+     accepts TSpeedButton, TSplitButton and TMenuItem clients. Each keeps its
+     own caption, hint and image. Do not register the same action twice.
+
+     If the existing menu item uses BindMenu, REPLACE that line with a
+     BindCommand call. For example, to add sbPrevDoc to Previous Document,
+     replace this line in TfrmMain.BindDocumentCommands
+
+       FRibbonContext.BindMenu(miPrevDoc, @DoPrevDocument);
+
+     with
+
+       FRibbonContext.BindCommand('act_miPrevDoc', @DoPrevDocument,
+         miPrevDoc, [sbPrevDoc]);
+
+     This preserves the action name that BindMenu generated. Preserve any
+     existing requirement too. Skip to step 6 for an existing command.
+
+  3. FOR A NEW COMMAND, DECLARE AND IMPLEMENT ITS HANDLER
+
+     In the TfrmMain class declaration, put the declaration beside related
+     Do... methods. For a new view command the declaration might be
+
+       procedure DoZoomCloser(Sender: TObject);
+
+     In the implementation section, add the usual routine header and place
+     the body beside TfrmMain.DoZoomIn. This example zooms in by ten percent.
+
+       procedure TfrmMain.DoZoomCloser(Sender: TObject);
+       begin
+         FView.ZoomBy(1.10);
+       end;
+
+     OnExecute normally receives the action as Sender. Do not assume Sender
+     is a button or menu item. Put the operation in the handler or delegate
+     to the view, model or owning frame so every entry point does the same
+     work. A handler called directly from code must check its preconditions.
+
+  4. REGISTER THE NEW COMMAND ONCE
+
+     In this unit, choose BindDocumentCommands, BindViewCommands,
+     BindSheetCommands, BindSymbolCommands, BindPartsCommands or
+     BindContextCommands according to the command's purpose. BindCommands
+     calls these methods and also holds the common editing commands. If you
+     add a new binding method, declare it in TfrmMain and call it there.
+
+     For the example above, add ONE of these alternatives inside
+     TfrmMain.BindViewCommands, using the names created in step 1.
+
+     Menu item only (also works for a fixed popup menu item)
+
+       FRibbonContext.BindMenu(miZoomCloser, @DoZoomCloser, crSheet);
+
+     Menu item plus a ribbon button and a popup menu item
+
+       FRibbonContext.BindCommand('actZoomCloser', @DoZoomCloser,
+         miZoomCloser, [sbZoomCloser, pmZoomCloser], crSheet);
+
+     The action name must be unique. Omit clients you do not have. An empty
+     list is written as []. BindCommand always reads the primary menu item,
+     so never pass nil for that argument.
+
+     For a speed button alone on the main form, with no menu item, use
+
+       FRibbonContext.BindFrameButton(Self, sbZoomCloser, @DoZoomCloser);
+
+     Here Self owns the action. This helper does not register a requirement.
+     In UpdateRibbonState, after binding, set the action state explicitly,
+     for example
+
+       TAction(sbZoomCloser.Action).Enabled :=
+         (FDesign <> nil) and (FView <> nil) and (FView.Sheet <> nil);
+
+  5. CHOOSE WHEN THE COMMAND IS AVAILABLE
+
+     BindMenu and BindCommand accept a final requirement argument.
+
+       crAlways     No automatic restriction (the default).
+       crDesign     A design is open.
+       crSheet      The active view has a sheet in an open design.
+       crSelection  The active sheet also has selected objects.
+
+     UpdateRibbonState and ViewSelection call RefreshAvailability. For a
+     standard requirement no additional enabling code is needed. For a
+     custom rule use crAlways and update the action whenever its inputs
+     change. For example, UpdateRibbonState uses the document count here.
+
+       TRibbonContext.EnableCommand(miPrevDoc, FDocs.Count > 1);
+
+     Use CheckCommand for a toggle and ShowCommand for visibility. Pass the
+     primary menu item and the desired Boolean value. For example, see
+     TRibbonContext.CheckCommand(mShowPosition, AShow) in ShowPositionBar.
+     Refresh from the current state after a document switch or undo as well
+     as after a click.
+
+  6. CHECK FOR SPECIAL CASES
+
+     Drawing tools use BindTool in TfrmMain.BuildRibbon. For example,
+
+       FRibbonContext.BindTool(sbDrawWiresWire, vtWire, miDrawWire);
+
+     The menu argument is optional. BindTool handles tool selection and
+     the pressed state. Do not also register the button with BindCommand.
+
+     For a command local to a frame, declare and implement the handler in
+     the frame unit. Bind it once when that instance receives its context,
+     as in TfrEnclCover.Connect in src/frames/QEnclCover.pas.
+
+       FContext.BindFrameButton(Self, btnUnlink, @UnlinkClick);
+
+     The frame owns the action and frees it when destroyed. Update its state
+     in the frame's refresh method. Do not create the frame in BuildRibbon
+     just to bind a button. For a property editor already registered through
+     QFrameEditors, follow the existing property bindings there to avoid
+     binding the same control twice.
+
+     Leave menu items generated from run-time data in their menu builder.
+     See RebuildWindowMenu for an example.
+
+  7. BUILD AND TEST
+
+     Try the button, menu item, popup and shortcut where present. Verify that
+     each runs the command once. Check availability with no document, with
+     a sheet and after selecting and clearing objects. Switch documents and
+     check toggle states. For edits, test undo and redo. For a frame, open
+     it on demand and repeat the operation after switching away and back.
+     Add a matching script check to tests/run_ribbontools.py where applicable.
+  =========================================================================== }
+
 unit MainForm;
 
 {$mode objfpc}{$H+}
@@ -14,16 +178,24 @@ unit MainForm;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, Menus, ComCtrls, ExtCtrls, StdCtrls, Buttons,
-  LCLType, LCLProc, TypInfo, Math, Spin, UDPoint, UDrawTypes, UGeometry, UResources, UDrawingObjects, USymbols, UDesign, UDsnBinary, ULibrary, ULibXML, UPaper,
-  UProps, UUndo, UView, UDialogs, consts, Fnewdoc, Fabout, QLibPanel, QFindPanel, UDocs, USettings, UOptions, Foptions, {Fcolors,}
-  UFind, Fdetails, Fpagesetup, Fpartslist, UPartsList, USymbolBom, UWireExport, UContacts, ULinks, UPartPreview, Fnetlist, UNetWriters,
-  USpiceVhdl, UErc, UPartCheck, Fercopts, Fercwin, UAnnotate, Fannotate, Types, Finput,
-  Fbase, Fsymbolinfo, QPropFrame, QPropFrameList, StrUtils, Printers, PrintersDlgs, UPrint,
-  UPrintRun, Fprint, Fpreview, UExport, Fexport, Flibraries, ULibManager,
-  USymEdit, Fsymprops, Fsymparts, FPropTester, QPropBase, FFillDropDown,
-  FDropDownBase, FBusDropDown, osver, UDocTabs, URibbon, UViewRulers,
-  CSplitButton, FDetailsDropDown, UPartsDb, UPartData, Fproductpick, qsymbols, FSymDDD, QPartsEditor;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, Menus, ComCtrls, ExtCtrls,
+  StdCtrls, Buttons, LCLType, LCLProc, TypInfo, Math, Spin, UDPoint, UDrawTypes,
+  UGeometry, UResources, UDrawingObjects, USymbols, UDesign, UDsnBinary, UDsnxFile,
+  UGlyph, ULibrary, ULibXML, UPaper, UProps, UUndo, UView, UDialogs, consts, Fnewdoc,
+  Fdetailsblockeditor, UBlockLayout, UCustomFields, Fmeasurescale, Ftable, UTable,
+  Fabout, QLibPanel, QFindPanel, UDocs, UAppSettings, UOptions, Foptions, UFind,
+  Fdetails, Fpagesetup, Fpartslist, UPartsList, USymbolBom, UWireExport, UWireNumbers, UContacts,
+  ULinks, UPartFromSymbol, UPartPresets, Fpartedit, UPartPreview, Fnetlist, UNetWriters,
+  USpiceVhdl, UErc, UPartCheck, Fercopts, Fercwin, Fnetcheck, Fnetattr, UNetCheck,
+  UNetAttrs, UAnnotate, Fannotate, Types, Finput, FDlgBase, Fsymbolinfo, QPropFrame,
+  QFrameEditors, QPropFrameList, QFontGroup, StrUtils, Printers, PrintersDlgs, UPrint,
+  UPrintRun, Fprint, Fpreview, UEnclosure, UEnclLib, QEnclCover, QEnclPanel, Fenclpick,
+  Fsheetpick, Ftermblocks, UTermStrip, USubpanel, UExport, Fexport, Flibraries, ULibManager,
+  USymEdit, Fsymprops, Fsymparts, FPropTester, QPropBase, FFillDropDown, FDropDownBase,
+  FBusDropDown, osver, UDocTabs, CSheetTabs, URibbon, URibbonContext, ActnList, UViewRulers,
+  CSplitButton, FDetailsDropDown, UTitleBlock, UPartsDb, UPartData, Fproductpick,
+  qsymbols, FSymDDD, QPartsEditor, QPart, QPropPart, UPartRevision, UPartsIntegrity,
+  Fintegrity, FTyBase, UCursors, LazDark, LazDarkComponent;
 
 const
   PROPS_TAB = 'View';          // the ribbon page that holds the Properties panel of the selection (there is no Properties page)
@@ -45,47 +217,31 @@ type
     function SaveBlob(const Blob: String; Ed: TSymbolEditor): Int64;
   end;
 
-  { the part the Part ribbon is about: the last placed part that was selected (it stays when the selection goes, so a symbol can be placed on another page) }
-  TPartCtx = record
-    Valid: Boolean;
-    UID, Name, Ref, ObjName: String;
-    SymbolIds: array of Integer;       // the symbols that make up the device while its reference is not numbered yet (CB?) and says nothing about which device it is
-    Doc: TObject;                      // the document it was chosen in
+  { Where a footprint drawn in the symbol editor goes when it is stored: a footprint (Outline2D) of a product of a parts file. The editor document owns it.
+    ShiftX / ShiftY (mm) and WidthMm / HeightMm are set by StoreSymbolDoc just before the store: how far the drawing was moved to put its top left at 0, 0 and
+    its size; the terminals placed on the footprint are moved by as much so they stay on the same spot of the drawing. }
+  TFootprintSink = class
+  public
+    FileName: String;
+    ProductID: Int64;
+    FpName: String;
+    ShiftX, ShiftY, WidthMm, HeightMm: Double;
+    function SaveBlob(const Blob: String; Ed: TSymbolEditor): Int64;
   end;
 
-  { one line of the Part ribbon's list: an object of the part and where it is drawn }
-  TPartItem = record
-    ObjectID: Int64;
-    Name, Kind, Form: String;
-    Placed: Boolean;
-    Sheet, Line: Integer;              // 0-based sheet, ladder line (0 = none)
-    Obj: TDrawMethod;
-    Text: String;                      // the line as listed
-  end;
-  TPartItemArray = array of TPartItem;
+  TSheetDetail = (sdRulers, sdCols, sdRows, sdBorder, sdMargin, sdExtended, sdStyle, sdLayout);
 
-  TSheetDetail = (sdRulers, sdCols, sdRows, sdBorder, sdMargin, sdExtended);
-
-  TPropEditor = record
-    Def: TPropDef;
-    Control: TControl;
-    Mixed: Boolean;
-    Shown: Double;       // for a number box: the value it was last given, so an edit that changed nothing is not applied (and rounded)
-    ShownText: String;   // for a box holding text or a number as text (a font name, a size): the text it was last given
-    Mode: TBindMode;     // how the control edits its choice or yes/no (bmNormal for every control BuildEditors makes)
-    OldClick: TNotifyEvent;   // the frame's own OnClick of a button, which is still called
-  end;
 
   TControlCracker = class(TControl);      // (Click is protected)
-  PPropEditor = ^TPropEditor;
-  TPropEditorArray = array of TPropEditor;
+
 
   { TfrmMain }
 
-  TfrmMain = class(TForm)
+  TfrmMain = class(TfrmBase)
     edFilter: TEdit;
     frameLibraryPanel: TfrLibraryPanel;
     Label1: TLabel;
+    LazDark1: TLazDark;
     lbCaption: TLabel;
     lbPropsProperties: TLabel;
     lbDrawMeasure: TLabel;
@@ -116,7 +272,10 @@ type
     pmSheetCurve: TMenuItem;
     pmSheetPolySep2: TMenuItem;
     pmSheetInsertContact: TMenuItem;
+    pmSheetCutSheet: TMenuItem;
+    pmSheetCutSheetSep: TMenuItem;
     pmSheetPoleSnap: TMenuItem;
+    pmSheetMakePart: TMenuItem;
     pmSheetBus: TMenuItem;
     pmSheetToWire: TMenuItem;
     pmSheetWireCut: TMenuItem;
@@ -132,6 +291,8 @@ type
     pmSheetHierSep: TMenuItem;
     pmSheetReplaceSym: TMenuItem;
     pmSheetSymSep: TMenuItem;
+    pmSheetResizeAll: TMenuItem;
+    mEditCtxSep: TMenuItem;
     miGrid500: TMenuItem;
     miGrid1000: TMenuItem;
     miGrid1270: TMenuItem;
@@ -176,15 +337,18 @@ type
     pmAlignmentOptions: TPopupMenu;
     pmCloseDocMenu: TPopupMenu;
     rpSheetDetails: TPanel;
+    sbViewDistance: TSpeedButton;
     rpSheetSheets: TPanel;
     sbSheetSheetsLeft: TSpeedButton;
     sbSheetSheetsRemove: TSpeedButton;
     sbSheetSheetsRename: TSpeedButton;
     sbSheetSheetsRight: TSpeedButton;
+    Separator15: TMenuItem;
     Separator7: TMenuItem;
     miRotateL: TMenuItem;
     miRotateR: TMenuItem;
     miFlip: TMenuItem;
+    miScaleToSize: TMenuItem;
     miBringFront: TMenuItem;
     miSendBack: TMenuItem;
     miColors: TMenuItem;
@@ -200,6 +364,10 @@ type
     miZoomIn: TMenuItem;
     miObjProps: TMenuItem;
     miInsertPicture: TMenuItem;
+    miInsertTable: TMenuItem;
+    mInsertEnclosure: TMenuItem;
+    miInsertEnclosureCover: TMenuItem;
+    miInsertEnclosureSubPanel: TMenuItem;
     Separator11: TMenuItem;
     miCopyTo: TMenuItem;
     miFindPrev: TMenuItem;
@@ -218,6 +386,9 @@ type
     miExportImage: TMenuItem;
     Separator2: TMenuItem;
     miShowPositionBar: TMenuItem;
+    miShowTextAlignment: TMenuItem;
+    miShowObjectAlignment: TMenuItem;
+    miShowMouseBars: TMenuItem;
     miShowViewRulers: TMenuItem;
     miLadderRails: TMenuItem;
     miLadderRungs: TMenuItem;
@@ -225,6 +396,8 @@ type
     miDrawRulerH: TMenuItem;
     miDrawRulerV: TMenuItem;
     miDrawCloud: TMenuItem;
+    miDrawArrow: TMenuItem;
+    sbDrawShapesArrow: TSpeedButton;
     miDrawNote: TMenuItem;
     miDrawArc: TMenuItem;
     miDrawCircle: TMenuItem;
@@ -267,7 +440,11 @@ type
     sbDrawShapesRect: TSpeedButton;
     sbDrawShapesPoly: TSpeedButton;
     sbDrawShapesCircle: TSpeedButton;
-    sbDrawMeasureRulerAB: TSpeedButton;
+    sbDrawMeasureRulerAB: TSplitButton;
+    pmMeasureScale: TPopupMenu;
+    miMeasureScaleInfo: TMenuItem;
+    miMeasureSetScale: TMenuItem;
+    miMeasureResetScale: TMenuItem;
     sbDrawWiresText: TSpeedButton;
     sbDrawWiresSymbolText: TSpeedButton;
     sbDrawWiresJunction: TSpeedButton;
@@ -292,6 +469,10 @@ type
     Separator6: TMenuItem;
     miDupe: TMenuItem;
     miPaste: TMenuItem;
+    miPasteToGrid: TMenuItem;
+    miPasteSpecial: TMenuItem;
+    miPasteStencil: TMenuItem;
+    miPasteTrace: TMenuItem;
     miCopy: TMenuItem;
     miCut: TMenuItem;
     mTheme: TMenuItem;
@@ -380,15 +561,28 @@ type
     Separator4: TMenuItem;
     mLibSymbol: TMenuItem;
     mParts: TMenuItem;
+    mPartsLibraries: TMenuItem;     // Library Setup, as Symbols > Libraries... (New / Open / Edit Parts Library are hidden: Library Setup does them)
     mPartsNew: TMenuItem;
     mPartsEdit: TMenuItem;
     mPartsSep1: TMenuItem;
+    mPartsFromSymbol: TMenuItem;
+    mPartsCheck: TMenuItem;
+    mCheckNets: TMenuItem;
+    mPartsIntegrity: TMenuItem;
+    mPartsMerge: TMenuItem;
+    mPartsDefStd: TMenuItem;
+    mPartsDefStdIEC: TMenuItem;
+    mPartsDefStdANSI: TMenuItem;
+    mPartsDefStdJIC: TMenuItem;
+    mPartsDefStdDIN: TMenuItem;
     mPartsAdd: TMenuItem;
+    mPartsStarter: TMenuItem;
     mPartsProps: TMenuItem;
     mPartsDup: TMenuItem;
     mPartsDel: TMenuItem;
-    mPartsParts, mPartsClasses, mPartsFields, mPartsObjects, mPartsRequirements, mPartsSymbols: TMenuItem;     // the submenus the Parts menu is condensed into
+    mPartsParts, mPartsClasses, mPartsObjects, mPartsRequirements, mPartsSymbols: TMenuItem;     // the submenus the Parts menu is condensed into
     mPartsClassAdd: TMenuItem;
+    mPartsEnclClasses: TMenuItem;
     mPartsClassProps: TMenuItem;
     mPartsClassDel: TMenuItem;
     mPartsFieldAdd: TMenuItem;
@@ -415,6 +609,7 @@ type
     mPartsSymDel: TMenuItem;
     mPartsProdAdd: TMenuItem;
     mPartsProdProps: TMenuItem;
+    mPartsProdDup: TMenuItem;
     mPartsProdDel: TMenuItem;
     mPartsProdSuggest: TMenuItem;
     mPartsProdPrefer: TMenuItem;
@@ -484,7 +679,16 @@ type
     sbHomeSelectFlip: TSpeedButton;
     sbHomeSelectBackward: TSpeedButton;
     sbHomeSelectForward: TSpeedButton;
-    sbExtendedInfo: TSpeedButton;
+    sbExtendedInfo: TSplitButton;
+    pmBlockStyle: TPopupMenu;
+    miBlockLimited: TMenuItem;
+    miBlockExtended: TMenuItem;
+    miBlockFullBottom: TMenuItem;
+    miBlockFullSide: TMenuItem;
+    miBlockCustom: TMenuItem;
+    miBlockSep: TMenuItem;
+    miEditBlockLayout: TMenuItem;
+    mCustomBlockEditor: TMenuItem;
     sbView: TSplitButton;
     Panel2: TPanel;
     sbCloseDocs: TSplitButton;
@@ -493,18 +697,15 @@ type
     FTabHome: TTabSheet;
     FTabView: TTabSheet;
     FTabDraw: TTabSheet;
+    FTabEncl: TTabSheet;           // Enclosures: the Cover pane (QEnclCover) and the Subpanel pane (QEnclPanel)
     pnlPropsSep: TPanel;
-    tcSheetTabs: TTabControl;
     pmSheetTabs: TPopupMenu;
     pmTabInsert, pmTabDelete, pmTabRename, pmTabSep1, pmTabMoveLeft, pmTabMoveRight, pmTabSep2, pmTabHier: TMenuItem;
+    tcSheetTabs: TSheetTabStrip;     // the sheet tabs along the bottom of the drawing area (CSheetTabs)
     tvLib: TTreeView;
-    procedure Panel1Click(Sender: TObject);
-    procedure rpSheetSheetsClick(Sender: TObject);
     procedure SheetTabImage(Sender: TObject; TabIndex: Integer; var ImageIndex: Integer);
     procedure MakeSheetTabMarks;
     procedure QueueSheetTabRefresh;
-    procedure RememberLayout;
-    procedure ApplyLayout;
     procedure FormShow(Sender: TObject);
     procedure RefreshSheetTabs(Data: PtrInt);
     procedure tcSheetTabsMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
@@ -522,10 +723,8 @@ type
     procedure FormActivate(Sender: TObject);
     procedure FormCreate(Sender: TObject);
     procedure FormResize(Sender: TObject);
-    procedure mAboutClick(Sender: TObject);
     { menu handlers }
     procedure DoProperties(Sender: TObject);
-    procedure DoInsertLadder(Sender: TObject);
     procedure DoRemoveSheet(Sender: TObject);
     procedure DoNew(Sender: TObject);
     procedure DoOpen(Sender: TObject);
@@ -547,10 +746,13 @@ type
     procedure DoVhdlFile(Sender: TObject);
     procedure ErcItemChosen(Sender: TObject; Index: Integer);
     procedure ErcRecheck(Sender: TObject);
+    procedure DoCheckNets(Sender: TObject);
+    procedure NetChosen(Sender: TObject; Index: Integer);
+    procedure NetRecheck(Sender: TObject);
+    procedure NetCloseRequest(Sender: TObject);
     procedure ErcCloseRequest(Sender: TObject);
     procedure ErcPcbNetlist(Sender: TObject);
     procedure ErcSpiceNetlist(Sender: TObject);
-    procedure pnlMainClick(Sender: TObject);
     procedure ShowErcList(ADoc: TDocument; Lines: TStrings);
     procedure CloseErcWindow(DoClear: Boolean);
     procedure DoOpenLibrary(Sender: TObject);
@@ -563,53 +765,32 @@ type
     procedure DoSymbolProps(Sender: TObject);
     procedure DoSymbolParts(Sender: TObject);
     procedure DoSymbolPart(Sender: TObject);
-    procedure BuildSymbolMenu;
     procedure DoOpenPartsLibrary(Sender: TObject);
     procedure DoNewPartsLibrary(Sender: TObject);
+    { Library Setup > Edit with a parts library chosen: the parts library editor for that file }
+    procedure EditPartsFromLibraries(const FileName: String);
     procedure DoEditPartsLibrary(Sender: TObject);
-    procedure DoPartAdd(Sender: TObject);
-    procedure DoPartProperties(Sender: TObject);
-    procedure DoPartDuplicate(Sender: TObject);
-    procedure DoPartDelete(Sender: TObject);
-    procedure DoClassAdd(Sender: TObject);
-    procedure DoClassProperties(Sender: TObject);
-    procedure DoClassDelete(Sender: TObject);
-    procedure DoFieldAdd(Sender: TObject);
-    procedure DoFieldProperties(Sender: TObject);
-    procedure DoFieldDelete(Sender: TObject);
-    procedure DoObjectAdd(Sender: TObject);
-    procedure DoObjectProperties(Sender: TObject);
-    procedure DoObjectDelete(Sender: TObject);
-    procedure DoProductAdd(Sender: TObject);
-    procedure DoProductProps(Sender: TObject);
-    procedure DoProductDel(Sender: TObject);
-    procedure DoProductSuggest(Sender: TObject);
-    procedure DoProductPrefer(Sender: TObject);
-    procedure DoProductRatAdd(Sender: TObject);
-    procedure DoProductRatProps(Sender: TObject);
-    procedure DoProductRatDel(Sender: TObject);
-    procedure DoValueSet(Sender: TObject);
-    procedure DoValueClear(Sender: TObject);
-    procedure DoProductImport(Sender: TObject);
-    procedure DoProductExport(Sender: TObject);
+    procedure DoEnclClasses(Sender: TObject);
     procedure BuildPartRibbon;
+    { the Enclosures ribbon: the Cover and Subpanel panes }
+    procedure BuildEnclRibbon;
+    { the Cover pane shows the cover chosen in the current view }
+    procedure UpdateEnclRibbon;
+    procedure ViewEnclEdit(Sender: TObject);
+    procedure EnclChangeEnclosure(Sender: TObject);
+    procedure EnclSafety(Sender: TObject);
+    procedure EnclCutSheet(Sender: TObject);
+    procedure EnclSafetyPick(Sender: TObject);
+    procedure EnclLinkPart(Sender: TObject);
+    procedure EnclExportDxf(Sender: TObject);
+    { the open parts libraries (the Parts tab's) }
+    function OpenPartsLibraries: TPartsLibArray;
     procedure UpdatePartRibbon;
-    procedure PartObjectChange(Sender: TObject);
     procedure PartGoClick(Sender: TObject);
-    procedure PartGlyphPaint(Sender: TObject);
-    procedure ShowChosenPartObject;
-    function PartItemsOf(PL: TPartsLibrary; Idx: Integer): TPartItemArray;
-    procedure DoPartSymNew(Sender: TObject);
-    procedure DoPartSymEdit(Sender: TObject);
-    procedure DoPartSymImport(Sender: TObject);
-    procedure DoPartSymProps(Sender: TObject);
-    procedure DoPartSymDefault(Sender: TObject);
-    procedure DoPartSymDelete(Sender: TObject);
+    procedure PartCopyClick(Sender: TObject);
     procedure PartSymbolEdit(Sender: TObject; PartID, SymbolID: Int64);
     procedure PartSymbolImport(Sender: TObject; PartID, SymbolID: Int64);
-    procedure DoRatingAdd(Sender: TObject);
-    procedure DoRatingProperties(Sender: TObject);
-    procedure DoRatingDelete(Sender: TObject);
+    procedure PartFootprintEdit(Sender: TObject; ProductID, OutlineID: Int64; const AName: String);
     procedure PartsMenuOpen(Sender: TObject);
     function IsSymbolDoc: Boolean;
     function SheetTabCaption(Index: Integer): String;
@@ -623,6 +804,14 @@ type
     procedure DoSelectAlikeSymbols(Sender: TObject);
     procedure BuildAlikeMenu(ASymbol: Boolean);
     procedure ContextInsertContactClick(Sender: TObject);
+    procedure DoMakePartFromSymbol(Sender: TObject);
+    procedure DoCheckParts(Sender: TObject);
+    procedure DoCheckIntegrity(Sender: TObject);
+    procedure DoMergeParts(Sender: TObject);
+    procedure DoDefaultStandard(Sender: TObject);
+    procedure FinishMakePart(Lib: TPartsLibrary; Sym: TDesignFileSymbol; const Made: TMadePart; const FileName: String; Silent: Boolean);
+    { the self-test script: Make Part from Selected Symbol without the dialog; the text of the result ('made PartID terminals skipped' or the reason) }
+    function MakePartScript(const FileName, AName, ARef, AClassName: String): String;
     procedure ColorButtonClick(Sender: TObject);
     procedure DoPlaceSymbol(Sender: TObject);
     procedure DoAddSheet(Sender: TObject);
@@ -646,6 +835,9 @@ type
     procedure DoCut(Sender: TObject);
     procedure DoCopy(Sender: TObject);
     procedure DoPaste(Sender: TObject);
+    procedure DoPasteToGrid(Sender: TObject);
+    procedure DoPasteStencil(Sender: TObject);
+    procedure DoPasteTrace(Sender: TObject);
     procedure DoDuplicate(Sender: TObject);
     procedure DoDesignDetails(Sender: TObject);
     procedure DoPageSetup(Sender: TObject);
@@ -660,21 +852,42 @@ type
     function AskReplace(const Where: String): Char;
     procedure DoFind(Sender: TObject);
     procedure DoOptions(Sender: TObject);
-    procedure DoColors(Sender: TObject);
     procedure DoShowPosition(Sender: TObject);
+    procedure MeasureScalePopup(Sender: TObject);
+    procedure DoMeasureSetScale(Sender: TObject);
+    procedure DoMeasureResetScale(Sender: TObject);
+    procedure ViewMeasureCalibrated(Sender: TObject; MmLength: Double);
+    procedure DoShowTextAlignment(Sender: TObject);
+    procedure DoShowPositionBars(Sender: TObject);
+    procedure DoShowMouseBars(Sender: TObject);
     procedure DoShowViewRulers(Sender: TObject);
     procedure DoRulerUnits(Sender: TObject);
     procedure RulerUnitsPopup(Sender: TObject);
     procedure ViewMovedForRulers(Sender: TObject);
+    procedure SyncViewScrollBars;
+    procedure ViewScrollBarChange(Sender: TObject);
     procedure ArcTypeChangedByView(Sender: TObject);
     procedure DoRepeatNameUp(Sender: TObject);
     procedure DoRepeatNameDown(Sender: TObject);
     procedure DoRepeatPinUp(Sender: TObject);
     procedure DoRepeatPinDown(Sender: TObject);
-    procedure DoToggleGridSize(Sender: TObject);
     procedure DoCopyTo(Sender: TObject);
     procedure DoImport(Sender: TObject);
     procedure DoInsertPicture(Sender: TObject);
+    procedure DoInsertTable(Sender: TObject);
+    procedure DoInsertEnclCover(Sender: TObject);
+    procedure DoInsertEnclSubpanel(Sender: TObject);
+    function GetEnclPanelFrame: TfrEnclPanel;
+    function GetEnclCoverFrame: TfrEnclCover;
+    procedure DoTermBlocks(Sender: TObject);
+    function ApplyTermBlocksAuto(Dlg: TfrmTermBlocks): Boolean;
+    function ToolPanelHost: TWinControl;
+    function EnclPropsKey(const AKey: String): Boolean;
+    procedure PlacePropsPanel(const AKey: String);
+    procedure UpdateEnclTab(AForward: Boolean);
+    procedure TableBeforeChange(Sender: TObject);
+    procedure TableAfterChange(Sender: TObject);
+    procedure TableLiveChange(Sender: TObject);
     procedure DoFindReplace(Sender: TObject);
     procedure DoFindNext(Sender: TObject);
     procedure DoFindPrevious(Sender: TObject);
@@ -687,6 +900,8 @@ type
     procedure ContextPoleSnapClick(Sender: TObject);
     procedure ContextRungClick(Sender: TObject);
     procedure ContextRungRefClick(Sender: TObject);
+    procedure ContextResizeAllClick(Sender: TObject);
+    procedure RefreshEditContext;
     procedure BuildRungMenu(Sym: Boolean);
     procedure PolyDrawMenuClick(Sender: TObject);
     procedure ArcDrawMenuClick(Sender: TObject);
@@ -700,13 +915,13 @@ type
     procedure DoRotateLeft(Sender: TObject);
     procedure DoRotateRight(Sender: TObject);
     procedure DoFlip(Sender: TObject);
+    procedure DoScaleToSize(Sender: TObject);
     procedure DoBringToFront(Sender: TObject);
     procedure DoAlignToGrid(Sender: TObject);
     procedure DoOnePxGrid(Sender: TObject);
     procedure ApplyOnePxGrid(AOn: Boolean);
     function GridForAlign: Double;
     procedure DoSendToBack(Sender: TObject);
-    procedure pnlLeftClick(Sender: TObject);
     procedure SheetTabChange(Sender: TObject);
     { ribbon handlers }
     procedure RibbonTabsPaint(Sender: TObject);
@@ -717,36 +932,46 @@ type
       Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure RibbonPageChange(Sender: TObject);
     procedure DoToolButton(Sender: TObject);
-    procedure DoToolMenu(Sender: TObject);
     procedure DoToggleSnap(Sender: TObject);
     procedure DoGridButton(Sender: TObject);
     procedure DoGridSize(Sender: TObject);
     procedure DoGridCustom(Sender: TObject);
     procedure ViewSelection(Sender: TObject);
+    procedure ViewMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure TableEditorLater(Data: PtrInt);
     procedure DoDesignDetailsBorder(Sender: TObject);
     procedure DoDesignDetailsExtended(Sender: TObject);
+    procedure DoBlockStyle(Sender: TObject);
+    procedure DoEditBlockLayout(Sender: TObject);
     procedure DoDetailsDropDown(Sender: TObject);
     procedure PartPlace(Sender: TObject; PartIndex: Integer);
     function PartsWarningAccepted: Boolean;
     function PlacePart(PartIndex: Integer): String;
     function BeginPlacePart(PL: TPartsLibrary; PartIndex: Integer; const Xml, Ref: String; const Copy: TPartCopy): String;
+    function MakePartMethod(PL: TPartsLibrary; PartIndex: Integer; const Xml, Ref: String; const Copy: TPartCopy): TDrawMethod;
+    function PartObjectSource(out PL: TPartsLibrary; out Idx: Integer; out Xml: String; out Info: TPartCopy): String;
     function InsertContactOf(const Form: String; out Chosen: String): String;
     function ChooseProduct: String;
-    procedure HookSymbolFrame(AFrame: TfmSymbols);
+    procedure HookSymbolFrame(AFrame: TfmPropSymbols; TagBase: Integer);
+    procedure PartChooseClick(Sender: TObject);
+    procedure ShowPartFrame;
     procedure SymbolAutoShowChange(Sender: TObject);
     procedure AutoShowSymbolList(Data: PtrInt);
-    procedure SymbolRotate(Sender: TObject);
-    procedure SymbolPickDirection(Sender: TObject; ADir: Integer);
-    procedure SymbolMirror(Sender: TObject);
+    procedure CommitSymbolValue(ATag: Integer; const AName, AValue: String);
     function SymbolParameters(Sender: TObject): TMethodArray;
     procedure SymbolListChange(Sender: TObject; ABefore: Boolean);
     procedure ShowSymbolFrames;
     function SymbolFrameTag(AFrame: TObject): Integer;
     function SymbolValue(ATag: Integer; const AName: String): String;
-    function SymbolTarget(ATag: Integer): TDrawMethod;
     procedure PartsFileChanged(Sender: TObject);
+    procedure PartsIconSizeChanged(Sender: TObject);
+    procedure ViewPartDragOver(Sender, Source: TObject; X, Y: Integer; State: TDragState; var Accept: Boolean);
+    procedure ViewPartDragDrop(Sender, Source: TObject; X, Y: Integer);
+    function DropPart(X, Y: Integer): String;
+    procedure OpenPartsAtStart;
+    procedure PartEdit(Sender: TObject; PartIndex: Integer);
+    procedure PartProducts(Sender: TObject; PartIndex: Integer);
     procedure DoDesignDetailsRuler(Sender: TObject);
-    procedure DoGridSizeUp(Sender: TObject);
     procedure DoReplaceSymbol(Sender: TObject);
   private
 //    FRibbon: TPageControl;
@@ -754,15 +979,20 @@ type
 //    FSheetTabs: TTabControl;
 //    FLibPanel: TLibraryPanel;
 //    FSplitter: TSplitter;
+    FEnclCoverFrame: TfrEnclCover;   // the Cover pane of the Enclosures ribbon
+    FEnclPanelFrame: TfrEnclPanel;   // the Subpanel pane (a shell for now)
+    FSafetyLabels: TSafetyLabelInfoArray;   // the safety labels offered by Safety... (the menu's item tags index it)
+    FSafetyMenu: TPopupMenu;
     FRibbonTabs: TRibbonTabStrip;    // the painted tab headings of the ribbon (URibbon); the *_Ribbon* handlers below only pass the paint box's events to it
     { the open documents; FView, FDesign, FFileName and FModified are those of the current one }
     FDocs: TDocumentList;
     FCurrent: Integer;               // index of the current document, -1 when none is open
     FPartsEditorError: String;       // why OpenPartsEditor failed
+    FPartsEditorSerial: Integer;     // names the parts library editors apart (frPartsEditor1, 2 ...)
     FPlaceholder: TSchematicView;    // the empty drawing area shown while no document is open
     tcDocs: TDocTabStrip;            // one tab per open document, above the drawing area (UDocTabs)
     FEditKey: Char;                  // Ctrl+C, X, V, A, Z or Y was pressed while a text box has the focus (set by FormKeyDown, cleared when the key is up); the menu command then works on the text
-    FRefAutoEdit: TEdit;             // the reference box that took the focus when a symbol was chosen (while it still holds the text and selection it was given, Del deletes the symbol)
+    FRefAutoEdit: TEdit;             // the reference box that took the focus when a symbol was chosen, or the number box of a chosen wire (while it still holds the text and selection it was given, Del deletes the object)
     FRefAutoText: String;
     FDelKeyInEdit: Boolean;          // Del was pressed while a text box has the focus (set by FormKeyDown, cleared when the key is up); DoDelete then edits the text
     FTabRefreshQueued: Boolean;        // a rebuild of the sheet tabs is waiting (QueueSheetTabRefresh)
@@ -775,17 +1005,24 @@ type
     FindPromptScripted: Boolean;     // for tests: no box is shown, a question not answered by the script is answered with Cancel
     FAutoSaveTimer: TTimer;          // saves a copy of every named design now and then (Options)
     FPrinterPicked: Integer;         // the printer last chosen in the Print dialog's drop down (for tests), -1 before
+    FClosingProgram: Boolean;        // the program is being closed (the question about unsaved designs is open): no table editor then
+    FTableWait: Boolean;             // the table editor is to be shown when the mouse button is up (showing it earlier takes the mouse release away from the sheet)
+    FTableForm: TfrmTable;           // the table editor window, nil until a table has been inserted or chosen
     FErcForm: TfrmErcList;           // the Design Markers window (the result list of the design rules check), nil until a check has shown it
     FAnnotate: TAnnotateSetup;       // Generate Symbol References: the choices of the last time
+    FNetForm: TfrmNetCheck;          // the Check Nets window (D2), nil until opened
+    FNetDoc: TDocument;              // the document its list belongs to
+    FNets: TNetInfoArray;            // the nets in the list
     FErcDoc: TDocument;              // the document the markers and the list belong to, nil if the window is not showing
     FFindDoc: TDocument;             // the document the find results (and their red circles) belong to, nil if the find panel is closed
     FFindHits: TObjectHitArray;      // what the list of the find panel shows
     frameFindPanel: TfrFindPanel;    // the find panel, made by FormCreate (not by the form file) and owned by the form
     FRecentItems: TList;             // the menu items of the recently used files (owned by the File menu)
     FQuiet: Boolean;                 // messages go to the status bar instead of a dialog (scripts)
+    FPickedLayout: TBlockLayout;     // the layout the editor returned (ApplySheetDetail sdLayout); owned by the caller
+    FPickedStyle: TBlockStyle;       // the style the pop-up menu asked for (ApplySheetDetail sdStyle)
     FUpdatingRibbon: Boolean;        // the ribbon's details controls are being set from the sheet, not by the user
-    FToolButtons: array[TViewTool] of TSpeedButton;
-    FToolMenus: array[TViewTool] of TMenuItem;
+
     {FBtnUndo, FBtnRedo, FBtnSnap, FBtnGrid: TSpeedButton;}
 //    {FTabHome,} {FTabDraw, }{FTabLadder, }{FTabLibrary, }{FTabView,} FTabProps: TTabSheet;
     FPropLabel: TLabel;
@@ -799,31 +1036,35 @@ type
     FAutoShowParams: Boolean;      // the parameter button of the symbol frames is on: the list opens whenever a symbol is selected
     FPropTimer: TTimer;            // applies a number box a moment after its last change (PropSpinDelay)
     FSpinPending: TControl;        // the number box waiting for it
-    FPartPage: TTabSheet;            // the Part page of the ribbon (made in code; its tab shows while a part is the one being worked on)
-    FPartTitle, FPartObjLabel, FPartCaption: TLabel;
-    FPartGlyph: TPaintBox;
-    FPartObjects: TComboBox;
-    FPartGo: TButton;
-    FPartPicture: TSymbolPreview;    // the symbol that shows the chosen object
+    FPartFrame: TfmPart;             // the Part pane on the View ribbon, right of the selection's Properties panel (shown while a symbol of a part is selected)
+    FPartSep: TPanel;                // the 2 pixel separator between the Properties panel and the Part pane
+    FRibbonContext: TRibbonContext;
+    FPartCommands: array[TPartsCommand] of TAction;
     FPartCtx: TPartCtx;
-    FPartItems: TPartItemArray;
     FPartUpdating: Boolean;
+    FEditCtxOwner: TComponent;      // owns the copies of the right click commands at the top of the Edit menu
     FObjectsMenu: TMenuItem;        // right click on a part symbol: Objects > every object of the part (made in BuildContextMenu)
+    FWireNumMenu: TMenuItem;        // right click on a numbered wire: Wire <number> > the other wires with the number (made in BuildContextMenu)
+    FWireNumTargets: TWireRefArray;     // ... what each item of it shows: the sheet and the wire
     FRungTextItem: TMenuItem;       // right click on a symbol: Add Symbol Rung Text
+    FRungTextSheetItem: TMenuItem;  // ... and Add Symbol Rung Text On Sheet...
     FTabBeforeProps: String;       // the ribbon tab that was showing when selecting brought the Properties tab forward ("" when none to go back to)
+
     FProps: TPropEditorArray;
+    FPropKey: String;                   // the kind of selection (SelectionFrameKey) FProps were made for: another kind needs other editors (RebuildProps)
     FUpdatingProps: Boolean;
     FRulerTop, FRulerLeft: TViewRuler;  // the rulers along the top and left of the drawing area (UViewRulers)
-    FShowingRulers: Boolean;          // ShowViewRulers is setting the check box (its OnChange is not a request)
+    FScrollH, FScrollV: TScrollBar;     // the scroll bars along the bottom and right of the drawing area, shown while the page does not fit the view
+    FSyncingScroll: Boolean;            // the bars are being set from the view (their OnChange is not a scroll)
     FRulersWanted: Boolean;           // the option: the rulers are shown while a document is open
     FShowingPosition: Boolean;        // ShowPositionBar is setting the check box of the ribbon (its OnChange is not a request)
     FFillDrop: TfrmFillDropDown;      // the menu of the Fill button of the property panels (made when first needed)
     FPartsWarned: Boolean;            // the warning about parts was agreed to in this run
+    FPartCheckAnswer: String;         // for the self-test script: '' ask, 'update' update the copies, 'no' leave them
     FProductPickAnswer: String;       // for the self-test script: '' ask, 'mfr|model' choose that product, 'cancel' cancel the window
     FPartsWarnMode: Integer;          // for the self-test script: 0 ask, 1 answer yes, 2 answer no
     FDetailsDrop: TfrmDesignDetailsDropDown;      // the sheet details form of the Details button (made at start)
     FBusDrop: TfrmBusDropDown;        // the panel of the Phases button of the bus property panels (made when first needed)
-    FUpdatingPosition: Boolean;       // the 1 px grid check box is being set from the document, not clicked
     FDestroying: Boolean;             // the window is being freed: a view letting go of its design must not rebuild the property panel
     FBusTag: Integer;                 // the Tag of the editor it was dropped down from
     FFillTag: Integer;                // the Tag of the editor it was dropped down from
@@ -833,11 +1074,15 @@ type
     FToolOf: TViewTool;
     FTheme: TLDTheme;
     FActivated: Boolean;               // the form has been activated once (the ribbon was put on its first page)
-    function AddButton(ATab: TTabSheet; var X: Integer; const ACaption, AHint: String;
-      AHandler: TNotifyEvent; AWidth: Integer = 64): TSpeedButton;
-    function AddToolButton(ATab: TTabSheet; var X: Integer; ATool: TViewTool; const ACaption: String): TSpeedButton;
-    function SetToolButton(Button: TSpeedButton; ATool: TViewTool; MenuItem: TMenuItem = nil): boolean;
-    procedure Gap(var X: Integer);
+    procedure BindDocumentCommands;
+    procedure BindViewCommands;
+    procedure BindSheetCommands;
+    procedure BindSymbolCommands;
+    procedure ExecutePartCommand(Sender: TObject);
+    procedure BindPartsCommands;
+    procedure UpdateSheetCommands;
+    procedure BindContextCommands;
+    procedure BindCommands;
     procedure BuildRibbon;
     procedure BuildLayout;
     function GetCurDoc: TDocument;
@@ -856,7 +1101,6 @@ type
     procedure FocusView;
     function ConfirmCloseDocument(Index: Integer): Boolean;
     procedure DocTabChange(Sender: TObject);
-    procedure DetailsApplyRequest(Sender: TObject);
     procedure DocTabClose(Sender: TObject; Index: Integer);
     property CurDoc: TDocument read GetCurDoc;
     property FView: TSchematicView read GetView;
@@ -876,7 +1120,6 @@ type
     function FrameLabelsItself(AFrame: TFrame): Boolean;
     function ToolFrameKey(ATool: TViewTool): String;
     function SelectionFrameKey: String;
-    procedure ShowEditorValue(var AEditor: TPropEditor; const AValue: String; AMixed: Boolean);
     function EditorOfTag(ATag: Integer): PPropEditor;
     function CurrentChoice(ATag: Integer): String;
     procedure PropComboDone(Sender: TObject);
@@ -886,13 +1129,11 @@ type
     procedure PropBusClick(Sender: TObject);
     function IsBusButton(AControl: TComponent): Boolean;
     procedure BusPicked(Sender: TObject; APhases: Integer; ASpacingMm: Double);
-    procedure ShowBusGlyph(AButton: TSpeedButton; APhases: Integer; ASpacingMm: Double);
     function IsFillButton(AControl: TComponent): Boolean;
     procedure FillPicked(Sender: TObject; AChoice: Integer; AColor: TColor);
     function FillColorOf(ATag: Integer): String;
     procedure CommitNamed(ATag: Integer; const AName, AValue: String);
-    procedure ShowFillGlyph(AButton: TSpeedButton; AChoice: Integer; AColor: TColor);
-    function BuildEditors(APanel: TPanel; const Defs: TPropDefArray; ATagBase: Integer; var Items: TPropEditorArray): Integer;
+    function BuildEditors(APanel: TPanel; const Defs: TPropDefArray; ATagBase: Integer; var Items: TPropEditorArray; ALeft: Integer = 0): Integer;
     procedure RebuildProps;
     procedure UpdateToolPanel;
     procedure FreeToolPanel;
@@ -900,9 +1141,14 @@ type
     procedure CommitToolProp(Index: Integer; const Value: String);
     procedure CommitAny(Index: Integer; const Value: String);
     procedure SizePropsPanel(ANeeded: Integer);
+    procedure PlacePartPane;
     procedure ClearPropEditors;
     procedure ShowPropValues;
     procedure PropEditDone(Sender: TObject);
+    { ends an edit still open in a box that has the focus (its OnEditingDone stores it) }
+    procedure FinishPendingEdit;
+    procedure FinishPendingEditEvent(Sender: TObject);
+    function TextBoxHasLines(AControl: TControl): Boolean;
     procedure PropEditChange(Sender: TObject);
     procedure FocusToolText;
     procedure FocusPropEditor(const AName: String);
@@ -917,7 +1163,7 @@ type
     procedure PropNumberDone(Sender: TObject);
     procedure PropTimerTick(Sender: TObject);
     procedure CommitNumber(ABox: TCustomFloatSpinEdit);
-    procedure ShowNumberValue(var AEditor: TPropEditor; const AValue: String; AMixed: Boolean);
+    procedure CommitSlider(ASlider: TTrackBar);
     procedure CommitProp(Index: Integer; const Value: String);
     { handlers }
     procedure ViewStatus(Sender: TObject; const Msg: String);
@@ -945,7 +1191,6 @@ type
     procedure UpdatePositionBar;
     procedure UpdateRepeatMenu;
     procedure SetupAutoSave;
-    procedure UseSettingsAsDefaults;
     procedure OptionsApplyRequest(Sender: TObject);
     procedure RefreshGridMenuCaptions(Units: Integer);
     procedure SyncGridSizeMenus;
@@ -1000,6 +1245,22 @@ type
     { starts the symbol editor on a symbol of a part of a parts file (SymbolID 0: a new one with these properties); stored back into the file }
     function StartPartSymbol(Ed: TfrPartsEditor; PartID, SymbolID: Int64; const AStandard, APurpose, AName: String; AShowsID: Int64 = 0): TDocument;
     function AskPartSymbolInfo(Doc: TDocument): Boolean;
+    { starts the symbol editor on a footprint of a product of a parts file (OutlineID 0: a new one called AName, added when it is first stored) }
+    function StartFootprintDoc(Ed: TfrPartsEditor; ProductID, OutlineID: Int64; const AName: String): TDocument;
+    { Scale to Size: the chosen objects' sizes now (mm): the box round them, and the length of the one measurement chosen (-1 when not exactly one) }
+    function ScaleToSizeNow(out W, H, M: Double): Boolean;
+    { the scroll bars as the scripts see them: h=<shown>:<min>:<max>:<page>:<position> v=... ; and a bar moved as a person would (the view follows) }
+    function ScrollBarsText: String;
+    procedure MoveScrollBar(Horz: Boolean; APos: Integer);
+    { Scale to Size with the new length typed: AWhat is measure, width or height; False with Msg (nothing chosen, not a number ...) }
+    function ApplyScaleToSize(const AWhat, AValue: String; out Msg: String): Boolean;
+    { before a footprint is stored: its drawing moved so its top left is at 0, 0 (the sink notes how far, and the size); False with Msg when nothing is drawn }
+    function PlaceFootprintAtOrigin(Doc: TDocument; out Msg: String): Boolean;
+    { Library > Symbol Properties of a footprint: its name }
+    procedure RenameFootprintDoc(Doc: TDocument);
+    { Parts > Change Default Standard: done in every open parts library; the summary for the user, OK False when a library could not be changed }
+    function ChangeDefaultStandard(const AStandard: String; out OK: Boolean): String;
+    function NewPartSymbol(Ed: TfrPartsEditor; PartID: Int64; const AStandard, APurpose, AName: String; AShowsID: Int64): TDocument;
     procedure ApplyPartSymbolInfo(Doc: TDocument; const AStandard, APurpose, AName: String; AShowsID: Int64);
     { takes the symbol chosen in the library panel as a new symbol of the part }
     function ImportPanelSymbol(Ed: TfrPartsEditor; PartID: Int64; const AStandard, APurpose, AName: String; out Msg: String): Boolean;
@@ -1012,7 +1273,10 @@ type
     function BuildContextMenu(const P: TDPoint): TPopupMenu;
     procedure BuildObjectsMenu(ASym: Boolean);
     procedure ContextObjectClick(Sender: TObject);
+    procedure BuildWireNumberMenu;
+    procedure ContextWireNumberClick(Sender: TObject);
     procedure ContextRungTextClick(Sender: TObject);
+    procedure ContextRungTextSheetClick(Sender: TObject);
     function ContextMenuNow: TPopupMenu;
     procedure ViewContext(Sender: TObject; X, Y: Integer; const P: TDPoint);
     function ReplaceSymbolWith(LibIndex, SetIndex, RecIndex: Integer; KeepFields: Boolean; out Msg: String): Boolean;
@@ -1133,6 +1397,7 @@ type
     { ---- the Colors dialog ---- }
     { apply the colors a Colors dialog holds to every sheet of the open design, keep the ten it lists that differ from the factory colors as the ones new designs
       start with, and redraw }
+    procedure PrepareOptions(F: TfrmOptions; Command: TObject);
     procedure ApplyColors(F: TfrmOptions);
     { Copy to: save the selected objects as a design file of their own; returns how many were written }
     function CopySelectionTo(const AFileName: String): Integer;
@@ -1140,6 +1405,9 @@ type
     function ImportDesign(const AFileName: String): Integer;
     { Insert picture: a PNG, JPEG or BMP file becomes a picture that follows the mouse until it is placed; False if it cannot be inserted }
     function InsertPicture(const AFileName: String): Boolean;
+    procedure UpdateTableEditor;
+    function CloseQueryForScript: Boolean;     // the self-test script: the start of closing the program (FClosingProgram stays set)
+    property TableForm: TfrmTable read FTableForm;
     { Special > Insert another design as symbol: reads the design and starts placing it on this sheet; False (with a message) when it cannot be read }
     function InsertDesign(const AFileName: String): Boolean;
     { Special > Add hierarchical symbol: adds the sheet that draws this design as a symbol, in front, and shows it; False when the design has one }
@@ -1169,6 +1437,7 @@ type
     { apply what the Design Details / Page Setup dialog holds to the current sheet, as one undo step;
       False if it changed nothing }
     function ApplyDesignDetails(F: TfrmDetails): Boolean;
+    procedure DetailsApplyRequest(Sender: TObject);   // (the Apply button of the Design Details dialog; public for the self-test script)
     procedure DetailsApplyAllRequest(Sender: TObject);
     function ApplyDetailsTabToAll(F: TfrmDetails): Boolean;
     function ApplyPageSetup(F: TfrmPageSetup): Boolean;
@@ -1176,6 +1445,18 @@ type
     { save the current document under a name without asking (what Save As does after the dialog) }
     procedure SaveCurrentAs(const AFileName: String);
     function DocumentCount: Integer;
+    { a new enclosure cover of that enclosure and display follows the mouse until a click places it (Insert > Insert Enclosure > Cover...) }
+    procedure InsertEnclCoverOf(const Info: TEnclosureInfo; ADisplay: Integer);
+    { J64: the sheet becomes a layout at 1 : AScale and, without NoPlate, the subpanel follows the pointer to be placed }
+    procedure InsertSubpanelOf(const Info: TEnclosureInfo; NoPlate: Boolean; AScale: Double);
+    { for the script: adds safety label Index of the open libraries (-1 none there); links the chosen penetration to the part chosen in the Parts tab;
+      saves the chosen cover's stencil }
+    function EnclAddSafety(Index: Integer): Integer;
+    function EnclLinkChosenPart: Boolean;
+    function EnclSaveDxf(const FileName: String): Boolean;
+    property EnclCoverFrame: TfrEnclCover read GetEnclCoverFrame;
+    property EnclPanelFrame: TfrEnclPanel read GetEnclPanelFrame;
+    property EnclTab: TTabSheet read FTabEncl;
     function DocumentIndex: Integer;
     function DocumentCaption(Index: Integer): String;
     function WindowMenuText: String;
@@ -1203,7 +1484,10 @@ type
     function LineStyleComboInfo: String;
     function ToolPanelInfo: Boolean;
     function ToolEditorNames: TStringArray;
+    function ToolTextDone(ATyped: Boolean; const AText: String): String;
     function TypeNumber(const AName: String; AValue: Double; AToolPanel, AFinish: Boolean): Boolean;
+    { types a text in the text box of a property of the selection and leaves the focus in it (nothing stored yet, as when a person has typed and not left the box) }
+    function TypeText(const AName, AValue: String): Boolean;
     procedure PropFramesChanged;
     function FrameInfo(ATool: Boolean): TStringArray;
     function FrameComboItems(ATool: Boolean; const AName: String): String;
@@ -1226,38 +1510,61 @@ type
     function SymbolFrameAct(ATool: Boolean; const AAct: String; AArg: Integer): String;
     function SymbolListAct(ATool: Boolean; const AAct, AArg: String): String;
     property ProductPickAnswer: String read FProductPickAnswer write FProductPickAnswer;
+    property PartCheckAnswer: String read FPartCheckAnswer write FPartCheckAnswer;
     property PartsWarnMode: Integer read FPartsWarnMode write FPartsWarnMode;
+    function DropPartRow(Row: Integer; Xmm, Ymm: Double): String;
     function PlacePartRow(Row: Integer; Xmm, Ymm: Double): String;
     { the Part ribbon, for the self-test script: what it shows, the choice of an object in its list, and its Goto / Place button }
     function PartRibbonState: String;
     procedure PartRibbonPick(Index: Integer);
     function PartRibbonPress: String;
+    { Place on Clipboard of the Part pane: the symbol of the chosen unused object on the clipboard, as Place would make it. Returns copied, goto (the object is drawn:
+      nothing is copied), nosymbol, refused, blocked or none }
+    function PartRibbonCopy: String;
+    procedure SetBlockStyleChoice(AStyle: TBlockStyle);        // the Extended info drop-down's choice (also for the self-test script)
+    procedure ApplyBlockLayout(ALayout: TBlockLayout);        // makes the sheet's block Custom with a copy of the layout (one undo step)
+    function BlockLayoutForEditing: TBlockLayout;             // a copy of the document's custom layout, or the layout of the sheet's style when it has none (the caller frees it)
+    function EditBlockLayout: Boolean;                        // the layout editor on the current sheet; True when it was changed
+    function BlockStyleChecked: Integer;                       // the style the drop-down shows chosen (0 Limited .. 3 Full Page Side, -1 none)
     property DetailsDrop: TfrmDesignDetailsDropDown read FDetailsDrop;      // the form of the Details button (for the self-test script)
     property View: TSchematicView read GetView;
+    function PartFrameInfo: String;
+    procedure UpdateRibbonStateForScript;
+    function CheckParts: String;
+    { B14: Parts > Check Library Integrity...; the text of the result: 'nolibrary', or 'errors=<n> warnings=<n>'. Silent = no window (the self-test script) }
+    function CheckIntegrity(Silent: Boolean): String;
+    { D2: the Check Nets window and what its script commands drive }
+    function NetCheckRun(Silent: Boolean; All: Boolean = False): Integer;
+    function NetSelect(Index: Integer): String;
+    function NetSetScript(Index: Integer; const Signal, Voltage, Current: String): String;
+    function NetCheckListText: String;
+    function NetAttrsText: String;
+    function NetWindowState: String;
+    { C3: the parts editor of the current tab as 'page=<name> part=<name> products=<id>' ('none' when the tab is no editor) }
+    function PartsEditorState: String;
+    { B13: Parts > Merge Parts File...; 'noeditor', 'cancelled', 'nothing', 'kept', 'error <text>' or 'merged parts=<n> products=<n>'. AFile = '' asks for the file; Answer 'yes'/'no' answers the question (script) }
+    function MergePartsFile(const AFile, Answer: String): String;
 //    property LibPanel: TfrLibraryPanel read FLibPanel;
     property Design: TDesignFile read GetDesign;
     property RibbonTabs: TPageControl read FRibbon;
+    function PasteToGridEnabled: Boolean;
     property Theme: TLDTheme read FTheme write SetRibbonTheme;
   end;
 
 implementation
 
-uses UStrings, LazUTF8, FSharedCtls{$IFDEF WINDOWS}, OSPrinters{$ENDIF};
+uses UStrings, LazUTF8, UTableExport, UCSVExport, UXLSXExport, UODSExport, FSharedCtls{$IFDEF WINDOWS}, OSPrinters{$ENDIF};
 
 { ===========================================================================
-  RadioChoice  (function)
-  Parameters:
-    ARadio: TRadioButton
-    const AChoices: String - text
-  Returns:
-    Integer
+  PointFS  (function)
+  Parameters:  none
   Notes:
-    The caption is the choice ('in', 'out'); an accelerator mark & is ignored and so is the
-    case.
+    Return a copy of the current number format with a point as the decimal separator.
   =========================================================================== }
-function RadioChoice(ARadio: TRadioButton; const AChoices: String): Integer;
+function PointFS: TFormatSettings;
 begin
-  Result := ChoiceIndex(AChoices, Trim(StringReplace(ARadio.Caption, '&', '', [rfReplaceAll])));
+  Result := DefaultFormatSettings;
+  Result.DecimalSeparator := '.';
 end;
 
 { ===========================================================================
@@ -1317,7 +1624,8 @@ var
 begin
   FDestroying := True;
   Application.RemoveAsyncCalls(Self);
-  SaveSettings;
+  if AppSettings <> nil then
+    AppSettings.SaveFinal;      { (nothing more when FormCloseQuery has done it) }
   ClearPropEditors;
   FPropProblems.Free;
   FToolProblems.Free;
@@ -1335,6 +1643,7 @@ begin
         FDocs[i].View.OnUndoChanged := nil;
         FDocs[i].View.OnObjectPlaced := nil;
         FDocs[i].View.OnContext := nil;
+        FDocs[i].View.OnMeasureCalibrated := nil;
         FDocs[i].View.OnViewMoved := nil;
         FDocs[i].View.OnArcTypeChanged := nil;
       end;
@@ -1356,42 +1665,7 @@ procedure TfrmMain.BuildLayout;
 var
   Panel: TPanel;
 begin
-{  FRibbon := TPageControl.Create(Self);
-  FRibbon.Parent := Self;
-  FRibbon.Align := alTop;
-  FRibbon.Height := 108;
-  FRibbon.TabPosition := tpTop;}
-
-{  FStatus := TStatusBar.Create(Self);
-  FStatus.Parent := Self;
-  FStatus.SimplePanel := False;
-  with FStatus.Panels.Add do begin Width := 620; Text := 'Ready'; end;
-  with FStatus.Panels.Add do begin Width := 420; Text := ''; end;
-  with FStatus.Panels.Add do begin Width := 300; Text := ''; end;}
-
-{  FSheetTabs := TTabControl.Create(Self);
-  FSheetTabs.Parent := Self;
-  FSheetTabs.Align := alBottom;
-  FSheetTabs.Height := 28;
-  FSheetTabs.TabPosition := tpBottom;
-  FSheetTabs.OnChange := @SheetTabChange;}
-
-{  Panel := TPanel.Create(Self);
-  Panel.Parent := Self;
-  Panel.Align := alLeft;
-  Panel.Width := 260;
-  Panel.BevelOuter := bvNone;}
-{  FLibPanel := TLibraryPanel.Create(Self);
-  FLibPanel.Parent := pnlLeft;
-  FLibPanel.Align := alClient;
-  FLibPanel.OnPlace := @LibPlace;}
-
-{  FSplitter := TSplitter.Create(Self);
-  FSplitter.Parent := Self;
-  FSplitter.Align := alLeft;
-  FSplitter.Left := Panel.Width + 1;
-  FSplitter.Width := 5;}
-  FRibbon.Height := Scale96ToForm(108);
+  FRibbon.Height := Scale96ToForm(92);
 
   FPlaceholder := CreateView;       // shown while no document is open
   FPlaceholder.Visible := True;
@@ -1403,6 +1677,7 @@ begin
   tcDocs.Visible := False;
   tcDocs.OnChange := @DocTabChange;
   tcDocs.OnTabClose := @DocTabClose;
+  tcDocs.OnBeforeAction := @FinishPendingEditEvent;
   { the rulers along the top and left of the drawing area: the top one under the tabs, the left one down the side; the view takes what is left }
   FRulerTop := TViewRuler.Create(Self, False);
   FRulerTop.Parent := pnlMain;
@@ -1422,264 +1697,422 @@ begin
   FRulerTop.PopupMenu := pmRulerUnits;      // (the rulers are only there to click on while they are shown)
   FRulerLeft.PopupMenu := pmRulerUnits;
   tcDocs.PopupMenu := pmDocTabs;
+  tcSheetTabs := TSheetTabStrip.Create(Self);
+  tcSheetTabs.Parent := pnlMain;
+  tcSheetTabs.Align := alBottom;
+  tcSheetTabs.Images := frmSharedControls.ilSheetTabs;
+  tcSheetTabs.Font.Size := 11;
+  tcSheetTabs.PopupMenu := pmSheetTabs;
+  tcSheetTabs.OnChange := @SheetTabChange;
+  tcSheetTabs.OnBeforeAction := @FinishPendingEditEvent;
+  tcSheetTabs.OnMouseDown := @tcSheetTabsMouseDown;
+  { the scroll bars: along the bottom (above the sheet tabs) and down the right of the drawing area }
+  FScrollH := TScrollBar.Create(Self);
+  FScrollH.Kind := sbHorizontal;
+  FScrollH.Parent := pnlMain;
+  FScrollH.Align := alBottom;
+  FScrollH.Top := tcSheetTabs.Top - 1;
+  FScrollH.Visible := False;
+  FScrollH.TabStop := False;
+  FScrollH.OnChange := @ViewScrollBarChange;
+  FScrollV := TScrollBar.Create(Self);
+  FScrollV.Kind := sbVertical;
+  FScrollV.Parent := pnlMain;
+  FScrollV.Align := alRight;
+  FScrollV.Visible := False;
+  FScrollV.TabStop := False;
+  FScrollV.OnChange := @ViewScrollBarChange;
   frameLibraryPanel.OnPlace := @LibPlace;
   frameLibraryPanel.OnPartPlace := @PartPlace;
+  frameLibraryPanel.OnPartEdit := @PartEdit;
+  frameLibraryPanel.OnPartProducts := @PartProducts;
   frameLibraryPanel.OnPartsFileChanged := @PartsFileChanged;
   frameLibraryPanel.OnChanged := @LibrariesChanged;
   frameLibraryPanel.OnSymbolCommand := @DoSymbolCommand;
   frameLibraryPanel.OnCopyTo := @DoSymbolCopyTo;
   frameLibraryPanel.OnQueryClose := @LibraryQueryClose;
   frameLibraryPanel.OnLibraries := @DoLibraries;
-  BuildSymbolMenu;
   mSymbol.OnClick := @LibraryMenuOpen;
   mSpecial.OnClick := @HierarchyMenuOpen;
   mSheet.OnClick := @HierarchyMenuOpen;
   MakeSheetTabMarks;
-  TCrackControl(tcSheetTabs).OnDblClick := @DoRenameSheet;      // double-click a sheet tab to rename the sheet     // a symbol chosen in the library tree starts placing it
+  tcSheetTabs.OnDblClick := @DoRenameSheet;      // double-click a sheet tab to rename the sheet     // a symbol chosen in the library tree starts placing it
 end;
 
 { ------------------------------------------------------------------ the ribbon }
 
 { ===========================================================================
-  TfrmMain.AddButton  (function)
-  Parameters:
-    ATab: TTabSheet - the ribbon tab
-    var X: Integer - left position (advanced past the button)
-    const ACaption: String - button text
-    const AHint: String - tooltip
-    AHandler: TNotifyEvent - click handler
-    AWidth: Integer - button width
-  Returns:
-    TSpeedButton - the button
+  TfrmMain.BindDocumentCommands  (procedure)
+  Parameters:  none
   Notes:
-    Adds a ribbon button to a tab at the position X and moves X along for the next one.
+    Register document, import, clipboard, search and options commands. Share actions between the main
+    menu and document controls where they perform the same operation.
   =========================================================================== }
-function TfrmMain.AddButton(ATab: TTabSheet; var X: Integer; const ACaption, AHint: String;
-  AHandler: TNotifyEvent; AWidth: Integer): TSpeedButton;
+procedure TfrmMain.BindDocumentCommands;
 begin
-  Result := TSpeedButton.Create(Self);
-  Result.Parent := ATab;
-  Result.SetBounds(X, 2, AWidth, BTN_H);
-  Result.Caption := ACaption;
-  Result.Hint := AHint;
-  Result.ShowHint := True;
-  Result.OnClick := AHandler;
-  Result.Font.Size := 9;
-  Inc(X, AWidth + 3);
+  FRibbonContext.BindCommand('actCloseDocument', @DoCloseDocument, miClose, [miCloseDoc, pmDocClose, sbCloseDocs]);
+  FRibbonContext.BindCommand('actCloseAllDocuments', @DoCloseAllDocuments, miCloseAll, [miCloseAllDocs, pmDocCloseAll, miCloseAllDoc]);
+  FRibbonContext.BindMenu(miNextDoc, @DoNextDocument);
+  FRibbonContext.BindMenu(miPrevDoc, @DoPrevDocument);
+  FRibbonContext.BindMenu(miFileImport, @DoImport, crDesign);
+  FRibbonContext.BindCommand('actEditBlockLayout', @DoEditBlockLayout, mCustomBlockEditor, [miEditBlockLayout], crSheet);
+  FRibbonContext.BindMenu(mExit, @DoFileExit);
+  FRibbonContext.BindMenu(miCopyTo, @DoCopyTo, crSelection);
+  FRibbonContext.BindMenu(miPasteToGrid, @DoPasteToGrid);
+  FRibbonContext.BindMenu(miPasteStencil, @DoPasteStencil);
+  FRibbonContext.BindMenu(miPasteTrace, @DoPasteTrace);
+  FRibbonContext.BindMenu(miScaleToSize, @DoScaleToSize);
+  FRibbonContext.BindMenu(miColors, @DoOptions);
+  FRibbonContext.BindMenu(miObjProps, @DoProperties);
+  FRibbonContext.BindMenu(mOptions, @DoOptions);
+  FRibbonContext.BindMenu(miFindNext, @DoFindNext, crDesign);
+  FRibbonContext.BindMenu(miFindPrev, @DoFindPrevious, crDesign);
+  FRibbonContext.BindMenu(mCheckNets, @DoCheckNets);
+  FRibbonContext.BindCommand('actGridCustom', @DoGridCustom, miGridCustom, [pmGridCustom]);
+  FRibbonContext.BindMenu(miPropTest, @DoTestPropRibbon);
+  FRibbonContext.BindMenu(mAbout, @DoAbout);
+  FRibbonContext.BindMenu(miMeasureSetScale, @DoMeasureSetScale);
+  FRibbonContext.BindMenu(miMeasureResetScale, @DoMeasureResetScale);
 end;
 
 { ===========================================================================
-  TfrmMain.AddToolButton  (function)
-  Parameters:
-    ATab: TTabSheet - the ribbon tab
-    var X: Integer - left position (advanced)
-    ATool: TViewTool - the tool it starts
-    const ACaption: String - button text
-  Returns:
-    TSpeedButton - the button
+  TfrmMain.BindSheetCommands  (procedure)
+  Parameters:  none
   Notes:
-    Adds a ribbon button that selects a drawing tool; it joins the group of tool buttons so one
-    stays pressed, and its Tag holds the tool number.
+    Connect sheet management and insertion commands to their ribbon, menu and tab popup clients.
   =========================================================================== }
-function TfrmMain.AddToolButton(ATab: TTabSheet; var X: Integer; ATool: TViewTool;
-  const ACaption: String): TSpeedButton;
+procedure TfrmMain.BindSheetCommands;
 begin
-  Result := AddButton(ATab, X, ACaption, ACaption, @DoToolButton, 62);
-  Result.GroupIndex := 1;
-  Result.AllowAllUp := True;
-  Result.Tag := Ord(ATool);
-  FToolButtons[ATool] := Result;
+  FRibbonContext.BindCommand('actRenameSheet', @DoRenameSheet, miRenameSheet, [pmTabRename, sbSheetSheetsRename]);
+  FRibbonContext.BindCommand('actRemoveSheet', @DoRemoveSheet, mRemoveSheet, [pmTabDelete, sbSheetSheetsRemove]);
+  FRibbonContext.BindCommand('actMoveSheetLeft', @DoMoveSheetLeft, miMoveSheetLeft, [pmTabMoveLeft, sbSheetSheetsLeft]);
+  FRibbonContext.BindCommand('actMoveSheetRight', @DoMoveSheetRight, miMoveSheetRight, [pmTabMoveRight, sbSheetSheetsRight]);
+  FRibbonContext.BindMenu(pmTabInsert, @DoInsertSheet);
+  FRibbonContext.BindCommand('actAddHierarchicalSymbol', @DoAddHierarchicalSymbol, mAddHierSymbol, [pmTabHier, mAddHierSheet]);
+  FRibbonContext.BindMenu(mInsertDesign, @DoInsertDesign);
+  FRibbonContext.BindMenu(mChangeHier, @DoChangeHierDesign);
+  FRibbonContext.BindCommand('act_mReloadHier', @DoReloadHierSymbol, mReloadHier, [pmSheetReloadHier]);
+  FRibbonContext.BindCommand('act_mOpenHier', @DoOpenHierDesign, mOpenHier, [pmSheetOpenHier]);
+  FRibbonContext.BindCommand('actInsertPicture', @DoInsertPicture, miInsertPicture, [miDrawInsertPicture], crDesign);
+  FRibbonContext.BindCommand('actInsertTable', @DoInsertTable, miInsertTable, [], crDesign);
+  FRibbonContext.BindCommand('actInsertEnclCover', @DoInsertEnclCover, miInsertEnclosureCover, [], crDesign);
+  FRibbonContext.BindCommand('actInsertEnclSubpanel', @DoInsertEnclSubpanel, miInsertEnclosureSubPanel, [], crDesign);
 end;
 
 { ===========================================================================
-  TfrmMain.SetToolButton  (function)
-  Parameters:
-    Button: TSpeedButton - which mouse button
-    ATool: TViewTool - TViewTool
-    MenuItem: TMenuItem
-  Returns:
-    boolean - boolean
+  TfrmMain.BindSymbolCommands  (procedure)
+  Parameters:  none
   Notes:
-    Sets everything AddToolButton does, but does not create the button; it joins the group of
-    tool buttons so one stays pressed, and its Tag holds the tool number.
+    Register library and symbol editor commands, including the shared commands for working with a symbol
+    on the sheet.
   =========================================================================== }
-function TfrmMain.SetToolButton(Button: TSpeedButton; ATool: TViewTool;
-  MenuItem: TMenuItem): boolean;
+procedure TfrmMain.BindSymbolCommands;
 begin
-  if Assigned(Button) then
-    try
-      Button.GroupIndex := 1;
-      Button.AllowAllUp := true;      // (so UpdateRibbonState can release it: the buttons sit in different panels, where the toolkit's own group does not reach)
-      Button.Tag := Ord(ATool);
-      FToolButtons[ATool] := Button;
-      if Assigned(MenuItem) then
-        begin
-            MenuItem.GroupIndex := 2;
-            MenuItem.AutoCheck := false;      // the check follows the active tool (UpdateRibbonState), whichever way it was chosen
-            MenuItem.Tag := Ord(ATool);
-            MenuItem.RadioItem := true;
-            FToolMenus[ATool] := MenuItem;
-        end;
-      Result := true;
-    except
-      Result := false;  // why though?
-    end
-  else
-    Result := false;  // why though?
+  FRibbonContext.BindCommand('actLibraries', @DoLibraries, mLibraries, [mPartsLibraries]);
+  FRibbonContext.BindMenu(mLibSymbol, @DoPlaceSymbol);
+  FRibbonContext.BindCommand('act_miReplaceSymbol', @DoReplaceSymbol, miReplaceSymbol, [pmSheetReplaceSym]);
+  FRibbonContext.BindMenu(mOpenLibs, @DoOpenLibrary);
+  FRibbonContext.BindMenu(miSymNew, @DoSymbolMenuCommand);
+  FRibbonContext.BindMenu(miSymEdit, @DoSymbolMenuCommand);
+  FRibbonContext.BindMenu(miSymDuplicate, @DoSymbolMenuCommand);
+  FRibbonContext.BindMenu(miSymDelete, @DoSymbolMenuCommand);
+  FRibbonContext.BindMenu(miSymCommandProps, @DoSymbolMenuCommand);
+  FRibbonContext.BindMenu(miSymExport, @DoSymbolMenuCommand);
+  FRibbonContext.BindMenu(miSymExportLib, @DoSymbolMenuCommand);
+  FRibbonContext.BindMenu(miSymImport, @DoSymbolMenuCommand);
+  FRibbonContext.BindMenu(miSymProps, @DoSymbolProps);
+  FRibbonContext.BindMenu(miSymParts, @DoSymbolParts);
+  FRibbonContext.BindMenu(miSymPrevPart, @DoSymbolPart);
+  FRibbonContext.BindMenu(miSymNextPart, @DoSymbolPart);
+  FRibbonContext.BindMenu(miSymStore, @DoStoreSymbol);
 end;
 
 { ===========================================================================
-  TfrmMain.Gap  (procedure)
+  TfrmMain.ExecutePartCommand  (procedure)
   Parameters:
-    var X: Integer - left position (advanced)
+    Sender: TObject - Action carrying the parts command identifier
   Notes:
-    Leaves a small gap between groups of ribbon buttons.
+    Read the operation from the action tag and pass it to the active parts editor if one is open.
   =========================================================================== }
-procedure TfrmMain.Gap(var X: Integer);
+procedure TfrmMain.ExecutePartCommand(Sender: TObject);
+var
+  Ed: TfrPartsEditor;
 begin
-  Inc(X, 12);
+  Ed := PartsEditorOfCurrent;
+  if Ed <> nil then Ed.ExecutePart(TPartsCommand(TAction(Sender).Tag));
+end;
+
+{ ===========================================================================
+  TfrmMain.BindPartsCommands  (procedure)
+  Parameters:  none
+  Notes:
+    Register the parts menu commands and retain the editor actions so their availability can follow the
+    current page and selection.
+  =========================================================================== }
+procedure TfrmMain.BindPartsCommands;
+  { ===========================================================================
+    TfrmMain.BindPartsCommands.BindPart  (procedure)
+    Parameters:
+      Item: TMenuItem - Parts menu item
+      Command: TPartsCommand - Operation to send to the active parts editor
+    Notes:
+      Bind one editor operation and store its identifier in the action tag for dispatch.
+    =========================================================================== }
+  procedure BindPart(Item: TMenuItem; Command: TPartsCommand);
+  begin
+    FPartCommands[Command] := FRibbonContext.BindCommand('act_' + Item.Name, @ExecutePartCommand, Item, []);
+    FPartCommands[Command].Tag := Ord(Command);
+  end;
+begin
+  FRibbonContext.BindMenu(mPartsNew, @DoNewPartsLibrary);
+  FRibbonContext.BindMenu(mPartsOpen, @DoOpenPartsLibrary);
+  FRibbonContext.BindMenu(mPartsEdit, @DoEditPartsLibrary);
+  FRibbonContext.BindCommand('act_mPartsFromSymbol', @DoMakePartFromSymbol, mPartsFromSymbol, [pmSheetMakePart]);
+  FRibbonContext.BindMenu(mPartsCheck, @DoCheckParts);
+  FRibbonContext.BindMenu(mPartsIntegrity, @DoCheckIntegrity);
+  FRibbonContext.BindMenu(mPartsMerge, @DoMergeParts);
+  BindPart(mPartsAdd, pcAdd);
+  BindPart(mPartsStarter, pcAddStarter);
+  BindPart(mPartsProps, pcProperties);
+  BindPart(mPartsDup, pcDuplicate);
+  BindPart(mPartsDel, pcDelete);
+  FRibbonContext.BindMenu(mPartsEnclClasses, @DoEnclClasses);
+  BindPart(mPartsClassAdd, pcAddClass);
+  BindPart(mPartsClassProps, pcClassProperties);
+  BindPart(mPartsClassDel, pcDeleteClass);
+  BindPart(mPartsFieldAdd, pcAddField);
+  BindPart(mPartsFieldProps, pcFieldProperties);
+  BindPart(mPartsFieldDel, pcDeleteField);
+  BindPart(mPartsObjAdd, pcAddObject);
+  BindPart(mPartsObjProps, pcObjectProperties);
+  BindPart(mPartsObjDel, pcDeleteObject);
+  BindPart(mPartsRatAdd, pcAddRating);
+  BindPart(mPartsRatProps, pcRatingProperties);
+  BindPart(mPartsRatDel, pcDeleteRating);
+  BindPart(mPartsSymNew, pcSymNew);
+  BindPart(mPartsSymEdit, pcSymEdit);
+  BindPart(mPartsSymImport, pcSymImport);
+  BindPart(mPartsSymProps, pcSymProps);
+  BindPart(mPartsSymDefault, pcSymDefault);
+  BindPart(mPartsSymDel, pcSymDelete);
+  BindPart(mPartsValSet, pcEditValue);
+  BindPart(mPartsValClear, pcClearValue);
+  BindPart(mPartsProdAdd, pcAddProduct);
+  BindPart(mPartsProdDup, pcDuplicateProduct);
+  BindPart(mPartsProdProps, pcProductProperties);
+  BindPart(mPartsProdDel, pcDeleteProduct);
+  BindPart(mPartsProdSuggest, pcSuggestProduct);
+  BindPart(mPartsProdPrefer, pcPreferProduct);
+  BindPart(mPartsProdRatAdd, pcAddProdRating);
+  BindPart(mPartsProdRatProps, pcProdRatingProperties);
+  BindPart(mPartsProdRatDel, pcDeleteProdRating);
+  BindPart(mPartsProdImport, pcImportProducts);
+  BindPart(mPartsProdExport, pcExportProducts);
+end;
+
+{ ===========================================================================
+  TfrmMain.BindViewCommands  (procedure)
+  Parameters:  none
+  Notes:
+    Link the view, grid, ruler and sheet detail controls to their actions so menus and ribbon controls
+    share state.
+  =========================================================================== }
+procedure TfrmMain.BindViewCommands;
+begin
+  FRibbonContext.BindCommand('actShowPosition', @DoShowPosition, mShowPosition, [miShowPositionBar, sbView]);
+  FRibbonContext.BindCommand('actShowViewRulers', @DoShowViewRulers, miShowViewRulers, [miAlignShowRulers]);
+  FRibbonContext.BindCommand('actDesignDetailsRuler', @DoDesignDetailsRuler, miShowRulers, [sbSheetDetails, FDetailsDrop.cbSheetDetailsShowRuler], crSheet);
+  FRibbonContext.BindCheckBox('actSheetBorder', FDetailsDrop.cbSheetDetailsBorder, @DoDesignDetailsBorder, crSheet);
+  FRibbonContext.BindCommand('actDesignDetailsExtended', @DoDesignDetailsExtended, miExtendedInfo, [sbExtendedInfo], crSheet);
+  FRibbonContext.BindMenu(miShowTextAlignment, @DoShowTextAlignment);
+  FRibbonContext.BindMenu(miShowObjectAlignment, @DoShowPositionBars);
+  FRibbonContext.BindMenu(miShowMouseBars, @DoShowMouseBars);
+  FRibbonContext.BindMenu(mRepeatNameUp, @DoRepeatNameUp);
+  FRibbonContext.BindMenu(mRepeatNameDown, @DoRepeatNameDown);
+  FRibbonContext.BindMenu(mRepeatPinUp, @DoRepeatPinUp);
+  FRibbonContext.BindMenu(mRepeatPinDown, @DoRepeatPinDown);
+  FRibbonContext.BindMenu(mPartsDefStdIEC, @DoDefaultStandard);
+  FRibbonContext.BindMenu(mPartsDefStdANSI, @DoDefaultStandard);
+  FRibbonContext.BindMenu(mPartsDefStdJIC, @DoDefaultStandard);
+  FRibbonContext.BindMenu(mPartsDefStdDIN, @DoDefaultStandard);
+  FRibbonContext.BindMenu(miRulerMM, @DoRulerUnits);
+  FRibbonContext.BindMenu(miRulerIN, @DoRulerUnits);
+  FRibbonContext.BindMenu(miAlign1pxgrid, @DoOnePxGrid);
+  FRibbonContext.BindMenu(mTheme, @DoTheme);
+  FRibbonContext.BindMenu(miBlockLimited, @DoBlockStyle, crSheet);
+  FRibbonContext.BindMenu(miBlockExtended, @DoBlockStyle, crSheet);
+  FRibbonContext.BindMenu(miBlockFullBottom, @DoBlockStyle, crSheet);
+  FRibbonContext.BindMenu(miBlockFullSide, @DoBlockStyle, crSheet);
+  FRibbonContext.BindMenu(miBlockCustom, @DoBlockStyle, crSheet);
+  FRibbonContext.BindCommand('actGrid500', @DoGridSize, miGrid500, [pmGrid500]);
+  FRibbonContext.BindCommand('actGrid1000', @DoGridSize, miGrid1000, [pmGrid1000]);
+  FRibbonContext.BindCommand('actGrid1270', @DoGridSize, miGrid1270, [pmGrid1270]);
+  FRibbonContext.BindCommand('actGrid2000', @DoGridSize, miGrid2000, [pmGrid2000]);
+  FRibbonContext.BindCommand('actGrid2540', @DoGridSize, miGrid2540, [pmGrid2540]);
+  FRibbonContext.BindCommand('actGrid5000', @DoGridSize, miGrid5000, [pmGrid5000]);
+  FRibbonContext.BindCommand('actGrid10000', @DoGridSize, miGrid10000, [pmGrid10000]);
+end;
+
+{ Only fixed entries belong here. The selection supplies bus counts, rung
+  numbers and the Select All Alike submenu when the popup opens. }
+{ ===========================================================================
+  TfrmMain.BindContextCommands  (procedure)
+  Parameters:  none
+  Notes:
+    Register fixed commands for selected objects and drawing popups. Commands with entries determined by
+    the selection are built when the menu opens.
+  =========================================================================== }
+procedure TfrmMain.BindContextCommands;
+begin
+  FRibbonContext.BindMenu(pmSheetAddHandle, @ContextPolyClick);
+  FRibbonContext.BindMenu(pmSheetDelHandle, @ContextPolyClick);
+  FRibbonContext.BindMenu(pmSheetFreeLine, @ContextPolyClick);
+  FRibbonContext.BindMenu(pmSheetArcIn, @ContextPolyClick);
+  FRibbonContext.BindMenu(pmSheetArcOut, @ContextPolyClick);
+  FRibbonContext.BindMenu(pmSheetCurve, @ContextPolyClick);
+  { Only the popup item is hidden when no cover is selected. }
+  FRibbonContext.BindCommand('actCutSheet', @EnclCutSheet, pmSheetCutSheet, []).Visible := True;
+  pmSheetCutSheet.Visible := False;
+  FRibbonContext.BindMenu(pmSheetInsertContact, @ContextInsertContactClick);
+  FRibbonContext.BindMenu(pmSheetPoleSnap, @ContextPoleSnapClick);
+  FRibbonContext.BindMenu(pmSheetToWire, @ContextBusClick);
+  FRibbonContext.BindMenu(pmSheetWireCut, @ContextWireCutClick);
+  FRibbonContext.BindMenu(pmSheetMakeHoriz, @ContextLineClick);
+  FRibbonContext.BindMenu(pmSheetMakeVert, @ContextLineClick);
+  FRibbonContext.BindMenu(pmSheetRungAuto, @ContextRungClick);
+  FRibbonContext.BindMenu(pmSheetRungRef, @ContextRungRefClick);
+  FRibbonContext.BindMenu(pmSheetResizeAll, @ContextResizeAllClick);
+  FRibbonContext.BindCommand('actAlignToGrid', @DoAlignToGrid, miAlignToGrid, [], crSelection);
+  FRibbonContext.BindMenu(pmPolyFinish, @PolyDrawMenuClick);
+  FRibbonContext.BindMenu(pmPolyCancel, @PolyDrawMenuClick);
+  FRibbonContext.BindMenu(pmPolyFree, @PolyDrawMenuClick);
+  FRibbonContext.BindMenu(pmPolyArcIn, @PolyDrawMenuClick);
+  FRibbonContext.BindMenu(pmPolyArcOut, @PolyDrawMenuClick);
+  FRibbonContext.BindMenu(pmArcFinish, @ArcDrawMenuClick);
+  FRibbonContext.BindMenu(pmArcCancel, @ArcDrawMenuClick);
+  FRibbonContext.BindMenu(pmArcIn, @ArcDrawMenuClick);
+  FRibbonContext.BindMenu(pmArcOut, @ArcDrawMenuClick);
+end;
+
+{ ===========================================================================
+  TfrmMain.BindCommands  (procedure)
+  Parameters:  none
+  Notes:
+    Create the window's permanent commands and connect their menu, popup and ribbon clients during
+    ribbon setup.
+  =========================================================================== }
+procedure TfrmMain.BindCommands;
+begin
+  BindContextCommands;
+  BindViewCommands;
+  BindDocumentCommands;
+  BindSheetCommands;
+  BindSymbolCommands;
+  BindPartsCommands;
+  FRibbonContext.BindGridSizes(sbViewGridSize, sbViewGridSizeUp, sbPosGridSize,
+    @DoGridButton, @UpdateRibbonState);
+  FRibbonContext.BindGrid(miGridSnap, mShowGrid, sbViewGridSnapTo, sbPosSnap, sbViewGridShow, @DoToggleSnap, @DoToggleGrid);
+  FRibbonContext.BindCommand('actNew', @DoNew, mNewProject, [sbHomeFileNew]);
+  FRibbonContext.BindCommand('actOpen', @DoOpen, mOpenFile, [sbHomeFileOpen]);
+  FRibbonContext.BindCommand('actSave', @DoSave, mSave, [sbHomeFileSave]);
+  FRibbonContext.BindCommand('actSaveAs', @DoSaveAs, mSaveAs, [sbHomeFileNew1]);
+  FRibbonContext.BindCommand('actSaveAll', @DoSaveAll, mSaveAll, [sbHomeFileSaveAll]);
+  FRibbonContext.BindCommand('actPrint', @DoPrint, mPrint, [sbHomeFilePrint], crDesign);
+  FRibbonContext.BindCommand('actPrintPreview', @DoPrintPreview, mPrintPreview, [sbHomeFilePrintPreview], crDesign);
+  FRibbonContext.BindCommand('actPrintSetup', @DoPrintSetup, mPrintSetup, [sbHomeFilePrintSetup]);
+  FRibbonContext.BindCommand('actPageSetup', @DoPageSetup, mPageSetup, [sbHomeFilePageSetup, sbHomeDocSetup], crDesign);
+  FRibbonContext.BindCommand('actUndo', @DoUndo, mUndo, [sbHomeEditUndo, pmSheetUndo]);
+  FRibbonContext.BindCommand('actRedo', @DoRedo, mRedo, [sbHomeEditRedo, pmSheetRedo]);
+  FRibbonContext.BindCommand('actCut', @DoCut, miCut, [sbHomeEditCut, pmSheetCut]);
+  FRibbonContext.BindCommand('actCopy', @DoCopy, miCopy, [sbHomeEditCopy, pmSheetCopy]);
+  FRibbonContext.BindCommand('actPaste', @DoPaste, miPaste, [sbHomeEditPaste, pmSheetPaste]);
+  FRibbonContext.BindCommand('actDuplicate', @DoDuplicate, miDupe, [sbHomeEditDupe, pmSheetDuplicate], crSelection);
+  FRibbonContext.BindCommand('actDelete', @DoDelete, mDelete, [sbHomeEditDelete, pmSheetDelete]);
+  FRibbonContext.BindCommand('actSelectAll', @DoSelectAll, mSelectAll, [sbHomeSelectAll, pmSheetSelectAll]);
+  FRibbonContext.BindCommand('actRotateLeft', @DoRotateLeft, miRotateL, [sbHomeSelectRLeft, pmSheetRotateLeft], crSelection);
+  FRibbonContext.BindCommand('actRotateRight', @DoRotateRight, miRotateR, [sbHomeSelectRRight, pmSheetRotateRight], crSelection);
+  FRibbonContext.BindCommand('actFlip', @DoFlip, miFlip, [sbHomeSelectFlip, pmSheetFlip], crSelection);
+  FRibbonContext.BindCommand('actBringToFront', @DoBringToFront, miBringFront, [sbHomeSelectForward, pmSheetBringFront], crSelection);
+  FRibbonContext.BindCommand('actSendToBack', @DoSendToBack, miSendBack, [sbHomeSelectBackward, pmSheetSendBack], crSelection);
+  FRibbonContext.BindCommand('actFind', @DoFind, miFind, [sbHomeDocFind], crDesign);
+  FRibbonContext.BindCommand('actFindReplace', @DoFindReplace, miFindReplace, [sbHomeDocFindReplace], crDesign);
+  FRibbonContext.BindCommand('actDesignDetails', @DoDesignDetails, miDetails, [sbHomeDocDetails], crSheet);
+  FRibbonContext.BindCommand('actZoomIn', @DoZoomIn, mZoomIn, [sbViewViewZoomIn, miZoomIn, pmSheetZoomIn], crSheet);
+  FRibbonContext.BindCommand('actZoomOut', @DoZoomOut, mZoomOut, [sbViewViewZoomOut, miZoomOut, pmSheetZoomOut], crSheet);
+  FRibbonContext.BindCommand('actZoomFit', @DoZoomFit, mZoomPage, [sbViewViewZoomFit], crSheet);
+  FRibbonContext.BindCommand('actZoom100', @DoZoom100, mZoom100, [sbViewViewZoomPage], crSheet);
+  FRibbonContext.BindCommand('actPartsList', @DoPartsList, mPartsList, [], crDesign);
+  FRibbonContext.BindCommand('actSymbolBom', @DoSymbolBom, mSymbolBom, [], crDesign);
+  FRibbonContext.BindCommand('actSymbolData', @DoSymbolData, mSymbolData, [], crDesign);
+  FRibbonContext.BindCommand('actExportWires', @DoExportWires, mExportWires, [], crDesign);
+  FRibbonContext.BindCommand('actCheckDupRefs', @DoCheckDupRefs, mDupRefs, [], crDesign);
+  FRibbonContext.BindCommand('actNetList', @DoNetList, mNetList, [], crDesign);
+  FRibbonContext.BindCommand('actCheckRules', @DoCheckRules, mCheckRules, [], crDesign);
+  FRibbonContext.BindCommand('actVhdlCheckRules', @DoVhdlCheckRules, mVhdlCheck, [], crDesign);
+  FRibbonContext.BindCommand('actAnnotate', @DoAnnotate, mAnnotate, [], crDesign);
+  FRibbonContext.BindCommand('actSpiceNetList', @DoSpiceNetList, mSpice, [], crDesign);
+  FRibbonContext.BindCommand('actVhdlFile', @DoVhdlFile, mVhdl, [], crDesign);
+  FRibbonContext.BindCommand('actExportImage', @DoExportImage, miExportImage, [], crDesign);
 end;
 
 { ===========================================================================
   TfrmMain.BuildRibbon  (procedure)
   Parameters:  none
   Notes:
-    Fills the ribbon: Home (undo, redo, snap, grid size, select, delete), Draw, Ladder, Library
-    and View buttons, the grid-size menu, and the Properties tab's scrolling editor area.
+    Bind the window commands, connect drawing tools and prepare the property editor hosts. Optional
+    panes are built when their tools or selections need them.
   =========================================================================== }
 procedure TfrmMain.BuildRibbon;
 var
-  X, i: Integer;
-  Item: TMenuItem;
-//  Sizes: array[0..6] of Double;
+  AddSheetButton: TSpeedButton;
+  MeasureHint: String;
 begin
-//  FTabHome := FRibbon.AddTabSheet; FTabHome.Caption := 'Home';
-//  FTabDraw := FRibbon.AddTabSheet; FTabDraw.Caption := 'Draw';
-//  FTabLadder := FRibbon.AddTabSheet; FTabLadder.Caption := 'Ladder';
-//  FTabLibrary := FRibbon.AddTabSheet; FTabLibrary.Caption := 'Library';
-//  FTabView := FRibbon.AddTabSheet; FTabView.Caption := 'View';
-
-  { Home: undo, redo, grid, select, delete }
-  X := 804;
-{  FBtnUndo := AddButton(FTabHome, X, 'Undo', 'Undo (Ctrl+Z)', @DoUndo);
-  FBtnRedo := AddButton(FTabHome, X, 'Redo', 'Redo (Ctrl+Y)', @DoRedo);
-  Gap(X);}
-//  FBtnSnap := AddButton(FTabHome, X, 'Snap to grid', 'Turn snapping to the grid on or off', @DoToggleSnap, 84);
-//  FBtnSnap.GroupIndex := 2;
-//  FBtnSnap.AllowAllUp := True;
-//  FBtnGrid := AddButton(FTabHome, X, 'Grid size', 'Change the grid size', @DoGridButton, 76);
-  Gap(X);
-//  AddToolButton(FTabHome, X, vtSelect, 'Select');
-  sbHomeSelectOne.Tag := Ord(vtSelect);
-  miSelect.Tag := Ord(vtSelect);
-  { the Select button is one of the tool buttons: pressed while Select is the tool, released when another is chosen }
-//  sbHomeSelectOne.OnClick := @DoToolButton;
-//  sbHomeSelectOne.GroupIndex := 1;
-//  sbHomeSelectOne.AllowAllUp := False;
-  FToolButtons[vtSelect] := sbHomeSelectOne;
-  FToolMenus[vtSelect] := miSelect;
-  { the two Select buttons (Home and Draw ribbons) have groups of their own, so the draw tool last chosen stays pressed while Select is the tool }
-  sbHomeSelectOne.GroupIndex := 8; sbHomeSelectOne.AllowAllUp := True;
-  sbDrawSelect.GroupIndex := 9; sbDrawSelect.AllowAllUp := True;      // (Down is set by UpdateRibbonState; a click on it is put right in DoToolButton)
-  sbDrawSelect.Tag := Ord(vtSelect);
-//  AddButton(FTabHome, X, 'Delete', 'Delete the selection (Del)', @DoDelete);
-//  AddButton(FTabHome, X, 'Select all', 'Select everything (Ctrl+A)', @DoSelectAll);
-//  Gap(X);
-//  AddButton(FTabHome, X, 'Rotate left', 'Rotate the selection left (Ctrl+L)', @DoRotateLeft, 84);
-//  AddButton(FTabHome, X, 'Rotate right', 'Rotate the selection right (Ctrl+R)', @DoRotateRight, 88);
-//  AddButton(FTabHome, X, 'Flip', 'Flip the selection left to right', @DoFlip, 56);
-//  AddButton(FTabHome, X, 'To front', 'Bring the selection to the front', @DoBringToFront, 70);
-//  AddButton(FTabHome, X, 'To back', 'Send the selection to the back', @DoSendToBack, 70);
-//  Gap(X);
-//  AddButton(FTabHome, X, 'Rename sheet', 'Rename the current sheet (or double-click its tab)', @DoRenameSheet, 90);
-//  AddButton(FTabHome, X, 'Remove sheet', 'Remove the current sheet', @DoRemoveSheet, 90);
-//  AddButton(FTabHome, X, 'Sheet <', 'Move the current sheet left', @DoMoveSheetLeft, 60);
-//  AddButton(FTabHome, X, 'Sheet >', 'Move the current sheet right', @DoMoveSheetRight, 60);
-//  Gap(X);
-//  AddButton(FTabHome, X, 'Close', 'Close this document (Ctrl+W)', @DoCloseDocument, 56);
-//  AddButton(FTabHome, X, 'Next doc', 'Show the next open document (Ctrl+Tab)', @DoNextDocument, 70);
-//  Gap(X);
-//  AddButton(FTabHome, X, 'Design details', 'Title block, rulers, border and revisions of this sheet (Ctrl+D)', @DoDesignDetails, 100);
-//  AddButton(FTabHome, X, 'Page setup', 'Paper size and orientation of this sheet', @DoPageSetup, 84);
-{  Gap(X);
-  AddButton(FTabHome, X, 'Cut', 'Cut the selection (Ctrl+X)', @DoCut, 56);
-  AddButton(FTabHome, X, 'Copy', 'Copy the selection (Ctrl+C)', @DoCopy, 56);
-  AddButton(FTabHome, X, 'Paste', 'Paste, then click to place (Ctrl+V)', @DoPaste, 56);
-  AddButton(FTabHome, X, 'Duplicate', 'Copy and paste the selection (Ctrl+U)', @DoDuplicate, 76);}
-
-  // check the default grid so size up button works.
-  for i := 0 to pmGridSize.Items.Count - 2 do
-    pmGridSize.Items[i].Checked := Abs(pmGridSize.Items[i].Tag / 100 - FView.GridMm) < 0.001;
+  BindCommands;
   SyncGridSizeMenus;
 
-  { Draw }
-  X := 4;
-//  AddToolButton(FTabDraw, X, vtWire, 'Wire');
-  SetToolButton(sbDrawWiresWire, vtWire, miDrawWire);
-//  AddToolButton(FTabDraw, X, vtLabel, 'Wire label');
-  SetToolButton(sbDrawWiresWirelabel, vtLabel, miDrawLabel);
-//  AddToolButton(FTabDraw, X, vtJunction, 'Junction');
-  SetToolButton(sbDrawWiresJunction, vtJunction, miDrawJunction);
-//  AddToolButton(FTabDraw, X, vtNoConnect, 'No connect');
-  SetToolButton(sbDrawWiresNoConnect, vtNoConnect, miDrawWireNoCon);
-//  AddToolButton(FTabDraw, X, vtPower, 'Power');
-  SetToolButton(sbDrawWiresPower, vtPower, miDrawPower);
-//  AddToolButton(FTabDraw, X, vtBus, 'Bus');
-  SetToolButton(sbDrawWiresBus, vtBus, miDrawBus);
-//  AddToolButton(FTabDraw, X, vtBusSlash, 'Bus slash');
-  SetToolButton(sbDrawWiresBusSlash, vtBusSlash, miDrawBusSlash);
-//  AddToolButton(FTabDraw, X, vtText, 'Text');
-  SetToolButton(sbDrawWiresText, vtText, miDrawText);
-  SetToolButton(sbDrawWiresSymbolText, vtSymbolText, miDrawSymbolText);
-//  Gap(X);
-//  AddToolButton(FTabDraw, X, vtLine, 'Line');
-  SetToolButton(sbDrawShapesLine, vtLine, miDrawLine);
-  SetToolButton(miDrawPin, vtPin, nil);      { (the Pin tool: its button is shown only while a symbol is being edited, UpdateSymbolMenu) }
-//  AddToolButton(FTabDraw, X, vtPolygon, 'Polygon');
-  SetToolButton(sbDrawShapesPoly, vtPolygon, miDrawPolygon);
-//  AddToolButton(FTabDraw, X, vtRect, 'Rectangle');
-  SetToolButton(sbDrawShapesRect, vtRect, miDrawRect);
-//  AddToolButton(FTabDraw, X, vtCircle, 'Circle');
-  SetToolButton(sbDrawShapesCircle, vtCircle, miDrawCircle);
-//  AddToolButton(FTabDraw, X, vtArc, 'Arc');
-  SetToolButton(sbDrawShapesArc, vtArc, miDrawArc);
-//  AddToolButton(FTabDraw, X, vtNote, 'Note');
-  SetToolButton(sbDrawShapesNote, vtNote, miDrawNote);
-//  AddToolButton(FTabDraw, X, vtCloud, 'Cloud');
-  SetToolButton(sbDrawShapesCloud, vtCloud, miDrawCloud);
-//  Gap(X);
-//  AddToolButton(FTabDraw, X, vtRulerH, 'Ruler ---');
-  SetToolButton(sbDrawMeasureRulerH, vtRulerH, miDrawRulerH);
-//  AddToolButton(FTabDraw, X, vtRulerV, 'Ruler |');
-  SetToolButton(sbDrawMeasureRulerV, vtRulerV, miDrawRulerV);
-//  AddToolButton(FTabDraw, X, vtMeasure, 'Measure A-B');
-  SetToolButton(sbDrawmeasureRulerAB, vtMeasure, miDrawRulerAB);
+  FRibbonContext.BindTool(sbHomeSelectOne, vtSelect, miSelect, 8);
+  FRibbonContext.BindTool(sbDrawSelect, vtSelect, nil, 9);
+  FRibbonContext.BindTool(sbDrawWiresWire, vtWire, miDrawWire);
+  FRibbonContext.BindTool(sbDrawWiresWirelabel, vtLabel, miDrawLabel);
+  FRibbonContext.BindTool(sbDrawWiresJunction, vtJunction, miDrawJunction);
+  FRibbonContext.BindTool(sbDrawWiresNoConnect, vtNoConnect, miDrawWireNoCon);
+  FRibbonContext.BindTool(sbDrawWiresPower, vtPower, miDrawPower);
+  FRibbonContext.BindTool(sbDrawWiresBus, vtBus, miDrawBus);
+  FRibbonContext.BindTool(sbDrawWiresBusSlash, vtBusSlash, miDrawBusSlash);
+  FRibbonContext.BindTool(sbDrawWiresText, vtText, miDrawText);
+  FRibbonContext.BindTool(sbDrawWiresSymbolText, vtSymbolText, miDrawSymbolText);
+  FRibbonContext.BindTool(sbDrawShapesLine, vtLine, miDrawLine);
+  FRibbonContext.BindTool(nil, vtOrigin, miSymOrigin);
+  FRibbonContext.BindTool(miDrawPin, vtPin, miSymPin);      { (the Pin tool: its button is shown only while a symbol is being edited, UpdateSymbolMenu) }
+  FRibbonContext.BindTool(sbDrawShapesPoly, vtPolygon, miDrawPolygon);
+  FRibbonContext.BindTool(sbDrawShapesRect, vtRect, miDrawRect);
+  FRibbonContext.BindTool(sbDrawShapesCircle, vtCircle, miDrawCircle);
+  FRibbonContext.BindTool(sbDrawShapesArc, vtArc, miDrawArc);
+  FRibbonContext.BindTool(sbDrawShapesNote, vtNote, miDrawNote);
+  FRibbonContext.BindTool(sbDrawShapesCloud, vtCloud, miDrawCloud);
+  FRibbonContext.BindTool(sbDrawShapesArrow, vtArrow, miDrawArrow);
+  FRibbonContext.BindTool(sbViewDistance, vtDistance);     // (View > Details: the Distance tool, which draws nothing)
+  FRibbonContext.BindTool(sbDrawMeasureRulerH, vtRulerH, miDrawRulerH);
+  FRibbonContext.BindTool(sbDrawMeasureRulerV, vtRulerV, miDrawRulerV);
+  MeasureHint := sbDrawMeasureRulerAB.Hint;
+  sbDrawMeasureRulerAB.Tag := Ord(vtMeasure);
+  FRibbonContext.BindTool(nil, vtMeasure, miDrawRulerAB);
+  sbDrawMeasureRulerAB.Action := miDrawRulerAB.Action;
+  sbDrawMeasureRulerAB.Caption := '';
+  sbDrawMeasureRulerAB.Hint := MeasureHint;
+  FRibbonContext.BindTool(sbDrawLadderAdd, vtLadder, miLadderRails);
+  FRibbonContext.BindTool(sbDrawLadderLink, vtXRefLine, miDrawRefLine);
+  FRibbonContext.BindTool(sbDrawLadderContact, vtXRefContacts, miDrawContact);
+  FRibbonContext.BindTool(sbDrawLadderRungs, vtRungs, miLadderRungs);
 
-  { Ladder }
-//  X := 4;
-//  AddToolButton(FTabLadder, X, vtLadder, 'Ladder rails');
-  SetToolButton(sbDrawLadderAdd, vtLadder, miLadderRails);
-//  Gap(X);
-//  AddToolButton(FTabLadder, X, vtXRefLine, 'Line link');
-  SetToolButton(sbDrawLadderLink, vtXRefLine, miDrawRefLine);
-//  AddToolButton(FTabLadder, X, vtXRefContacts, 'Contacts link');
-  SetToolButton(sbDrawLadderContact, vtXRefContacts, miDrawContact);
-  SetToolButton(sbDrawLadderRungs, vtRungs, miLadderRungs);
-
-  { Library }
-//  X := 4;
-//  AddButton(FTabLibrary, X, 'Open library', 'Open a .TCLib symbol library', @DoOpenLibrary, 88);
-//  AddButton(FTabLibrary, X, 'Place symbol', 'Place the selected symbol', @DoPlaceSymbol, 88);
-
-  { View }
-{  X := 4;
-  AddButton(FTabView, X, 'Zoom in', 'Zoom in', @DoZoomIn);
-  AddButton(FTabView, X, 'Zoom out', 'Zoom out', @DoZoomOut);
-  AddButton(FTabView, X, 'Fit page', 'Show the whole page', @DoZoomFit);
-  AddButton(FTabView, X, '100%', 'Actual size', @DoZoom100);}
-  Gap(X);
-//  AddButton(FTabView, X, 'Show grid', 'Show or hide the grid dots', @DoToggleGrid, 76);
-  AddButton(FTabView, X, rsAddSheet, rsAddASheetToThe, @DoAddSheet, 76);
+  AddSheetButton := TSpeedButton.Create(Self);
+  AddSheetButton.Parent := FTabView;
+  AddSheetButton.SetBounds(16, 2, 76, BTN_H);
+  AddSheetButton.Caption := rsAddSheet;
+  AddSheetButton.Hint := rsAddASheetToThe;
+  AddSheetButton.ShowHint := True;
+  AddSheetButton.Font.Size := 9;
+  FRibbonContext.BindCommand('actAddSheet', @DoAddSheet, mAddSheet, [AddSheetButton], crDesign);
 
   { Properties: filled in from the selection }
   FPropProblems := TStringList.Create;
@@ -1696,71 +2129,77 @@ begin
   FPropLabel.ShowHint := True;
   SizePropsPanel(0);
 
-  { set default look }
-  FDetailsDrop.edSheetDetailsCols.Text := '';
-  FDetailsDrop.edSheetDetailsRows.Text := '';
-  FDetailsDrop.edSheetDetailsMargin.Text := '';
-  DoDesignDetailsRuler(Self);
-  DoDesignDetailsBorder(Self);
+  UpdateRibbonFromView;
 end;
 
 { ===========================================================================
   TfrmMain.UpdateRibbonState  (procedure)
   Parameters:  none
   Notes:
-    Brings ribbon buttons in line with the program: undo / redo enabled and their hints, snap
-    toggle, grid size caption, and which tool button is pressed.
+    Refresh history buttons and hints, evaluate command availability and synchronize the active tool,
+    sheet and grid controls. Update enclosure controls only if their frame exists.
   =========================================================================== }
 procedure TfrmMain.UpdateRibbonState;
 var
-  T: TViewTool;
-begin
-  sbHomeEditUndo.Enabled := (FView.Undo <> nil) and FView.Undo.CanUndo;
-  sbHomeEditRedo.Enabled := (FView.Undo <> nil) and FView.Undo.CanRedo;
-  if (FView.Undo <> nil) and FView.Undo.CanUndo then
-    sbHomeEditUndo.Hint := Format(rsUndo, [FView.Undo.UndoCaption])
-  else
-    sbHomeEditUndo.Hint := rsUndoCtrlZ;
-  if (FView.Undo <> nil) and FView.Undo.CanRedo then
-    sbHomeEditRedo.Hint := Format(rsRedo, [FView.Undo.RedoCaption])
-  else
-    sbHomeEditRedo.Hint := rsRedoCtrlY;
-  sbViewGridSnapTo.Down := FView.SnapEnabled;
-  mPartsList.Enabled := FDesign <> nil;
-  mSymbolBom.Enabled := FDesign <> nil;
-  mSymbolData.Enabled := FDesign <> nil;
-  mExportWires.Enabled := FDesign <> nil;
-  mDupRefs.Enabled := FDesign <> nil;
-  mNetList.Enabled := FDesign <> nil;
-  mCheckRules.Enabled := FDesign <> nil;
-  mVhdlCheck.Enabled := FDesign <> nil;
-  mAnnotate.Enabled := FDesign <> nil;
-  mPrint.Enabled := FDesign <> nil;
-  mPrintPreview.Enabled := FDesign <> nil;
-  mPageSetup.Enabled := FDesign <> nil;
-  mSpice.Enabled := FDesign <> nil;
-  mVhdl.Enabled := FDesign <> nil;
-  if FView.Sheet <> nil then
-    sbViewGridSize.Caption := Format(rsGrid, [LengthText(FView.GridMm, FView.Sheet.Options.Units)])
-  else
-    sbViewGridSize.Caption := Format(rsGrid, [LengthText(FView.GridMm, EditDefaults.Units)]);
-  for T := Low(TViewTool) to High(TViewTool) do
+  Ed: TfrPartsEditor;
+
+  { The menu shortcuts also serve focused text editors. Only the history
+    buttons depend on the active drawing or parts library's undo stack. }
+  { ===========================================================================
+    TfrmMain.UpdateRibbonState.HistoryButton  (procedure)
+    Parameters:
+      B: TSpeedButton - Undo or Redo button
+      Available: Boolean - True when the current history permits this operation
+      const HintFormat: String - Format string for a named history operation
+      const Command: String - Name of the available operation
+      const DefaultHint: String - Hint to show when the button is disabled
+    Notes:
+      Enable the history button when an operation is available and show the operation name in its hint.
+      Keep the menu shortcut available to focused editors.
+    =========================================================================== }
+  procedure HistoryButton(B: TSpeedButton; Available: Boolean;
+    const HintFormat, Command, DefaultHint: String);
   begin
-    { only the button of the tool in use is pressed (none of the draw buttons while Select is the tool: its own buttons are).
-      The toolkit's group only reaches buttons on the same panel, so the others are released here }
-    if (FToolButtons[T] <> nil) and (T <> vtSelect) then
-      FToolButtons[T].Down := T = FView.Tool;
-    if FToolMenus[T] <> nil then
-      FToolMenus[T].Checked := T = FView.Tool;     // the Insert menu's tools are one group over all its submenus
+    B.Enabled := Available;
+    if Available then
+      B.Hint := Format(HintFormat, [Command])
+    else
+      B.Hint := DefaultHint;
   end;
-  miExportImage.Enabled := FDesign <> nil;
-  sbHomeSelectOne.Down := FView.Tool = vtSelect;
-  sbDrawSelect.Down := FView.Tool = vtSelect;
+
+begin
+  Ed := PartsEditorOfCurrent;
+  if (Ed <> nil) and (Ed.Lib <> nil) then
+  begin
+    HistoryButton(sbHomeEditUndo, Ed.Lib.CanUndo, rsUndo, Ed.Lib.UndoName, rsUndoCtrlZ);
+    HistoryButton(sbHomeEditRedo, Ed.Lib.CanRedo, rsRedo, Ed.Lib.RedoName, rsRedoCtrlY);
+  end
+  else if FView.Undo <> nil then
+  begin
+    HistoryButton(sbHomeEditUndo, FView.Undo.CanUndo, rsUndo, FView.Undo.UndoCaption, rsUndoCtrlZ);
+    HistoryButton(sbHomeEditRedo, FView.Undo.CanRedo, rsRedo, FView.Undo.RedoCaption, rsRedoCtrlY);
+  end
+  else
+  begin
+    HistoryButton(sbHomeEditUndo, False, rsUndo, '', rsUndoCtrlZ);
+    HistoryButton(sbHomeEditRedo, False, rsRedo, '', rsRedoCtrlY);
+  end;
+  FRibbonContext.RefreshAvailability(FDesign <> nil);
+  AlignMenuOpen;
+  UpdateSheetCommands;
+  TRibbonContext.EnableCommand(miClose, FDocs.Count > 0);
+  TRibbonContext.EnableCommand(miCloseAll, FDocs.Count > 0);
+  TRibbonContext.EnableCommand(miNextDoc, FDocs.Count > 1);
+  TRibbonContext.EnableCommand(miPrevDoc, FDocs.Count > 1);
+  FRibbonContext.RefreshTools;
+  sbDrawMeasureRulerAB.Checked := miDrawRulerAB.Checked;
   UpdateToolPanel;           // the Properties panel of the draw tool in use
   UpdateRibbonFromView;      // the rulers and border of this sheet
   UpdatePositionBar;         // the grid size, snap and units of the Position bar
   UpdateRepeatMenu;          // the Repeat Directions of this design
   UpdateSymbolMenu;          // the symbol editor's commands
+  if FEnclPanelFrame <> nil then
+    UpdateEnclRibbon;        // (J65: the sheet's layout scale on the Subpanel pane, after an undo too)
 end;
 
 { ------------------------------------------------------------------ properties on the ribbon }
@@ -1841,40 +2280,6 @@ begin
       plPropsProperties.Controls[i].Free;
     Dec(i);
   end;
-end;
-
-{ ===========================================================================
-  HexOfColor  (function)
-  Parameters:
-    C: TColor - the color
-  Returns:
-    String - six hex digits
-  Notes:
-    Converts a Lazarus color to RRGGBB text for properties.
-  =========================================================================== }
-function HexOfColor(C: TColor): String;
-var
-  V: Integer;
-begin
-  V := ColorToRGB(C);
-  Result := IntToHex(V and $FF, 2) + IntToHex((V shr 8) and $FF, 2) + IntToHex((V shr 16) and $FF, 2);
-end;
-
-{ ===========================================================================
-  ColorOfHex  (function)
-  Parameters:
-    const S: String - six hex digits
-  Returns:
-    TColor - the color
-  Notes:
-    Converts RRGGBB text to a Lazarus color.
-  =========================================================================== }
-function ColorOfHex(const S: String): TColor;
-var
-  V: Integer;
-begin
-  V := StrToIntDef('$' + S, 0);
-  Result := TColor(((V shr 16) and $FF) or (V and $FF00) or ((V and $FF) shl 16));
 end;
 
 { ===========================================================================
@@ -2062,7 +2467,9 @@ begin
     vtCircle: Result := 'circle';
     vtNote: Result := 'note';
     vtCloud: Result := 'cloud';
+    vtArrow: Result := 'arrow';
     vtMeasure: Result := 'measure';
+    vtDinRail: Result := 'dinrail';
     vtText: Result := 'text';
     vtSymbolText: Result := 'symboltext';
     vtLabel: Result := 'label';
@@ -2095,38 +2502,37 @@ begin
   begin
     K := PropFrameKeyOfObject(FView.SelectedObject(i));
     if K <> Result then
-      Exit('');
+    begin
+      if ((K = 'part') or (K = 'method')) and ((Result = 'part') or (Result = 'method')) then
+        Result := 'method'      { placed parts with plain symbols: the symbol frame (the part's details are not common to all) }
+      else
+        Exit('');
+    end;
   end;
 end;
+
 
 { ===========================================================================
   TfrmMain.ShowFrame  (function)
   Parameters:
-    AParent: TWinControl
-    AOwner: TComponent
-    const AKey: String - text
-    const Defs: TPropDefArray
-    ATagBase: Integer - whole number
-    var Items: TPropEditorArray - in/out: changed by the call
-    var AFrame: TFrame - in/out: changed by the call
-    var ABind: TFrameBindings - in/out: changed by the call
-    AProblems: TStringList
-  Returns:
-    Integer
+    AParent: TWinControl - Panel that displays the frame
+    AOwner: TComponent - Component responsible for freeing the frame
+    const AKey: String - Registered property frame key
+    const Defs: TPropDefArray - Property definitions for the current target
+    ATagBase: Integer - Offset that distinguishes tool editors from selection editors
+    var Items: TPropEditorArray - Receives the bound editor records
+    var AFrame: TFrame - Receives the created frame
+    var ABind: TFrameBindings - Receives the control to property mappings
+    AProblems: TStringList - Collects missing or incompatible bindings
   Notes:
-    Makes the registered frame of the designer in place of BuildEditors: the frame fills the
-    panel (above the label at its foot), its editors are found by their names
-    (QPropFrame.BindPropFrame), and each is given what BuildEditors gives its editors: a Tag,
-    the event that applies a change, the choices of a drop-down.
+    Create the registered frame on demand, bind its editors and connect any symbol actions. Return its
+    required width, or minus one if the key has no frame.
   =========================================================================== }
 function TfrmMain.ShowFrame(AParent: TWinControl; AOwner: TComponent; const AKey: String; const Defs: TPropDefArray; ATagBase: Integer; var Items: TPropEditorArray;
   var AFrame: TFrame; var ABind: TFrameBindings; AProblems: TStringList): Integer;
 var
   Cls: TPropFrameClass;
-  i, Groups, Chosen: Integer;      // (Groups: counts the blank items)
-  C: TControl;
-  Sl: TStringList;
-  Cb: TComboBox;
+  Chosen: Integer;
 begin
   Result := -1;
   Cls := PropFrameFor(AKey);
@@ -2140,99 +2546,15 @@ begin
   if AFrame is TfmPropertyBase then
     TfmPropertyBase(AFrame).AfterCreate;      { (the frame's own set-up: the font list, the pictures of a list) }
   BindPropFrame(AFrame, Defs, PropFrameAliases(AKey), ABind, AProblems);
+  if AFrame is TfmPropertyBase then
+    TfmPropertyBase(AFrame).DoShow;      { (the frame is on the ribbon, bound to the tool or selection: it may size itself now) }
   Result := Result + (AFrame.Width - Chosen);      { (ControlsHidden of the frame may have resized it; it is not aligned yet, so the panel is not what sets its width) }
   AFrame.Align := alClient;
-  if AFrame is TfmSymbols then
-    HookSymbolFrame(TfmSymbols(AFrame));
-  SetLength(Items, Length(ABind));
-  for i := 0 to High(ABind) do
-  begin
-    C := ABind[i].Control;
-    Items[i].Def := ABind[i].Def;
-    Items[i].Control := C;
-    Items[i].Mixed := False;
-    Items[i].Mode := ABind[i].Mode;
-    Items[i].OldClick := nil;
-    C.Tag := ATagBase + i;
-    if C is TCustomFloatSpinEdit then
-    begin
-      TCustomFloatSpinEdit(C).OnChange := @PropNumberChange;
-      if C is TSpinEdit then
-        TSpinEdit(C).OnEditingDone := @PropNumberDone
-      else if C is TFloatSpinEdit then
-        TFloatSpinEdit(C).OnEditingDone := @PropNumberDone;
-    end
-    else if C is TColorButton then
-      begin
-        TColorButton(C).OnColorChanged := @PropColorChanged;
-        TColorButton(C).OnClick := @ColorButtonClick;
-      end
-    else if C is TComboBox then
-    begin
-      Cb := TComboBox(C);
-      if ABind[i].Def.Kind = pkChoice then
-      begin
-        { the list is the choices of the property, unless the frame made one of its own of the right length (blank items drawn as pictures, say) }
-        Sl := TStringList.Create;
-        try
-          Sl.Delimiter := '|'; Sl.StrictDelimiter := True; Sl.DelimitedText := ABind[i].Def.Choices;
-          if Cb.Items.Count <> Sl.Count then
-          begin
-            if Assigned(Cb.OnDrawItem) then
-            begin
-              Sl.Clear;
-              for Groups := 1 to ChoiceCount(ABind[i].Def.Choices) do Sl.Add('');      { (the frame draws pictures, not words) }
-            end;
-            Cb.Items.Assign(Sl);
-          end;
-        finally
-          Sl.Free;
-        end;
-        if (ABind[i].Def.Choices = DashChoices) and not Assigned(Cb.OnDrawItem) then
-        begin
-          Cb.Style := csOwnerDrawFixed;
-          Cb.ItemHeight := ilListBoxImages.Height;
-          Cb.OnDrawItem := @LineStyleDrawItem;
-        end;
-        Cb.OnSelect := @PropChoiceChange;
-      end
-      else
-      begin
-        Cb.OnSelect := @PropComboDone;      { a font name or a size: chosen from the list or typed }
-        Cb.OnCloseUp := @PropComboDone;     { (the list closed with Enter after typing, which selects nothing) }
-        Cb.OnKeyDown := @PropComboKeyDown;
-        Cb.OnExit := @PropComboDone;
-      end;
-    end
-    else if C is TRadioButton then
-      TRadioButton(C).OnClick := @PropBoolClick      { (one of the radio buttons of a choice) }
-    else if C is TCheckBox then
-    begin
-      TCheckBox(C).AllowGrayed := False;
-      TCheckBox(C).OnClick := @PropBoolClick;
-    end
-    else if (C is TSpeedButton) and (ABind[i].Mode = bmDrop) then
-      TSpeedButton(C).OnClick := @PropBusClick      { (the phases of the bus: the picture, and the panel it drops down) }
-    else if (C is TSpeedButton) and (ABind[i].Mode = bmFill) then
-      TSpeedButton(C).OnClick := @PropFillClick      { (the whole fill editor: the picture of the fill, and the menu it drops down) }
-    else if C is TSpeedButton then
-    begin
-      Items[i].OldClick := TSpeedButton(C).OnClick;
-      if ABind[i].Mode = bmNormal then
-      begin
-        if TSpeedButton(C).GroupIndex = 0 then
-          TSpeedButton(C).GroupIndex := 100 + i;      { a button that stays down }
-        TSpeedButton(C).AllowAllUp := True;
-      end;
-      TSpeedButton(C).OnClick := @PropSpeedClick;
-    end
-    else if C is TEdit then
-      begin
-        TEdit(C).OnEditingDone := @PropEditDone;
-        TEdit(C).OnKeyDown := @PropEditKeyDown;
-        TEdit(C).OnChange := @PropEditChange;
-      end;
-  end;
+  FRibbonContext.Editors.AttachFrameEditors(ABind, Items, ATagBase, 0);
+  if AFrame is TfmPropSymbols then
+    HookSymbolFrame(TfmPropSymbols(AFrame), ATagBase);
+  if AFrame is TfmPropPart then
+    FRibbonContext.BindFrameButton(AFrame, TfmPropPart(AFrame).btnChooseProduct, @PartChooseClick);
 end;
 
 { ===========================================================================
@@ -2267,6 +2589,8 @@ begin
     else
       Result := FloatText(TCustomFloatSpinEdit(AControl).Value);
   end
+  else if AControl is TTrackBar then
+    Result := IntToStr(TTrackBar(AControl).Position)
   else if AControl is TColorButton then
     Result := HexOfColor(TColorButton(AControl).ButtonColor)
   else if AControl is TComboBox then
@@ -2303,15 +2627,36 @@ var
   Fr: TFrame;
   C: TComponent;
   Kc: Word;
+  Pnl: TPanel;
+  k: Integer;
 begin
   Result := False;
   if ATool then
     Fr := FToolFrame
   else
     Fr := FPropFrame;
-  if Fr = nil then
-    Exit;
-  C := Fr.FindComponent(AName);
+  C := nil;
+  if Fr <> nil then
+    C := Fr.FindComponent(AName);
+  if C = nil then
+  begin
+    { the font group of a selection that has no frame of its own (QFontGroup, put on the panel by BuildEditors) }
+    if ATool then
+      Pnl := FToolPanel
+    else
+      Pnl := plPropsProperties;
+    if Pnl <> nil then
+      for k := 0 to Pnl.ControlCount - 1 do
+        if (C = nil) and (Pnl.Controls[k] is TfmPropFontGroup) then
+          C := Pnl.Controls[k].FindComponent(AName);
+  end;
+  if (C = nil) and (Copy(AName, 1, 5) = 'prop:') then
+  begin
+    { an editor the panel made itself (no frame): 'prop:<property name>' }
+    for k := 0 to High(FProps) do
+      if (C = nil) and (FProps[k].Def.Name = Copy(AName, 6, MaxInt)) then
+        C := FProps[k].Control;
+  end;
   if not (C is TControl) then
     Exit;
   if (AAction = 'click') and (C is TRadioButton) then
@@ -2372,16 +2717,21 @@ begin
       TComboBox(C).OnExit(C);
     Result := True;
   end
-  else if (AAction = 'type') and (C is TEdit) then
+  else if (AAction = 'type') and (C is TCustomEdit) then
   begin
-    TEdit(C).Text := AValue;       // (the box's OnChange runs, as with each keystroke)
+    TCustomEdit(C).Text := AValue;       // (the box's OnChange runs, as with each keystroke)
     Result := True;
   end
-  else if (AAction = 'text') and (C is TEdit) then
+  else if (AAction = 'text') and (C is TCustomEdit) then
   begin
-    TEdit(C).Text := AValue;
-    if Assigned(TEdit(C).OnEditingDone) then
-      TEdit(C).OnEditingDone(C);
+    if C is TMemo then
+      TMemo(C).Text := StringReplace(StringReplace(AValue, '\n', LineEnding, [rfReplaceAll]), '\t', #9, [rfReplaceAll])      { (a script writes a line break as \n and a tab as \t) }
+    else
+      TCustomEdit(C).Text := AValue;
+    if (C is TEdit) and Assigned(TEdit(C).OnEditingDone) then
+      TEdit(C).OnEditingDone(C)
+    else if (C is TMemo) and Assigned(TMemo(C).OnEditingDone) then
+      TMemo(C).OnEditingDone(C);
     Result := True;
   end
   else if (AAction = 'text') and (C is TSpinEdit) then
@@ -2389,6 +2739,14 @@ begin
     TSpinEdit(C).Value := StrToIntDef(AValue, TSpinEdit(C).Value);       // a number typed and committed
     if Assigned(TSpinEdit(C).OnEditingDone) then
       TSpinEdit(C).OnEditingDone(C);
+    Result := True;
+  end
+  else if (AAction = 'text') and (C is TTrackBar) then
+  begin
+    TTrackBar(C).Position := StrToIntDef(AValue, TTrackBar(C).Position);       // a slider moved and let go
+    FPropTimer.Enabled := False;
+    FSpinPending := nil;
+    CommitSlider(TTrackBar(C));
     Result := True;
   end
   else if (AAction = 'color') and (C is TColorButton) then
@@ -2485,6 +2843,25 @@ begin
   end;
 end;
 
+{ the number of the property of that name in a list, -1 for none }
+{ ===========================================================================
+  PropIndex  (function)
+  Parameters:
+    const Defs: TPropDefArray - Property definitions to search
+    const AName: String - Exact property name to find
+  Notes:
+    Return the zero-based position of a named property, or minus one when the definition is missing.
+  =========================================================================== }
+function PropIndex(const Defs: TPropDefArray; const AName: String): Integer;
+var
+  i: Integer;
+begin
+  Result := -1;
+  for i := 0 to High(Defs) do
+    if Defs[i].Name = AName then
+      Exit(i);
+end;
+
 { ===========================================================================
   TfrmMain.BuildEditors  (function)
   Parameters:
@@ -2500,11 +2877,12 @@ end;
     5 and the second at 5, 56 (36 pixel rows, a shorter control centred on the row), PropGap
     pixels between columns. The values are filled in by the caller.
   =========================================================================== }
-function TfrmMain.BuildEditors(APanel: TPanel; const Defs: TPropDefArray; ATagBase: Integer; var Items: TPropEditorArray): Integer;
+function TfrmMain.BuildEditors(APanel: TPanel; const Defs: TPropDefArray; ATagBase: Integer; var Items: TPropEditorArray; ALeft: Integer): Integer;
 var
   i, Row, Col, X, LabW, CtlW, CtlH, RightEnd: Integer;
   Lab: TLabel;
   Ed: TEdit;
+  Mm: TMemo;
   Cb: TComboBox;
   Ck: TCheckBox;
   Bt: TColorButton;
@@ -2514,7 +2892,44 @@ var
   W: array of Integer;      // the widest of each column (caption, gap and editor)
   Ctl: array of TControl;
   Cap: array of TLabel;
+  FontDefs, Rest: TPropDefArray;
+  Fg: TfmPropFontGroup;
+  FBind: TFrameBindings;
+  FProblems: TStringList;
+  n: Integer;
 begin
+  { the font properties the objects share are one group (the face, size, bold and italic as the designed frames lay them out), not four captions and editors }
+  if (ALeft = 0) and (PropIndex(Defs, 'font.face') >= 0) and (PropIndex(Defs, 'font.height') >= 0) and (PropIndex(Defs, 'font.bold') >= 0) and (PropIndex(Defs, 'font.italic') >= 0) then
+  begin
+    SetLength(FontDefs, 0);
+    SetLength(Rest, 0);
+    for i := 0 to High(Defs) do
+      if (Defs[i].Name = 'font.face') or (Defs[i].Name = 'font.height') or (Defs[i].Name = 'font.bold') or (Defs[i].Name = 'font.italic') then
+      begin
+        SetLength(FontDefs, Length(FontDefs) + 1);
+        FontDefs[High(FontDefs)] := Defs[i];
+      end
+      else
+      begin
+        SetLength(Rest, Length(Rest) + 1);
+        Rest[High(Rest)] := Defs[i];
+      end;
+    Fg := TfmPropFontGroup.Create(APanel);
+    Fg.Parent := APanel;
+    Fg.SetBounds(PropLeft, 0, Fg.Width, Fg.Height);
+    FProblems := TStringList.Create;
+    try
+      BindPropFrame(Fg, FontDefs, nil, FBind, FProblems);
+    finally
+      FProblems.Free;
+    end;
+    Result := BuildEditors(APanel, Rest, ATagBase, Items, PropLeft + Fg.Width + PropGap);
+    n := Length(Items);
+    FRibbonContext.Editors.AttachFrameEditors(FBind, Items, ATagBase, n);
+    if Length(Rest) = 0 then
+      Result := PropLeft + Fg.Width + PropLeft;
+    Exit;
+  end;
   SetLength(Items, Length(Defs));
   SetLength(Ctl, Length(Defs));
   SetLength(Cap, Length(Defs));
@@ -2540,7 +2955,7 @@ begin
           Cb.Style := csDropDownList;
           if Defs[i].Choices = DashChoices then
           begin
-            { any list of line styles (the choices are Solid, Dash, Dot, Dash-dot, Dash-dot-dot) shows them as pictures (ilListBoxImages: dash, dot, dash-dot, dash-dot-dot; Solid is drawn) }
+            { any list of line styles (the choices are Solid, Dash 50%, Dash, Dot, Dash-dot, Dash-dot-dot) shows them as pictures (ilListBoxImages, image N for item N) }
             Cb.Style := csOwnerDrawFixed;
             Cb.ItemHeight := ilListBoxImages.Height;
             Cb.OnDrawItem := @LineStyleDrawItem;
@@ -2610,6 +3025,21 @@ begin
           Items[i].Control := Fl;
         end;
     else
+      if Defs[i].Kind = pkMemo then
+      begin
+        { a note's text: several lines (Enter starts a line, Tab indents); it is applied when the box is left }
+        Mm := TMemo.Create(APanel);
+        Mm.Parent := APanel;
+        Mm.Tag := ATagBase + i;
+        Mm.WantTabs := True;
+        Mm.ScrollBars := ssAutoVertical;
+        Mm.OnEditingDone := @PropEditDone;
+        Mm.OnKeyDown := @PropEditKeyDown;
+        Mm.OnChange := @PropEditChange;
+        Mm.SetBounds(0, 0, PropTextWidth, PropRowHeight - 2);
+        Items[i].Control := Mm;
+      end
+      else
       begin
         Ed := TEdit.Create(APanel);
         Ed.Parent := APanel;
@@ -2628,7 +3058,7 @@ begin
   end;
   { place them: two rows (the first starts at 5, 5 and the second at 5, 56, in 36 pixel high rows); a control
     shorter than that is centred on the row's middle; PropGap pixels between the columns }
-  X := PropLeft;
+  X := PropLeft + ALeft;
   RightEnd := X;
   for Col := 0 to High(W) do
   begin
@@ -2668,7 +3098,8 @@ begin
   FUpdatingProps := True;
   try
     ClearPropEditors;
-    if FView.SelectedCount = 0 then
+    { an enclosure cover has no properties here (it is edited on the Enclosures ribbon): its pane is not shown, as with nothing selected }
+    if (FView.SelectedCount = 0) or (FView.SelectedEnclCover <> nil) or (FView.PlacingEnclCover <> nil) then
     begin
       FPropLabel.Caption := rsNothingSelected;
       FPropLabel.Visible := True;
@@ -2678,8 +3109,8 @@ begin
       Exit;
     end;
     Defs := CommonProps(FView.SelectedList);
-    pnlPropsSep.Left := 5000;             { alLeft controls line up by Left: the separator first (after Position), then the panel }
-    plPropsProperties.Left := 5002;
+    FPropKey := SelectionFrameKey;
+    PlacePropsPanel(FPropKey);            { alLeft controls line up by Left: the separator, the panel, then the Part pane (on the Enclosures ribbon for a DIN rail) }
     pnlPropsSep.Visible := True;          { the properties are shown: a 2 pixel separator and then the panel, at the right of the View ribbon }
     plPropsProperties.Visible := True;
     FPropLabel.Caption := DescribeSelection;
@@ -2687,6 +3118,9 @@ begin
     FPropLabel.Visible := not FrameLabelsItself(FPropFrame);      { a frame labels itself (lbCaption, or a caption on each panel), so the form's label is not added }
     if FrameOwnsCaption(FPropFrame) then
       TfmPropertyBase(FPropFrame).lbCaption.Caption := FPropLabel.Caption;
+    { (a symbol's pane says only "Symbol": its reference would widen or wrap the caption; the status bar still shows it) }
+    if FPropFrame is TfmPropSymbols then
+      TfmPropertyBase(FPropFrame).lbCaption.Caption := rsSymbol;
     if Need >= 0 then
       SizePropsPanel(Need + (plPropsProperties.Width - plPropsProperties.ClientWidth))      { the frame as it was designed, and the panel's border }
     else
@@ -2695,7 +3129,7 @@ begin
     FUpdatingProps := False;
   end;
   ShowPropValues;
-  if FAutoShowParams and (FPropFrame is TfmSymbols) then
+  if FAutoShowParams and (FPropFrame is TfmPropSymbols) then
     Application.QueueAsyncCall(@AutoShowSymbolList, 0);
 end;
 
@@ -2748,6 +3182,88 @@ end;
     nothing to choose, removes them. The values chosen are kept by the view and given to every
     new object.
   =========================================================================== }
+{ ===========================================================================
+  TfrmMain.ToolPanelHost  (function)
+  Parameters:  none
+  Notes:
+    Return the Enclosures tab for the DIN rail tool when available and the Draw tab for other tools.
+  =========================================================================== }
+function TfrmMain.ToolPanelHost: TWinControl;
+begin
+  if (FView <> nil) and (FView.Tool = vtDinRail) and (FTabEncl <> nil) then
+    Result := FTabEncl
+  else
+    Result := FTabDraw;
+end;
+
+{ ===========================================================================
+  TfrmMain.EnclPropsKey  (function)
+  Parameters:
+    const AKey: String - a property frame key (SelectionFrameKey)
+  Returns:
+    Boolean - True for the kinds whose properties are on the Enclosures ribbon
+  Notes:
+    J65. A DIN rail chosen shows its pane on the Enclosures ribbon (PlacePropsPanel), not on the View ribbon.
+  =========================================================================== }
+function TfrmMain.EnclPropsKey(const AKey: String): Boolean;
+begin
+  Result := SameText(AKey, 'dinrail');
+end;
+
+{ ===========================================================================
+  TfrmMain.PlacePropsPanel  (procedure)
+  Parameters:
+    const AKey: String - the frame key of the selection
+  Notes:
+    J65. The selection's Properties panel (pnlPropsSep and plPropsProperties, made on the View ribbon by the designer) is moved to the end of the Enclosures
+    ribbon for the kinds EnclPropsKey names, and back to its place on the View ribbon (before the Part pane, PlacePartPane) for every other selection. Only
+    the parent changes: the editors, FProps and the values are the same either way.
+  =========================================================================== }
+procedure TfrmMain.PlacePropsPanel(const AKey: String);
+var
+  Host: TWinControl;
+  i, R: Integer;
+begin
+  Host := FTabView;
+  if (FTabEncl <> nil) and EnclPropsKey(AKey) then
+    Host := FTabEncl;
+  if plPropsProperties.Parent <> Host then
+  begin
+    Host.DisableAlign;
+    try
+      pnlPropsSep.Parent := Host;
+      plPropsProperties.Parent := Host;
+    finally
+      Host.EnableAlign;
+    end;
+  end;
+  if Host = FTabEncl then
+  begin
+    { just past the right edge of the other panes (the Cover and Subpanel panes), so alLeft puts the separator and the panel after them. Not a large number
+      such as 90000: the panel has a window by now, and on Windows a move to x 90000 sends a WM_MOVE whose x does not fit (a range check error). }
+    R := 0;
+    for i := 0 to FTabEncl.ControlCount - 1 do
+      if (FTabEncl.Controls[i] <> pnlPropsSep) and (FTabEncl.Controls[i] <> plPropsProperties) then
+        R := Max(R, FTabEncl.Controls[i].Left + FTabEncl.Controls[i].Width);
+    FTabEncl.DisableAlign;
+    try
+      pnlPropsSep.Left := R + 1;
+      plPropsProperties.Left := R + 1 + pnlPropsSep.Width + 1;
+    finally
+      FTabEncl.EnableAlign;
+    end;
+  end
+  else
+    PlacePartPane;
+end;
+
+{ ===========================================================================
+  TfrmMain.UpdateToolPanel  (procedure)
+  Parameters:  none
+  Notes:
+    Show the editors required by the current drawing tool. Release the panel when there is no sheet, no
+    active drawing tool or no editable property.
+  =========================================================================== }
 procedure TfrmMain.UpdateToolPanel;
 var
   Defs: TPropDefArray;
@@ -2776,13 +3292,13 @@ begin
   FToolSep.Width := 2;
   FToolSep.Align := alLeft;
   FToolSep.Left := 100000;      // (after everything else on the sheet)
-  FToolSep.Parent := FTabDraw;
+  FToolSep.Parent := ToolPanelHost;
   FToolPanel := TPanel.Create(Self);
   FToolPanel.Caption := '';
   FToolPanel.BevelOuter := bvNone;
   FToolPanel.Align := alLeft;
   FToolPanel.Left := 100001;
-  FToolPanel.Parent := FTabDraw;
+  FToolPanel.Parent := ToolPanelHost;
   FToolLabel := TLabel.Create(FToolPanel);
   FToolLabel.Parent := FToolPanel;
   FToolLabel.Align := alBottom;
@@ -2915,6 +3431,35 @@ begin
 end;
 
 { ===========================================================================
+  TfrmMain.ToolTextDone  (function)
+  Parameters:
+    ATyped: Boolean - True: AText is typed into the box first (as keys would: its OnChange runs)
+    const AText: String - the text typed
+  Returns:
+    String - the box's text, '' when the tool has no text box
+  Notes:
+    For the self-test script: the tool's text box gives up the focus (its OnEditingDone, PropEditDone), as when the sheet is clicked.
+  =========================================================================== }
+function TfrmMain.ToolTextDone(ATyped: Boolean; const AText: String): String;
+var
+  i: Integer;
+  Box: TCustomEdit;
+begin
+  Result := '';
+  Box := nil;
+  for i := 0 to High(FToolEditors) do
+    if (FToolEditors[i].Def.Name = 'text') and (FToolEditors[i].Control is TCustomEdit) then
+      Box := FToolEditors[i].Control as TCustomEdit;
+  if Box <> nil then
+  begin
+    if ATyped then
+      Box.Text := AText;
+    PropEditDone(Box);
+    Result := Box.Text;
+  end;
+end;
+
+{ ===========================================================================
   TfrmMain.SetToolPropertyText  (function)
   Parameters:
     const AName: String - the name
@@ -2950,7 +3495,7 @@ begin
   FUpdatingProps := True;
   try
     for i := 0 to High(FToolEditors) do
-      ShowEditorValue(FToolEditors[i], FView.ToolPropValue(FToolOf, FToolEditors[i].Def.Name), False);
+      FRibbonContext.Editors.ShowEditorValue(FToolEditors[i], FView.ToolPropValue(FToolOf, FToolEditors[i].Def.Name), False);
   finally
     FUpdatingProps := False;
   end;
@@ -3003,119 +3548,26 @@ var
   V: String;
   Mixed: Boolean;
 begin
+  { the selection is now of another kind than the editors were made for (an object just drawn is chosen before the view reports the new
+    selection): the editors are made again, which shows the values. The old editors are not given the new selection's values: a frame's own
+    events (the stencil's percentage, say) would run for a selection they are not about }
+  if (Length(FProps) > 0) and (FView <> nil) and (SelectionFrameKey <> FPropKey) then
+  begin
+    RebuildProps;
+    Exit;
+  end;
   FUpdatingProps := True;
   try
     for i := 0 to High(FProps) do
     begin
       V := CommonValue(FView.SelectedList, FProps[i].Def.Name, Mixed);
       FProps[i].Mixed := Mixed;
-      ShowEditorValue(FProps[i], V, Mixed);
+      FRibbonContext.Editors.ShowEditorValue(FProps[i], V, Mixed);
     end;
   finally
     FUpdatingProps := False;
   end;
   ShowSymbolFrames;
-end;
-
-{ ===========================================================================
-  TfrmMain.ShowEditorValue  (procedure)
-  Parameters:
-    var AEditor: TPropEditor - in/out: changed by the call
-    const AValue: String - the value
-    AMixed: Boolean - flag
-  Notes:
-    Puts a value into an editor of the selection or of the tool (the caller has FUpdatingProps
-    set). What is shown depends on the control: a choice in a drop-down is selected by its
-    position, in a check box it is ticked when the choice is not the first, on a button the
-    picture of the direction is chosen; a yes/no in a check box is ticked, on a toggle button
-    the button is pressed; a number in a number box (or as text in a drop-down); a color on a
-    color button; text in a box or a drop-down.
-  =========================================================================== }
-procedure TfrmMain.ShowEditorValue(var AEditor: TPropEditor; const AValue: String; AMixed: Boolean);
-var
-  C: TControl;
-  K: Integer;
-begin
-  C := AEditor.Control;
-  AEditor.ShownText := '';
-  case AEditor.Def.Kind of
-    pkChoice:
-      begin
-        K := -1;
-        if not AMixed then
-          K := ChoiceIndex(AEditor.Def.Choices, AValue);
-        if C is TComboBox then
-          TComboBox(C).ItemIndex := K
-        else if C is TRadioButton then
-          TRadioButton(C).Checked := (K >= 0) and (K = RadioChoice(TRadioButton(C), AEditor.Def.Choices))
-        else if C is TCheckBox then
-          TCheckBox(C).Checked := K > 0
-        else if (C is TSpeedButton) and (AEditor.Mode = bmDrop) then
-          ShowBusGlyph(TSpeedButton(C), IfThen(K >= 0, K + 1, 0), 0)
-        else if (C is TSpeedButton) and (AEditor.Mode = bmFill) then
-          ShowFillGlyph(TSpeedButton(C), K, ColorOfHex(FillColorOf(C.Tag)))
-        else if C is TSpeedButton then
-        begin
-          if AEditor.Def.Choices = DirChoices then
-            K := ChoiceIndex(PropDirRotation, AValue)
-          else
-            K := ChoiceIndex(AEditor.Def.Choices, AValue);
-          if K >= 0 then
-            TSpeedButton(C).ImageIndex := PropDirGlyph + K;      { (the pictures of the directions, in the frame's own image list) }
-        end;
-      end;
-    pkInt, pkFloat:
-      if C is TCustomComboBox then
-      begin
-        if AMixed then
-          AEditor.ShownText := ''
-        else
-          AEditor.ShownText := IntToStr(Round(ParseFloat(AValue, 0)));
-        TCustomComboBox(C).Text := AEditor.ShownText;
-      end
-      else
-        ShowNumberValue(AEditor, AValue, AMixed);
-    pkBool:
-      begin
-        if C is TCheckBox then
-        begin
-          if AMixed then
-            TCheckBox(C).State := cbGrayed
-          else
-            TCheckBox(C).Checked := AValue = '1';
-        end
-        else if C is TSpeedButton then
-          TSpeedButton(C).Down := (not AMixed) and (AValue = '1');
-      end;
-    pkColor:
-      begin
-        if AMixed then
-          (C as TColorButton).ButtonColor := clBtnFace
-        else
-          (C as TColorButton).ButtonColor := ColorOfHex(AValue);
-        (C as TColorButton).Hint := AValue;
-        (C as TColorButton).ShowHint := True;
-      end;
-  else
-    begin
-      if AMixed then
-        AEditor.ShownText := ''
-      else
-        AEditor.ShownText := StringReplace(AValue, #10, '\n', [rfReplaceAll]);
-      if C is TCustomComboBox then
-      begin
-        TCustomComboBox(C).Text := AEditor.ShownText;
-        K := TCustomComboBox(C).Items.IndexOf(AEditor.ShownText);
-        if K >= 0 then
-          TCustomComboBox(C).ItemIndex := K;
-      end
-      else if C is TCustomEdit then
-      begin
-        TCustomEdit(C).Text := AEditor.ShownText;
-        TCustomEdit(C).TextHint := rsMixed2;
-      end;
-    end;
-  end;
 end;
 
 { ===========================================================================
@@ -3160,7 +3612,7 @@ begin
     Exit;
   if (FToolEditors[I - TOOLPROP_BASE].Def.Name <> 'text') or not (FView.Tool in [vtText, vtLabel, vtNote, vtPower]) then
     Exit;
-  FView.SetToolDefault(FToolOf, 'text', (Sender as TEdit).Text);
+  FView.SetToolDefault(FToolOf, 'text', StringReplace((Sender as TCustomEdit).Text, LineEnding, #10, [rfReplaceAll]));
   FView.Invalidate;
 end;
 
@@ -3191,15 +3643,15 @@ var
   i: Integer;
 begin
   for i := 0 to High(FToolEditors) do
-    if ((FToolEditors[i].Def.Name = 'text') or (FToolEditors[i].Def.Name = 'symtext.text')) and (FToolEditors[i].Control is TEdit) and FToolEditors[i].Control.Visible then
+    if ((FToolEditors[i].Def.Name = 'text') or (FToolEditors[i].Def.Name = 'symtext.text')) and (FToolEditors[i].Control is TCustomEdit) and FToolEditors[i].Control.Visible then
     begin
       { CanFocus is asked first: SetFocus on a box that cannot take it (its tab is not showing, the window is not shown yet) raises an exception,
         which stops the program in the debugger even though it is caught here }
-      if (FToolEditors[i].Control as TEdit).CanFocus then
+      if (FToolEditors[i].Control as TCustomEdit).CanFocus then
       begin
         try
-          (FToolEditors[i].Control as TEdit).SetFocus;
-          (FToolEditors[i].Control as TEdit).SelectAll;
+          (FToolEditors[i].Control as TCustomEdit).SetFocus;
+          (FToolEditors[i].Control as TCustomEdit).SelectAll;
         except
           // (still not focusable)
         end;
@@ -3214,7 +3666,7 @@ end;
     Sender: TObject - the edit box
   Notes:
     Event handler: a text editor lost focus or Enter was pressed, so apply its text (an
-    untouched "mixed" field is left alone).
+    untouched "mixed" field, or any box still showing the text it was given, is left alone).
   =========================================================================== }
 procedure TfrmMain.PropEditDone(Sender: TObject);
 var
@@ -3224,20 +3676,55 @@ begin
   if FUpdatingProps then
     Exit;
   I := (Sender as TControl).Tag;
-  V := StringReplace((Sender as TEdit).Text, '\n', #10, [rfReplaceAll]);
+  V := StringReplace(StringReplace((Sender as TCustomEdit).Text, LineEnding, #10, [rfReplaceAll]), '\n', #10, [rfReplaceAll]);
+  if (Sender is TMemo) and not TextBoxHasLines(Sender as TControl) then
+    V := StringReplace(StringReplace(V, #13, '', [rfReplaceAll]), #10, ' ', [rfReplaceAll]);      { (one line only: a break pasted in becomes a space) }
   if I >= TOOLPROP_BASE then begin
+    { the tool's box as well: one that still shows what it was given applies nothing. (After a text or label is placed the box takes the focus,
+      showing LABEL; clicking the sheet again takes it away. Applying it then would make LABEL a typed text, which wins over the number of the wire the
+      label goes on: TSchematicView.LabelTextAt. What is typed is applied as it is typed, PropEditChange) }
+    if (I - TOOLPROP_BASE <= High(FToolEditors)) and ((Sender as TCustomEdit).Text = FToolEditors[I - TOOLPROP_BASE].ShownText) then
+      Exit;
     CommitToolProp(I - TOOLPROP_BASE, V);
     Exit;
   end;
   if (I < 0) or (I > High(FProps)) then
     Exit;
   { a box that still shows what it was given applies nothing (the box takes the focus when a text is selected, and gives it up again at the next click) }
-  if (Sender as TEdit).Text = FProps[I].ShownText then
+  if (Sender as TCustomEdit).Text = FProps[I].ShownText then
     Exit;
   { an untouched "mixed" field stays as it is }
   if FProps[I].Mixed and (V = '') then
     Exit;
   CommitProp(I, V);
+end;
+
+{ ===========================================================================
+  TfrmMain.FinishPendingEdit / FinishPendingEditEvent  (procedures)
+  Parameters:
+    Sender: TObject - the tab strip (the event)
+  Notes:
+    A ribbon box stores what was typed when it loses the focus or Enter is pressed (OnEditingDone). The document and sheet tabs, the menu and Ctrl+S take no focus,
+    so a value just typed (a pin's number, say) would be lost by closing or saving: before those the box with the focus is told it is done. Not for the drawing
+    area (its EditingDone means nothing) nor while the props are being filled.
+  =========================================================================== }
+procedure TfrmMain.FinishPendingEdit;
+begin
+  if (not FUpdatingProps) and (ActiveControl <> nil) and (ActiveControl <> FView) and
+     ((ActiveControl is TCustomEdit) or (ActiveControl is TCustomComboBox)) then
+    ActiveControl.EditingDone;
+end;
+
+{ ===========================================================================
+  TfrmMain.FinishPendingEditEvent  (procedure)
+  Parameters:
+    Sender: TObject - Control requesting completion of the pending edit
+  Notes:
+    Commit the pending property value before another operation changes the editing target.
+  =========================================================================== }
+procedure TfrmMain.FinishPendingEditEvent(Sender: TObject);
+begin
+  FinishPendingEdit;
 end;
 
 { ===========================================================================
@@ -3248,8 +3735,8 @@ end;
     AIndex: Integer - whole number
     ASelected: Boolean - flag
   Notes:
-    Draws a line style as a picture: item N is image N of ilListBoxImages (0 solid, 1 dashed, 2
-    dot, 3 dash dot, 4 dash dot dot).
+    Draws a line style as a picture: item N is image N of ilListBoxImages (0 solid, 1 the 50 % dash,
+    2 dashed, 3 dot, 4 dash dot, 5 dash dot dot), the order of DashChoices (UProps).
   =========================================================================== }
 procedure TfrmMain.PaintLineStyleItem(ACanvas: TCanvas; const ARect: TRect; AIndex: Integer; ASelected: Boolean);
 var
@@ -3317,11 +3804,16 @@ end;
   =========================================================================== }
 function TfrmMain.EditorOfTag(ATag: Integer): PPropEditor;
 begin
+  Result := nil;
   if ATag >= TOOLPROP_BASE then
-    Result := @FToolEditors[ATag - TOOLPROP_BASE]
-  else
+  begin
+    if ATag - TOOLPROP_BASE <= High(FToolEditors) then
+      Result := @FToolEditors[ATag - TOOLPROP_BASE];
+  end
+  else if (ATag >= 0) and (ATag <= High(FProps)) then
     Result := @FProps[ATag];
 end;
+
 
 { ===========================================================================
   TfrmMain.PropComboKeyDown  (procedure)
@@ -3373,11 +3865,10 @@ end;
 { ===========================================================================
   TfrmMain.PropSpeedClick  (procedure)
   Parameters:
-    Sender: TObject - the component that raised the event
+    Sender: TObject - Frame action whose tag identifies the property editor
   Notes:
-    Event handler: a toggle button (bold, italic) applies 1 or 0; a button for a choice (the
-    direction of a power symbol) goes on to the next choice of PropDirRotation. The frame's own
-    OnClick is called first.
+    Advance a choice button to the next value or toggle a Boolean property. A mixed selection becomes
+    checked on the first click.
   =========================================================================== }
 procedure TfrmMain.PropSpeedClick(Sender: TObject);
 var
@@ -3385,10 +3876,8 @@ var
   Rot: String;
   Ed: PPropEditor;
 begin
-  I := (Sender as TControl).Tag;
+  I := (Sender as TComponent).Tag;
   Ed := EditorOfTag(I);
-  if Assigned(Ed^.OldClick) then
-    Ed^.OldClick(Sender);
   if FUpdatingProps then
     Exit;
   if Ed^.Mode = bmCycle then
@@ -3398,10 +3887,8 @@ begin
       Rot := PropDirRotation;      { (Up, Right, Down, Left: turning clockwise) }
     CommitAny(I, ChoiceText(Rot, (ChoiceIndex(Rot, CurrentChoice(I)) + 1) mod ChoiceCount(Rot)));
   end
-  else if (Sender as TSpeedButton).Down then
-    CommitAny(I, '1')
   else
-    CommitAny(I, '0');
+    CommitAny(I, IntToStr(Ord(Ed^.Mixed or (CurrentChoice(I) <> '1'))));
 end;
 
 { ===========================================================================
@@ -3431,42 +3918,11 @@ begin
 end;
 
 { ===========================================================================
-  TfrmMain.ShowFillGlyph  (procedure)
-  Parameters:
-    AButton: TSpeedButton
-    AChoice: Integer - whole number
-    AColor: TColor
-  Notes:
-    Draws the fill on the button as a 32 x 32 picture (DrawFillGlyph: the pattern in the color
-    inside a 1 pixel black outline), and puts what it shows in the hint.
-  =========================================================================== }
-procedure TfrmMain.ShowFillGlyph(AButton: TSpeedButton; AChoice: Integer; AColor: TColor);
-var
-  B: TBitmap;
-begin
-  B := TBitmap.Create;
-  try
-    B.SetSize(32, 32);
-    DrawFillGlyph(B.Canvas, Rect(0, 0, 32, 32), AChoice, AColor);
-    AButton.Glyph.Assign(B);
-  finally
-    B.Free;
-  end;
-  if AChoice < 0 then
-    AButton.Hint := rsFillMixed
-  else
-    AButton.Hint := Format(rsFill2, [ChoiceText(FillChoices, AChoice), HexOfColor(AColor)]);
-  AButton.ShowHint := True;
-end;
-
-{ ===========================================================================
   TfrmMain.IsFillButton  (function)
   Parameters:
-    AControl: TComponent
-  Returns:
-    Boolean
+    AControl: TComponent - Control to inspect
   Notes:
-    TODO: describe.
+    Return whether the control is bound to a fill style editor on the tool or selection panel.
   =========================================================================== }
 function TfrmMain.IsFillButton(AControl: TComponent): Boolean;
 var
@@ -3517,11 +3973,9 @@ end;
 { ===========================================================================
   TfrmMain.IsBusButton  (function)
   Parameters:
-    AControl: TComponent
-  Returns:
-    Boolean
+    AControl: TComponent - Control to inspect
   Notes:
-    TODO: describe.
+    Return whether the control opens the bus phase and wire spacing editor.
   =========================================================================== }
 function TfrmMain.IsBusButton(AControl: TComponent): Boolean;
 var
@@ -3535,56 +3989,6 @@ begin
     Result := (T - TOOLPROP_BASE <= High(FToolEditors)) and (FToolEditors[T - TOOLPROP_BASE].Control = AControl) and (FToolEditors[T - TOOLPROP_BASE].Mode = bmDrop)
   else
     Result := (T >= 0) and (T <= High(FProps)) and (FProps[T].Control = AControl) and (FProps[T].Mode = bmDrop);
-end;
-
-{ ===========================================================================
-  TfrmMain.ShowBusGlyph  (procedure)
-  Parameters:
-    AButton: TSpeedButton
-    APhases: Integer - whole number
-    ASpacingMm: Double - number
-  Notes:
-    Draws one line, or three side by side, as a 32 x 32 picture on the button, and puts what it
-    shows in the hint.
-  =========================================================================== }
-procedure TfrmMain.ShowBusGlyph(AButton: TSpeedButton; APhases: Integer; ASpacingMm: Double);
-var
-  B: TBitmap;
-  X: Integer;
-begin
-  B := TBitmap.Create;
-  try
-    B.SetSize(32, 32);
-    B.Canvas.Brush.Color := clWhite;
-    B.Canvas.FillRect(0, 0, 32, 32);
-    B.Canvas.Pen.Color := clBlue;
-    B.Canvas.Pen.Width := 3;
-    if APhases >= 2 then
-    begin
-      for X := 0 to Min(6, APhases) - 1 do
-      begin
-        B.Canvas.MoveTo(5 + X * (22 div (Min(6, APhases) - 1 + Ord(APhases < 3))), 3);
-        B.Canvas.LineTo(5 + X * (22 div (Min(6, APhases) - 1 + Ord(APhases < 3))), 28);
-      end;
-    end
-    else
-    begin
-      B.Canvas.MoveTo(16, 3);
-      B.Canvas.LineTo(16, 28);
-    end;
-    AButton.Glyph.Assign(B);
-  finally
-    B.Free;
-  end;
-  if APhases = 3 then
-    AButton.Hint := rsBusPhase
-  else if APhases >= 2 then
-    AButton.Hint := Format(rsBusWires, [APhases])
-  else if APhases = 1 then
-    AButton.Hint := rsBusPhase2
-  else
-    AButton.Hint := rsBusMixed;
-  AButton.ShowHint := True;
 end;
 
 { ===========================================================================
@@ -3690,10 +4094,8 @@ end;
 { ===========================================================================
   TfrmMain.BusDropForm  (function)
   Parameters:  none
-  Returns:
-    TForm
   Notes:
-    TODO: describe.
+    Return the existing bus settings dropdown for inspection, or nil if it has not been opened.
   =========================================================================== }
 function TfrmMain.BusDropForm: TForm;
 begin
@@ -3703,12 +4105,12 @@ end;
 { ===========================================================================
   TfrmMain.CommitNamed  (procedure)
   Parameters:
-    ATag: Integer - whole number
-    const AName: String - the name
-    const AValue: String - the value
+    ATag: Integer - Tag identifying the tool or selection panel
+    const AName: String - Property identifier
+    const AValue: String - New value in the property's text format
   Notes:
-    Applies a property that has no editor of its own (the fill color, which the Fill button
-    edits with the fill type) to the tool or to the selected objects.
+    Apply a property by name to the placement defaults or the selected objects and refresh the
+    corresponding editors.
   =========================================================================== }
 procedure TfrmMain.CommitNamed(ATag: Integer; const AName, AValue: String);
 begin
@@ -3824,27 +4226,6 @@ begin
 end;
 
 { ===========================================================================
-  TfrmMain.ShowNumberValue  (procedure)
-  Parameters:
-    var AEditor: TPropEditor - in/out: changed by the call
-    const AValue: String - the value
-    AMixed: Boolean - flag
-  Notes:
-    Shows a value in a number box (the caller has FUpdatingProps set, so this is not taken for
-    an edit) and remembers it in AEditor.Shown, which is what CommitNumber compares with.
-  =========================================================================== }
-procedure TfrmMain.ShowNumberValue(var AEditor: TPropEditor; const AValue: String; AMixed: Boolean);
-var
-  Box: TCustomFloatSpinEdit;
-begin
-  Box := AEditor.Control as TCustomFloatSpinEdit;
-  AEditor.Shown := ParseFloat(AValue, 0);
-  Box.ValueEmpty := AMixed;
-  if not AMixed then
-    Box.Value := AEditor.Shown;
-end;
-
-{ ===========================================================================
   TfrmMain.CommitNumber  (procedure)
   Parameters:
     ABox: TCustomFloatSpinEdit
@@ -3927,6 +4308,34 @@ begin
 end;
 
 { ===========================================================================
+  TfrmMain.TypeText  (function)
+  Parameters:
+    const AName: String - the property (text, pin.number ...)
+    const AValue: String - what is typed
+  Returns:
+    Boolean - True when the selection has that property in a text box
+  Notes:
+    For the script (typetext): the box gets the focus and the text, and is not told it is done.
+  =========================================================================== }
+function TfrmMain.TypeText(const AName, AValue: String): Boolean;
+var
+  i: Integer;
+  Ctl: TControl;
+begin
+  Result := False;
+  Ctl := nil;
+  for i := 0 to High(FProps) do
+    if FProps[i].Def.Name = AName then
+      Ctl := FProps[i].Control;
+  if (Ctl is TCustomEdit) and TWinControl(Ctl).CanFocus then
+  begin
+    ActiveControl := TWinControl(Ctl);
+    TCustomEdit(Ctl).Text := AValue;
+    Result := True;
+  end;
+end;
+
+{ ===========================================================================
   TfrmMain.PropNumberChange  (procedure)
   Parameters:
     Sender: TObject - the component that raised the event
@@ -3936,7 +4345,16 @@ end;
     apply 1 on the way.
   =========================================================================== }
 procedure TfrmMain.PropNumberChange(Sender: TObject);
+var
+  Ed: PPropEditor;
 begin
+  { the frame's own OnChange of a slider first (also when the value is being shown, not changed) }
+  if Sender is TTrackBar then
+  begin
+    Ed := EditorOfTag((Sender as TControl).Tag);
+    if (Ed <> nil) and (Ed^.Control = Sender) and Assigned(Ed^.SliderChange) then
+      Ed^.SliderChange(Sender);
+  end;
   if FUpdatingProps then
     Exit;
   FSpinPending := Sender as TControl;
@@ -3973,7 +4391,30 @@ begin
   Box := FSpinPending;
   FSpinPending := nil;
   if Box is TCustomFloatSpinEdit then
-    CommitNumber(TCustomFloatSpinEdit(Box));
+    CommitNumber(TCustomFloatSpinEdit(Box))
+  else if Box is TTrackBar then
+    CommitSlider(TTrackBar(Box));
+end;
+
+{ ===========================================================================
+  TfrmMain.CommitSlider  (procedure)
+  Parameters:
+    ASlider: TTrackBar - the slider of a whole number property
+  Notes:
+    Applies the position of a slider of the selection (nothing when it is the position it was shown with).
+  =========================================================================== }
+procedure TfrmMain.CommitSlider(ASlider: TTrackBar);
+var
+  I: Integer;
+begin
+  if FUpdatingProps then
+    Exit;
+  I := ASlider.Tag;
+  if (I < 0) or (I > High(FProps)) then
+    Exit;
+  if ASlider.Position = Round(FProps[I].Shown) then
+    Exit;
+  CommitAny(I, IntToStr(ASlider.Position));
 end;
 
 { ===========================================================================
@@ -4081,6 +4522,14 @@ var
   i, j: Integer;
   B: TControl;
 begin
+  { Component names also reach icon-only buttons nested in ribbon panels. }
+  if FindComponent(ACaption) is TSpeedButton then
+  begin
+    B := TSpeedButton(FindComponent(ACaption));
+    if not B.Enabled or not FRibbon.ContainsControl(B) then Exit(False);
+    TSpeedButton(B).Click;
+    Exit(True);
+  end;
   Result := False;
   for i := 0 to FRibbon.PageCount - 1 do
     for j := 0 to FRibbon.Pages[i].ControlCount - 1 do
@@ -4131,13 +4580,11 @@ begin
   if FRibbonTabs <> nil then
     FRibbonTabs.Theme := RibbonTheme;
 
-//  FRibbon.ParentColor := False;
   FRibbon.Color := Colors.ContentColor;
   FRibbon.Font.Color := Colors.ContentTextColor;
 
   for I := 0 to FRibbon.PageCount - 1 do
   begin
-//    FRibbon.Pages[I].ParentColor := False;
     FRibbon.Pages[I].Color := Colors.ContentColor;
     FRibbon.Pages[I].Font.Color := Colors.ContentTextColor;
     FRibbon.Pages[I].Invalidate;
@@ -4273,16 +4720,21 @@ begin
   Result.Align := alClient;
   Result.Visible := False;
   Result.OnSelectionChange := @ViewSelection;
+  Result.OnMouseUp := @ViewMouseUp;
   Result.OnStatus := @ViewStatus;
   Result.OnPosition := @ViewPosition;
   Result.OnModified := @ViewModified;
   Result.OnToolChanged := @ViewToolChanged;
   Result.OnDragEnd := @ViewDragEnd;
+  Result.OnDragOver := @ViewPartDragOver;
+  Result.OnDragDrop := @ViewPartDragDrop;
   Result.OnZoomChanged := @ViewZoomChanged;
   Result.OnUndoChanged := @ViewUndoChanged;
   Result.OnMarkerClick := @FindMarkerClicked;
   Result.OnObjectPlaced := @ViewPlaced;
   Result.OnContext := @ViewContext;
+  Result.OnEnclEdit := @ViewEnclEdit;
+  Result.OnMeasureCalibrated := @ViewMeasureCalibrated;
   Result.OnDblClick := @ViewDblClick;
   Result.OnViewMoved := @ViewMovedForRulers;
   Result.OnArcTypeChanged := @ArcTypeChangedByView;
@@ -4393,7 +4845,12 @@ begin
     ActivateDocument(At);
     Exit(FDocs[At]);
   end;
-  Ed := TfrPartsEditor.Create(Self);
+  { a frame takes its class's name: made without an owner and given a name of its own first, so a second parts library editor does not clash with the first
+    ("Duplicate name: frPartsEditor"); the form owns it after that, as before }
+  Inc(FPartsEditorSerial);
+  Ed := TfrPartsEditor.Create(nil);
+  Ed.Name := 'frPartsEditor' + IntToStr(FPartsEditorSerial);
+  InsertComponent(Ed);
   try
     Ed.Parent := pnlMain;
     Ed.Align := alClient;
@@ -4410,6 +4867,7 @@ begin
   Ed.OnChanged := @PartsEditorChanged;
   Ed.OnEditSymbol := @PartSymbolEdit;
   Ed.OnImportSymbol := @PartSymbolImport;
+  Ed.OnEditFootprint := @PartFootprintEdit;
   Result := FDocs.AddParts(AFile);
   Result.PartsEditor := Ed;
   Result.View := CreateView;
@@ -4422,6 +4880,7 @@ end;
 
 { ===========================================================================
   TfrmMain.PartsEditorOfCurrent  (function)
+  Parameters:  none
   Returns:
     TfrPartsEditor - the editor of the tab shown, nil when the tab is a design or symbol (or none is open)
   Notes:
@@ -4445,9 +4904,10 @@ end;
 procedure TfrmMain.PartsEditorChanged(Sender: TObject);
 begin
   if (Sender is TfrPartsEditor) and (TfrPartsEditor(Sender).Lib <> nil) and
-     SameFileName(frameLibraryPanel.PartsFileName, TfrPartsEditor(Sender).Lib.FileName) then
-    frameLibraryPanel.ReloadParts;
+     (frameLibraryPanel.PartsLibraryOfFile(TfrPartsEditor(Sender).Lib.FileName) <> nil) then
+    frameLibraryPanel.ReloadPartsFile(TfrPartsEditor(Sender).Lib.FileName);
   UpdateDocTabs;
+  UpdateRibbonState;
 end;
 
 { ===========================================================================
@@ -4492,6 +4952,7 @@ begin
   RebuildProps;
   UpdateDocTabs;
   UpdateViewRulers;
+  UpdateTableEditor;
 end;
 
 { ===========================================================================
@@ -4534,6 +4995,15 @@ var
   i: Integer;
   Item: TMenuItem;
 
+  { ===========================================================================
+    TfrmMain.RebuildWindowMenu.AddItem  (function)
+    Parameters:
+      const ACaption: String - Caption to display
+      AHandler: TNotifyEvent - Handler for this menu entry
+    Notes:
+      Append an entry to the Window menu and return the new item so the caller can set its
+      document-specific properties.
+    =========================================================================== }
   function AddItem(const ACaption: String; AHandler: TNotifyEvent): TMenuItem;
   begin
     Result := TMenuItem.Create(mWindow);
@@ -4552,10 +5022,6 @@ begin
   for i := FWindowDocItems.Count - 1 downto 0 do
     TMenuItem(FWindowDocItems[i]).Free;
   FWindowDocItems.Clear;
-  miNextDoc.Enabled := FDocs.Count > 1;
-  miPrevDoc.Enabled := FDocs.Count > 1;
-  miCloseDoc.Enabled := FDocs.Count > 0;
-  miCloseAllDocs.Enabled := FDocs.Count > 0;
   if FDocs.Count = 0 then
     Exit;
   AddItem('-', nil);
@@ -4597,6 +5063,7 @@ end;
   =========================================================================== }
 procedure TfrmMain.DocTabClose(Sender: TObject; Index: Integer);
 begin
+  FinishPendingEdit;      { (a value just typed in a ribbon box is stored first) }
   CloseDocument(Index, True);
 end;
 
@@ -4718,10 +5185,10 @@ end;
 { ===========================================================================
   TfrmMain.DoDesignDetails  (procedure)
   Parameters:
-    Sender: TObject - the button or menu item
+    Sender: TObject - Design Details action shared by the menu, ribbon and keyboard shortcut
   Notes:
-    Handler (button, Ctrl+D): shows the Design Details dialog for the current sheet. OK applies
-    it; Apply applies it and leaves the dialog open.
+    Open the active sheet's details dialog and apply accepted changes through the same path as the Apply
+    button.
   =========================================================================== }
 procedure TfrmMain.DoDesignDetails(Sender: TObject);
 var
@@ -4869,6 +5336,13 @@ end;
 function TfrmMain.ApplyPageSetup(F: TfrmPageSetup): Boolean;
 var
   i, W, H: Integer;
+  { ===========================================================================
+    TfrmMain.ApplyPageSetup.SetSheet  (procedure)
+    Parameters:
+      Sh: TDesignSheet - Sheet receiving the page size
+    Notes:
+      Copy the chosen page dimensions to one sheet and flag a change only when its size differs.
+    =========================================================================== }
   procedure SetSheet(Sh: TDesignSheet);
   begin
     if (Sh.Details.PageWidth <> W) or (Sh.Details.PageHeight <> H) then
@@ -4907,7 +5381,7 @@ end;
     var Key: Word - the key code (set to 0 when handled)
     Shift: TShiftState - modifier keys
   Notes:
-    Key handler for the whole window: Ctrl+D opens Design Details, as in TinyCAD.
+    Preview focus-sensitive editing and tool keys before LCL dispatches menu shortcuts.
   =========================================================================== }
 procedure TfrmMain.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
@@ -4915,8 +5389,8 @@ begin
     the mark makes DoDelete edit the text instead. A plain Del only: Shift or Ctrl with it are the box's own (cut) }
   FDelKeyInEdit := (Key = VK_DELETE) and (Shift = []) and (ActiveControl <> nil) and (ActiveControl is TWinControl) and
     ((ActiveControl is TCustomEdit) or (ActiveControl is TCustomMemo) or (ActiveControl is TCustomComboBox));
-  { the reference box of a chosen symbol took the focus by itself, with all its text selected: Del then deletes the symbol, not the text; once the
-    person has clicked in the box, typed or moved the caret, Del edits the text }
+  { the reference box of a chosen symbol (or the number box of a chosen wire) took the focus by itself, with all its text selected: Del then deletes the
+    object, not the text; once the person has clicked in the box, typed or moved the caret, Del edits the text }
   if FDelKeyInEdit and (ActiveControl is TEdit) and (ActiveControl = FRefAutoEdit) and (TEdit(ActiveControl).Text = FRefAutoText) and
      (FRefAutoText <> '') and (TEdit(ActiveControl).SelStart = 0) and (TEdit(ActiveControl).SelLength = UTF8Length(FRefAutoText)) then
     FDelKeyInEdit := False;
@@ -4932,46 +5406,17 @@ begin
     FView.CancelTool;
     Exit;
   end;
-  { Ctrl+F is Find (the panel that lists everything found), Ctrl+H is Find and Replace; F3 finds the next, Shift+F3 the previous }
-  if (FDesign <> nil) and (Key = VK_F) and (Shift = [ssCtrl]) then
+  { F2 with a text, wire label or note chosen: the focus goes to its text box on the ribbon, with the text selected }
+  if (Key = VK_F2) and (Shift = []) and (FView <> nil) and (FView.Tool = vtSelect) and (FView.SelectedCount = 1) and
+     ((ActiveControl = nil) or (ActiveControl = FView) or not ((ActiveControl is TCustomEdit) or (ActiveControl is TCustomListView))) and
+     ((FView.SelectedObject(0) is TDrawText) or (FView.SelectedObject(0) is TDrawLabel) or (FView.SelectedObject(0) is TDrawNoteText)) then
   begin
     Key := 0;
-    DoFind(nil);
+    ShowRibbonTab(PROPS_TAB);
+    FocusTextEditor;
     Exit;
   end;
-  if (FDesign <> nil) and (Key = VK_I) and (Shift = [ssCtrl]) then
-  begin
-    Key := 0;
-    DoImport(nil);
-    Exit;
-  end;
-  if (FDesign <> nil) and (Key = VK_E) and (Shift = [ssCtrl]) then
-  begin
-    Key := 0;
-    DoCopyTo(nil);
-    Exit;
-  end;
-  if (FDesign <> nil) and (Key = VK_H) and (Shift = [ssCtrl]) then
-  begin
-    Key := 0;
-    DoFindReplace(nil);
-    Exit;
-  end;
-  if (FDesign <> nil) and (Key = VK_F3) and ((Shift = []) or (Shift = [ssShift])) then
-  begin
-    if Shift = [] then
-      DoFindNext(nil)
-    else
-      DoFindPrevious(nil);
-    Key := 0;
-    Exit;
-  end;
-  { Ctrl+D is Design Details, as in TinyCAD }
-  if (Key = VK_D) and (Shift = [ssCtrl]) and (FDesign <> nil) then
-  begin
-    Key := 0;
-    DoDesignDetails(nil);
-  end;
+  { Command shortcuts are dispatched by the main menu through the shared actions. }
 end;
 
 { ===========================================================================
@@ -5021,6 +5466,14 @@ end;
     4 entries
   =========================================================================== }
 procedure TfrmMain.RebuildRecentMenu;
+  { ===========================================================================
+    TfrmMain.RebuildRecentMenu.Short  (function)
+    Parameters:
+      const AName: String - File path to display in the menu
+    Notes:
+      Shorten a long recent-file path while retaining the beginning and end so the entry is still
+      recognizable.
+    =========================================================================== }
   function Short(const AName: String): String;
   begin
     if Length(AName) <= 56 then
@@ -5036,7 +5489,7 @@ begin
     Exit;
   for i := FRecentItems.Count - 1 downto 0 do TMenuItem(FRecentItems[i]).Free;
   FRecentItems.Clear;
-  if MRUCount = 0 then
+  if AppSettings.MRUCount = 0 then
     Exit;
   At := mFile.IndexOf(mSep1);
   if At < 0 then
@@ -5045,11 +5498,11 @@ begin
   Item.Caption := '-';
   mFile.Insert(At, Item);
   FRecentItems.Add(Item);
-  for i := 0 to MRUCount - 1 do
+  for i := 0 to AppSettings.MRUCount - 1 do
   begin
     Item := TMenuItem.Create(mFile);
-    Item.Caption := '&' + IntToStr(i + 1) + ' ' + Short(MRUFile(i));
-    Item.Hint := MRUFile(i);
+    Item.Caption := '&' + IntToStr(i + 1) + ' ' + Short(AppSettings.MRUFile(i));
+    Item.Hint := AppSettings.MRUFile(i);
     Item.Tag := i;
     Item.OnClick := @DoOpenRecent;
     mFile.Insert(At + 1 + i, Item);
@@ -5067,8 +5520,8 @@ end;
   =========================================================================== }
 procedure TfrmMain.NoteFileUsed(const AFileName: String);
 begin
-  MRUAdd(AFileName);
-  SaveSettings;
+  AppSettings.MRUAdd(AFileName);
+  AppSettings.Save;
   RebuildRecentMenu;
 end;
 
@@ -5098,14 +5551,14 @@ procedure TfrmMain.OpenRecentFile(Index: Integer);
 var
   Path: String;
 begin
-  Path := MRUFile(Index);
+  Path := AppSettings.MRUFile(Index);
   if Path = '' then
     Exit;
   if not FileExists(Path) then
   begin
     ReportProblem(Format(rsTheFileIsNoLonger, [Path]));
-    MRURemove(Path);
-    SaveSettings;
+    AppSettings.MRURemove(Path);
+    AppSettings.Save;
     RebuildRecentMenu;
     Exit;
   end;
@@ -5414,6 +5867,7 @@ var
   OldFilter, OldTitle, OldExt, OldName: String;
   OldOptions: TOpenOptions;
   Target: String;
+  Zipped: Boolean;
 begin
   if (FDesign = nil) or (FView.SelectedCount = 0) then
     Exit;       // as in TinyCAD, only with something selected
@@ -5422,18 +5876,25 @@ begin
   try
     SaveDlg.Title := rsCopyTheSelectionTo;
     SaveDlg.Filter := rsDesignFilesDsnDsnAll;
-    SaveDlg.DefaultExt := 'dsn';
+    SaveDlg.DefaultExt := '';           // (the filter chosen gives the extension, below)
     SaveDlg.FileName := '';
+    SaveDlg.FilterIndex := 1;
     SaveDlg.Options := SaveDlg.Options + [ofOverwritePrompt, ofHideReadOnly];
     if not SaveDlg.Execute then
       Exit;
     Target := SaveDlg.FileName;
+    Zipped := SaveDlg.FilterIndex = 2;
   finally
     SaveDlg.Filter := OldFilter; SaveDlg.Title := OldTitle; SaveDlg.DefaultExt := OldExt;
     SaveDlg.FileName := OldName; SaveDlg.Options := OldOptions;
   end;
   if ExtractFileExt(Target) = '' then
-    Target := Target + '.dsn';
+  begin
+    if Zipped then
+      Target := Target + '.dsnx'
+    else
+      Target := Target + '.dsn';
+  end;
   CopySelectionTo(Target);
 end;
 
@@ -5567,6 +6028,679 @@ begin
 end;
 
 { ===========================================================================
+  TfrmMain.DoInsertTable  (procedure)
+  Parameters:
+    Sender: TObject - the menu item
+  Notes:
+    Insert > Insert Table: a table of 3 columns follows the pointer until a click places it; the table editor window opens on it at once.
+  =========================================================================== }
+procedure TfrmMain.DoInsertTable(Sender: TObject);
+begin
+  if FDesign = nil then
+    Exit;
+  FView.BeginTool(vtSelect);
+  FView.ClearSelection;
+  FView.InsertTable;
+  UpdateTableEditor;
+end;
+
+{ ===========================================================================
+  TfrmMain.DoInsertEnclCover  (procedure)
+  Parameters:
+    Sender: TObject - the menu item
+  Notes:
+    Insert > Insert Enclosure > Cover...: the Enclosure Cover dialog chooses the enclosure (or the size is typed in) and the display; the new cover then follows
+    the mouse until a click places it (TSchematicView.InsertEnclCover).
+  =========================================================================== }
+procedure TfrmMain.DoInsertEnclCover(Sender: TObject);
+var
+  Dlg: TfrmEnclPick;
+  Info: TEnclosureInfo;
+  Disp: Integer;
+begin
+  if FDesign <> nil then
+  begin
+    Dlg := TfrmEnclPick.Create(Self);
+    try
+      Dlg.Setup(EnclosuresOf(OpenPartsLibraries), '', 24, 30, ENCL_UNIT_IN, ENCL_LAYOUT);
+      if (Dlg.ShowModal = mrOK) and Dlg.Chosen(Info, Disp) then
+        InsertEnclCoverOf(Info, Disp);
+    finally
+      Dlg.Free;
+    end;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.InsertEnclCoverOf  (procedure)
+  Parameters:
+    const Info: TEnclosureInfo - Enclosure definition or custom dimensions
+    ADisplay: Integer - Initial layout or stencil display mode
+  Notes:
+    Begin placing the specified enclosure cover on the active sheet.
+  =========================================================================== }
+procedure TfrmMain.InsertEnclCoverOf(const Info: TEnclosureInfo; ADisplay: Integer);
+var
+  Obj: TDrawEnclCover;
+begin
+  if FDesign <> nil then
+  begin
+    FView.BeginTool(vtSelect);
+    FView.ClearSelection;
+    Obj := TDrawEnclCover.Create(FView.Sheet.Options);
+    ApplyEnclosure(Obj, Info);
+    Obj.Display := ADisplay;
+    FView.InsertEnclCover(Obj);
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.DoInsertEnclSubpanel  (procedure)
+  Parameters:
+    Sender: TObject - the menu item
+  Notes:
+    J64. Insert > Insert Enclosure > Subpanel...: the Enclosure Subpanel dialog chooses No subpanel (the sheet only becomes a layout sheet, so the
+    devices can be laid out before the plate is known), an enclosure's subpanel or a plate of a typed size, and the scale (InsertSubpanelOf).
+  =========================================================================== }
+procedure TfrmMain.DoInsertEnclSubpanel(Sender: TObject);
+var
+  Dlg: TfrmEnclPick;
+  Info: TEnclosureInfo;
+  NoPlate: Boolean;
+  Sc: Double;
+begin
+  if FDesign <> nil then
+  begin
+    Dlg := TfrmEnclPick.Create(Self);
+    try
+      Sc := FView.Sheet.Options.LayoutScale;
+      if Sc <= 0 then
+        Sc := 4;
+      Dlg.SetupSubpanel(EnclosuresOf(OpenPartsLibraries), Sc);
+      if (Dlg.ShowModal = mrOK) and Dlg.ChosenSubpanel(Info, NoPlate, Sc) then
+        InsertSubpanelOf(Info, NoPlate, Sc);
+    finally
+      Dlg.Free;
+    end;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.InsertSubpanelOf  (procedure)
+  Parameters:
+    const Info: TEnclosureInfo - the enclosure (or a typed size in SubW / SubH / Units)
+    NoPlate: Boolean - No subpanel: only the layout scale is set
+    AScale: Double - the sheet's layout scale (1 : AScale)
+  Notes:
+    The sheet takes the scale (its subpanels and rails stay true); a plate then follows the pointer until a click places it (its subpanel symbol, or its
+    outline, usable area and holes). The Enclosures tab comes forward with the DIN Rail tool.
+  =========================================================================== }
+procedure TfrmMain.InsertSubpanelOf(const Info: TEnclosureInfo; NoPlate: Boolean; AScale: Double);
+var
+  Obj: TDrawSubpanel;
+begin
+  if FDesign <> nil then
+  begin
+    FView.BeginTool(vtSelect);
+    FView.ClearSelection;
+    FView.SetLayoutScale(AScale);
+    if not NoPlate then
+    begin
+      Obj := TDrawSubpanel.Create(FView.Sheet.Options);
+      Obj.EnclUID := Info.UID;
+      Obj.EnclName := Info.Name;
+      Obj.Units := Info.Units;
+      Obj.PlateW := Info.SubW;
+      Obj.PlateH := Info.SubH;
+      Obj.UsableW := Info.SubUsableW;
+      Obj.UsableH := Info.SubUsableH;
+      Obj.HoleX := Info.SubHoleX;
+      Obj.HoleY := Info.SubHoleY;
+      Obj.HoleD := Info.SubHoleD;
+      if (Obj.PlateW <= 0) or (Obj.PlateH <= 0) then
+      begin
+        { (only a subpanel symbol: the plate is the cover's size less an inch round it) }
+        Obj.PlateW := Max(1, Info.CoverW - 2 * (1 / Obj.UnitMm) * 25.4);
+        Obj.PlateH := Max(1, Info.CoverH - 2 * (1 / Obj.UnitMm) * 25.4);
+      end;
+      Obj.SetDrawing(Info.SubpanelDrawing);
+      FView.InsertSubpanel(Obj);
+    end;
+    UpdateRibbonState;
+    UpdateEnclTab(True);
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.DoTermBlocks  (procedure)
+  Parameters:
+    Sender: TObject - the Terminal Blocks... button of the Subpanel pane
+  Notes:
+    J67. With terminal blocks chosen, their list is changed; else they go on the DIN rail chosen (or the sheet's only rail). The Terminal Blocks window
+    lists the terminal block products of the open parts libraries (TermBlockProductsOf) and a space; OK draws the list on the rail (SetTermStrip).
+  =========================================================================== }
+procedure TfrmMain.DoTermBlocks(Sender: TObject);
+var
+  Strip: TDrawTermStrip;
+  Rail: TDrawDinRail;
+  i: Integer;
+  Dlg: TfrmTermBlocks;
+  Prods: TTermProductArray;
+  Its: TTermItemArray;
+  RailMm: Double;
+  Ok: Boolean;
+  FS: TFormatSettings;
+begin
+  Strip := FView.SelectedTermStrip;
+  Rail := FView.SelectedDinRail;
+  if (Strip = nil) and (Rail = nil) and (FView.DinRailCount = 1) then
+    for i := 0 to FView.Sheet.Drawing.Count - 1 do
+      if FView.Sheet.Drawing[i] is TDrawDinRail then
+        Rail := TDrawDinRail(FView.Sheet.Drawing[i]);
+  if (Strip = nil) and (Rail = nil) then
+    ReportProblem(rsTermBlocksChooseRail)
+  else
+  begin
+    if Strip <> nil then
+    begin
+      SetLength(Its, Length(Strip.Items));
+      for i := 0 to High(Its) do
+        Its[i] := Strip.Items[i];
+      RailMm := Strip.RailLengthMm;
+    end
+    else
+    begin
+      SetLength(Its, 0);
+      RailMm := Rail.LengthMm;
+    end;
+    { (J70: what clips on this rail: its profile's mounting type) }
+    if Rail = nil then
+      Rail := RailOfId(FView.Sheet.Drawing, Strip.RailId);
+    if Rail <> nil then
+      Prods := RailProductsOf(OpenPartsLibraries, RailMountKey(Rail.Profile))
+    else
+      Prods := RailProductsOf(OpenPartsLibraries, 'din35');
+    Dlg := TfrmTermBlocks.Create(Self);
+    try
+      Dlg.Setup(Prods, Its, RailMm);
+      if TermBlocksAuto <> '' then
+        Ok := ApplyTermBlocksAuto(Dlg)
+      else
+        Ok := Dlg.ShowModal = mrOK;
+      if Ok then
+      begin
+        Its := Dlg.Items;
+        Strip := FView.SetTermStrip(Strip, Rail, Its, Prods);
+        if Strip <> nil then
+        begin
+          FS := DefaultFormatSettings;
+          FS.DecimalSeparator := '.';
+          if Strip.RailLengthMm > RailMm + 1E-6 then
+            ViewStatus(Self, Format(rsTermBlocksRailLonger, [Length(Strip.Items), FormatFloat('0.##', Strip.LengthMm, FS), FormatFloat('0.##', Strip.RailLengthMm, FS)]))
+          else
+            ViewStatus(Self, Format(rsTermBlocksPlaced, [Length(Strip.Items), FormatFloat('0.##', Strip.LengthMm, FS)]));
+        end;
+        UpdateRibbonState;
+      end;
+    finally
+      Dlg.Free;
+    end;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.ApplyTermBlocksAuto  (function)
+  Parameters:
+    Dlg: TfrmTermBlocks - the window, set up
+  Returns:
+    Boolean - True (OK)
+  Notes:
+    The self-test script's answer (TermBlocksAuto): part numbers, space:<mm> or space:<n>in, comma between; added after the rows there when
+    TermBlocksAutoKeep, else in place of them. An unknown part number is skipped.
+  =========================================================================== }
+function TfrmMain.ApplyTermBlocksAuto(Dlg: TfrmTermBlocks): Boolean;
+var
+  L: TStringList;
+  i, k, Pi_, Q, N0: Integer;
+  T: String;
+begin
+  Result := True;
+  if not TermBlocksAutoKeep then
+    Dlg.ClearRows;
+  Dlg.ChooseRow(Dlg.RowCount - 1);
+  L := TStringList.Create;
+  try
+    L.Delimiter := ',';
+    L.StrictDelimiter := True;
+    L.DelimitedText := TermBlocksAuto;
+    for i := 0 to L.Count - 1 do
+    begin
+      T := Trim(L[i]);
+      Q := 1;
+      if Pos('*', T) > 0 then
+      begin
+        Q := StrToIntDef(Trim(Copy(T, Pos('*', T) + 1, MaxInt)), 1);
+        T := Trim(Copy(T, 1, Pos('*', T) - 1));
+      end;
+      N0 := Dlg.RowCount;
+      if SameText(Copy(T, 1, 6), 'space:') then
+      begin
+        T := Copy(T, 7, MaxInt);
+        if SameText(Copy(T, Length(T) - 1, 2), 'in') then
+        begin
+          Dlg.cbGapUnits.ItemIndex := 1;
+          T := Copy(T, 1, Length(T) - 2);
+        end
+        else
+          Dlg.cbGapUnits.ItemIndex := 0;
+        Dlg.edGap.Text := T;
+        Dlg.AddAvail(0);
+      end
+      else
+      begin
+        Pi_ := -1;
+        for k := 0 to Dlg.ProductCount - 1 do
+          if (Pi_ < 0) and SameText(Dlg.Product(k).MPN, T) then
+            Pi_ := k;
+        if Pi_ >= 0 then
+          Dlg.AddAvail(Pi_ + 1);
+      end;
+      if (Q > 1) and (Dlg.LastRow >= 0) then
+      begin
+        { (a new row, or the chosen one when it was the same item: Q more, as if typed) }
+        if Dlg.RowCount > N0 then
+          Dlg.SetRowQty(Dlg.LastRow, Q)
+        else
+          Dlg.SetRowQty(Dlg.LastRow, Dlg.Row(Dlg.LastRow).Qty + Q - 1);
+      end;
+    end;
+  finally
+    L.Free;
+  end;
+end;
+
+
+{ ===========================================================================
+  TfrmMain.OpenPartsLibraries  (function)
+  Parameters:  none
+  Notes:
+    Return the parts libraries currently open in the library panel.
+  =========================================================================== }
+function TfrmMain.OpenPartsLibraries: TPartsLibArray;
+var
+  i: Integer;
+begin
+  SetLength(Result, 0);
+  for i := 0 to frameLibraryPanel.PartsLibraryCount - 1 do
+  begin
+    SetLength(Result, Length(Result) + 1);
+    Result[High(Result)] := frameLibraryPanel.PartsLibraryAt(i);
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.BuildEnclRibbon  (procedure)
+  Parameters:  none
+  Notes:
+    Create the Cover and Subpanel panes once, connect them to the ribbon context and refresh them for
+    the current document.
+  =========================================================================== }
+procedure TfrmMain.BuildEnclRibbon;
+var
+  Sep: TPanel;
+begin
+  if FEnclCoverFrame <> nil then Exit;
+  FEnclCoverFrame := TfrEnclCover.Create(Self);
+  FEnclCoverFrame.Name := 'frEnclCover';
+  FEnclCoverFrame.Align := alLeft;
+  FEnclCoverFrame.Parent := FTabEncl;
+  FEnclCoverFrame.Connect(FRibbonContext, pmSheetCutSheet.Action,
+    @EnclChangeEnclosure, @EnclSafety, @EnclLinkPart, @EnclExportDxf);
+  Sep := TPanel.Create(Self);
+  Sep.Caption := '';
+  Sep.Width := 2;
+  Sep.Align := alLeft;
+  Sep.Left := 5000;
+  Sep.Parent := FTabEncl;
+  FEnclPanelFrame := TfrEnclPanel.Create(Self);
+  FEnclPanelFrame.Name := 'frEnclPanel';
+  FEnclPanelFrame.Align := alLeft;
+  FEnclPanelFrame.Left := 5002;
+  FEnclPanelFrame.Parent := FTabEncl;
+  FEnclPanelFrame.Connect(FRibbonContext);
+  UpdateEnclRibbon;
+end;
+
+{ ===========================================================================
+  TfrmMain.GetEnclPanelFrame  (function)
+  Parameters:  none
+  Notes:
+    Build the enclosure panes on first access and return the Subpanel frame.
+  =========================================================================== }
+function TfrmMain.GetEnclPanelFrame: TfrEnclPanel;
+begin
+  BuildEnclRibbon;
+  Result := FEnclPanelFrame;
+end;
+
+{ ===========================================================================
+  TfrmMain.GetEnclCoverFrame  (function)
+  Parameters:  none
+  Notes:
+    Build the enclosure panes on first access and return the Cover frame.
+  =========================================================================== }
+function TfrmMain.GetEnclCoverFrame: TfrEnclCover;
+begin
+  BuildEnclRibbon;
+  Result := FEnclCoverFrame;
+end;
+
+{ the Cover pane shows the current view's chosen cover (the view changes with the document) }
+{ ===========================================================================
+  TfrmMain.UpdateEnclRibbon  (procedure)
+  Parameters:  none
+  Notes:
+    Refresh any existing enclosure panes from the active view without creating a pane just to update it.
+  =========================================================================== }
+procedure TfrmMain.UpdateEnclRibbon;
+begin
+  if FEnclCoverFrame <> nil then
+    FEnclCoverFrame.UpdateFromView;
+  if FEnclPanelFrame <> nil then
+    FEnclPanelFrame.RefreshView;
+end;
+
+{ a penetration was moved or chosen on the sheet: the Cover pane shows it }
+{ ===========================================================================
+  TfrmMain.ViewEnclEdit  (procedure)
+  Parameters:
+    Sender: TObject - View reporting the enclosure edit
+  Notes:
+    Refresh the cover pane after a penetration is selected or moved in the active view. Ignore events
+    from other documents.
+  =========================================================================== }
+procedure TfrmMain.ViewEnclEdit(Sender: TObject);
+begin
+  if (FEnclCoverFrame <> nil) and (Sender = FView) then
+    FEnclCoverFrame.UpdateFromView;
+end;
+
+{ ===========================================================================
+  TfrmMain.EnclChangeEnclosure  (procedure)
+  Parameters:
+    Sender: TObject - the Cover pane
+  Notes:
+    Change... of the Cover pane: the Enclosure Cover dialog for the chosen cover; the cover takes the new enclosure (its size, units and hardware; the
+    penetrations stay at their numbers) and display as one undo step.
+  =========================================================================== }
+procedure TfrmMain.EnclChangeEnclosure(Sender: TObject);
+var
+  Dlg: TfrmEnclPick;
+  Info: TEnclosureInfo;
+  Disp: Integer;
+  C: TDrawEnclCover;
+begin
+  C := FView.SelectedEnclCover;
+  if C <> nil then
+  begin
+    Dlg := TfrmEnclPick.Create(Self);
+    try
+      Dlg.Setup(EnclosuresOf(OpenPartsLibraries), C.EnclUID, C.CoverW, C.CoverH, C.Units, C.Display);
+      if (Dlg.ShowModal = mrOK) and Dlg.Chosen(Info, Disp) then
+      begin
+        FView.BeginEnclEdit(rsChangeCover);
+        ApplyEnclosure(C, Info);
+        C.Display := Disp;
+        FView.EndEnclEdit;
+        EnclCoverFrame.UpdateFromView;
+      end;
+    finally
+      Dlg.Free;
+    end;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.EnclCutSheet  (procedure)
+  Parameters:
+    Sender: TObject - Action shared by the ribbon and the sheet popup
+  Notes:
+    Start placing a cut sheet table for the selected enclosure or report that no cover is selected.
+  =========================================================================== }
+procedure TfrmMain.EnclCutSheet(Sender: TObject);
+begin
+  if not FView.InsertCutSheet then
+    sbMainBar.Panels[0].Text := rsEnclNoCover;
+end;
+
+{ ===========================================================================
+  TfrmMain.EnclSafety  (procedure)
+  Parameters:
+    Sender: TObject - Safety label action
+  Notes:
+    Build a menu of safety labels from the open parts libraries and show it under the Safety button.
+    Report when no labels are available.
+  =========================================================================== }
+procedure TfrmMain.EnclSafety(Sender: TObject);
+var
+  i: Integer;
+  Mi: TMenuItem;
+  P: TPoint;
+begin
+  FSafetyLabels := SafetyLabelsOf(OpenPartsLibraries);
+  if Length(FSafetyLabels) = 0 then
+    sbMainBar.Panels[0].Text := rsEnclNoSafety
+  else
+  begin
+    if FSafetyMenu = nil then
+      FSafetyMenu := TPopupMenu.Create(Self);
+    FSafetyMenu.Items.Clear;
+    for i := 0 to High(FSafetyLabels) do
+    begin
+      Mi := TMenuItem.Create(FSafetyMenu);
+      Mi.Caption := FSafetyLabels[i].Name;
+      Mi.Tag := i;
+      Mi.OnClick := @EnclSafetyPick;
+      FSafetyMenu.Items.Add(Mi);
+    end;
+    P := EnclCoverFrame.sbSafety.ClientToScreen(Point(0, EnclCoverFrame.sbSafety.Height));
+    FSafetyMenu.PopUp(P.x, P.y);
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.EnclSafetyPick  (procedure)
+  Parameters:
+    Sender: TObject - Generated safety label menu item carrying the label index
+  Notes:
+    Add the safety label identified by the clicked menu entry to the selected cover.
+  =========================================================================== }
+procedure TfrmMain.EnclSafetyPick(Sender: TObject);
+begin
+  EnclAddSafety((Sender as TMenuItem).Tag);
+end;
+
+{ ===========================================================================
+  TfrmMain.EnclAddSafety  (function)
+  Parameters:
+    Index: Integer - Zero-based index in the available safety labels
+  Notes:
+    Load safety labels when needed and add the requested label to the selected cover. Return its
+    penetration index or minus one on failure.
+  =========================================================================== }
+function TfrmMain.EnclAddSafety(Index: Integer): Integer;
+begin
+  Result := -1;
+  if Length(FSafetyLabels) = 0 then
+    FSafetyLabels := SafetyLabelsOf(OpenPartsLibraries);
+  if (Index >= 0) and (Index <= High(FSafetyLabels)) then
+    Result := EnclCoverFrame.AddLabel(PEN_SAFETY, FSafetyLabels[Index].Name, FSafetyLabels[Index].Text, FSafetyLabels[Index].WidthMm,
+      FSafetyLabels[Index].HeightMm, FSafetyLabels[Index].UID);
+end;
+
+{ ===========================================================================
+  TfrmMain.EnclLinkPart  (procedure)
+  Parameters:
+    Sender: TObject - Link Part action
+  Notes:
+    Link the selected library part to the current penetration and report when the selection is
+    unsuitable.
+  =========================================================================== }
+procedure TfrmMain.EnclLinkPart(Sender: TObject);
+begin
+  EnclLinkChosenPart;
+end;
+
+{ ===========================================================================
+  TfrmMain.EnclLinkChosenPart  (function)
+  Parameters:  none
+  Notes:
+    Link the part selected in the library panel to the chosen penetration. Return whether the link was
+    made.
+  =========================================================================== }
+function TfrmMain.EnclLinkChosenPart: Boolean;
+var
+  PL: TPartsLibrary;
+  Idx: Integer;
+begin
+  PL := frameLibraryPanel.PartsLibrary;
+  Idx := frameLibraryPanel.SelectedPartIndex;
+  Result := (PL <> nil) and (Idx >= 0) and (Idx < PL.PartCount);
+  if Result then
+    Result := EnclCoverFrame.LinkPart(PL.Parts[Idx].UID, PL.Parts[Idx].Name)
+  else
+    sbMainBar.Panels[0].Text := rsEnclNoPartChosen;
+end;
+
+{ ===========================================================================
+  TfrmMain.UpdateTableEditor  (procedure)
+  Parameters:  none
+  Notes:
+    The table editor window is shown, always on top, while exactly one table is chosen (or floating on the pointer) in the current view, and hidden otherwise.
+  =========================================================================== }
+procedure TfrmMain.UpdateTableEditor;
+var
+  T: TDrawTable;
+begin
+  if FDestroying then
+    Exit;
+  T := nil;
+  if (FView <> nil) and (FView.Sheet <> nil) and (FView.SelectedCount = 1) and (FView.SelectedObject(0) is TDrawTable) then
+    T := FView.SelectedObject(0) as TDrawTable;
+  if T = nil then
+  begin
+    FTableWait := False;
+    if FTableForm <> nil then
+    begin
+      FTableForm.SetTable(nil);
+      FTableForm.Hide;
+    end;
+    Exit;
+  end;
+  if FTableForm = nil then
+  begin
+    FTableForm := TfrmTable.Create(Self);
+    FTableForm.PopupParent := Self;           { on top of this window only (not of other programs) }
+    FTableForm.OnBeforeChange := @TableBeforeChange;
+    FTableForm.OnAfterChange := @TableAfterChange;
+    FTableForm.OnLiveChange := @TableLiveChange;
+  end;
+  if FTableForm.Table <> T then
+    FTableForm.SetTable(T, FView.Sheet);
+  { (not while the program is being closed: asking about unsaved designs switches between them, which must not bring the window up) }
+  if (not FTableForm.Visible) and (not FClosingProgram) then
+  begin
+    if FView.Dragging then
+    begin
+      FTableWait := True;        { the window would take the mouse release: shown when the button is up }
+      Exit;
+    end;
+    FTableWait := False;
+    FTableForm.Show;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.ViewMouseUp  (procedure)
+  Parameters:
+    Sender: TObject - Drawing view reporting the release
+    Button: TMouseButton - Mouse button released
+    Shift: TShiftState - Modifier keys at release
+    X: Integer - Horizontal client coordinate in pixels
+    Y: Integer - Vertical client coordinate in pixels
+  Notes:
+    Queue a pending table editor refresh after the mouse release so the editor does not interrupt a
+    drag.
+  =========================================================================== }
+procedure TfrmMain.ViewMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  if FTableWait then
+    Application.QueueAsyncCall(@TableEditorLater, 0);
+end;
+
+{ ===========================================================================
+  TfrmMain.TableEditorLater  (procedure)
+  Parameters:
+    Data: PtrInt - Unused value supplied by the asynchronous callback
+  Notes:
+    Clear the pending request and update the table editor if the request is still active.
+  =========================================================================== }
+procedure TfrmMain.TableEditorLater(Data: PtrInt);
+begin
+  if FTableWait then
+  begin
+    FTableWait := False;
+    UpdateTableEditor;
+  end;
+end;
+
+{ the table editor is about to change the table: the undo snapshot is taken (not while the table is still floating: placing it is the one step) }
+{ ===========================================================================
+  TfrmMain.TableBeforeChange  (procedure)
+  Parameters:
+    Sender: TObject - Table editor about to modify the table
+  Notes:
+    Start an undo step before editing a placed table. A table still being pasted belongs to the
+    placement operation.
+  =========================================================================== }
+procedure TfrmMain.TableBeforeChange(Sender: TObject);
+begin
+  if (FView <> nil) and (not FView.Pasting) then
+    FView.BeginChange(rsEditTable);
+end;
+
+{ the change is done: kept as an undo step, and the sheet redrawn }
+{ ===========================================================================
+  TfrmMain.TableAfterChange  (procedure)
+  Parameters:
+    Sender: TObject - Table editor that completed the change
+  Notes:
+    Commit a placed table edit or repaint the preview if the table is still being pasted.
+  =========================================================================== }
+procedure TfrmMain.TableAfterChange(Sender: TObject);
+begin
+  if FView = nil then
+    Exit;
+  if FView.Pasting then
+    FView.Invalidate
+  else
+    FView.CommitChange(True);
+end;
+
+{ ===========================================================================
+  TfrmMain.TableLiveChange  (procedure)
+  Parameters:
+    Sender: TObject - Editor reporting a live table change
+  Notes:
+    Repaint the drawing while the table editor previews a change.
+  =========================================================================== }
+procedure TfrmMain.TableLiveChange(Sender: TObject);
+begin
+  if FView <> nil then
+    FView.Invalidate;
+end;
+
+{ ===========================================================================
   TfrmMain.InsertPicture  (function)
   Parameters:
     const AFileName: String - the picture file
@@ -5633,23 +6767,158 @@ end;
 procedure TfrmMain.ShowPositionBar(AShow, Keep: Boolean);
 begin
   pnlPosition.Visible := AShow;
-  mShowPosition.Checked := AShow;
+  TRibbonContext.CheckCommand(mShowPosition, AShow);
   FShowingPosition := True;
   try
-//    cbViewPositionShow.Checked := AShow;      // (its OnChange is DoShowPosition: not a request now)
     sbView.Checked := AShow;      // (setting it in code is not a click)
   finally
     FShowingPosition := False;
   end;
-  miShowPositionBar.Checked := AShow;
   if AShow then
     sbMainBar.Panels[1].Text := '';
   if Keep then
   begin
-    ProgramSettings.ShowPosition := AShow;
-    SaveSettings;
+    AppSettings.ShowPosition := AShow;
+    AppSettings.Save;
   end;
   UpdatePositionBar;
+end;
+
+{ ===========================================================================
+  TfrmMain.MeasureScalePopup  (procedure)
+  Parameters:
+    Sender: TObject - the component that raised the event
+  Notes:
+    The drop down of the Measure A-B button is about to open: its first item (it only shows, it does nothing) tells the scale of this sheet.
+  =========================================================================== }
+procedure TfrmMain.MeasureScalePopup(Sender: TObject);
+begin
+  if (FView <> nil) and (FView.Sheet <> nil) then
+    miMeasureScaleInfo.Caption := Format(rsMeasureScaleItem, [FormatFloat('0.#####', FView.Sheet.Options.MeasureScale)])
+  else
+    miMeasureScaleInfo.Caption := Format(rsMeasureScaleItem, ['1']);
+  TRibbonContext.EnableCommand(miMeasureSetScale, (FView <> nil) and (FView.Sheet <> nil));
+  TRibbonContext.EnableCommand(miMeasureResetScale, (FView <> nil) and (FView.Sheet <> nil) and (FView.Sheet.Options.MeasureScale <> 1));
+end;
+
+{ ===========================================================================
+  TfrmMain.DoMeasureSetScale  (procedure)
+  Parameters:
+    Sender: TObject - the component that raised the event
+  Notes:
+    Set Scale: starts the Measure A-B tool; when the ruler has been drawn (the ruler is not kept) the Set Scale dialog asks how long it really is.
+  =========================================================================== }
+procedure TfrmMain.DoMeasureSetScale(Sender: TObject);
+begin
+  if FView.Sheet = nil then
+  begin
+    ShowMessage(rsCreateOrOpenADocument);
+    Exit;
+  end;
+  FView.BeginMeasureCalibration;
+  UpdateRibbonState;
+end;
+
+{ ===========================================================================
+  TfrmMain.DoMeasureResetScale  (procedure)
+  Parameters:
+    Sender: TObject - the component that raised the event
+  Notes:
+    Reset Scale: the Measure A-B tool of this sheet measures with scale 1 again.
+  =========================================================================== }
+procedure TfrmMain.DoMeasureResetScale(Sender: TObject);
+begin
+  if (FView.Sheet = nil) or (FView.Sheet.Options.MeasureScale = 1) then
+    Exit;
+  FView.SetMeasureScale(1);
+end;
+
+{ ===========================================================================
+  TfrmMain.ViewMeasureCalibrated  (procedure)
+  Parameters:
+    Sender: TObject - the view
+    MmLength: Double - the length of the ruler that was drawn, in millimetres
+  Notes:
+    The ruler of Set Scale is drawn: the Set Scale dialog is shown with the scale now and the length that scale gives; OK keeps its Scale x as the scale of this sheet's
+    Measure A-B tool (rulers drawn from now on use it). For tests MeasureTestActualMm >= 0 stands for the dialog: that actual distance (mm) is what was entered.
+  =========================================================================== }
+procedure TfrmMain.ViewMeasureCalibrated(Sender: TObject; MmLength: Double);
+var
+  Dlg: TfrmMeasureScale;
+  NewScale: Double;
+begin
+  if (FView.Sheet = nil) or (MmLength <= 0) then
+    Exit;
+  NewScale := 0;
+  if MeasureTestActualMm > 0 then
+  begin
+    NewScale := MeasureTestActualMm / MmLength;
+    MeasureTestActualMm := 0;
+  end
+  else
+  begin
+    Dlg := TfrmMeasureScale.Create(Self);
+    try
+      Dlg.Setup(MmLength, FView.Sheet.Options.MeasureScale);
+      if (Dlg.ShowModal = mrOk) and (Dlg.Scale > 0) then
+        NewScale := Dlg.Scale;
+    finally
+      Dlg.Free;
+    end;
+  end;
+  if NewScale > 0 then
+  begin
+    FView.SetMeasureScale(NewScale);
+  end;
+  UpdateRibbonState;
+end;
+
+{ ===========================================================================
+  TfrmMain.DoShowTextAlignment  (procedure)
+  Parameters:
+    Sender: TObject - the component that raised the event
+  Notes:
+    View > Show Text Alignment: turns the alignment lines between text objects (shown while one is moved) on or off; kept in the settings.
+  =========================================================================== }
+procedure TfrmMain.DoShowTextAlignment(Sender: TObject);
+begin
+  ViewShowTextAlignment := not ViewShowTextAlignment;
+  TRibbonContext.CheckCommand(miShowTextAlignment, ViewShowTextAlignment);
+  AppSettings.ShowTextAlignment := ViewShowTextAlignment;
+  AppSettings.Save;
+  FView.Invalidate;
+end;
+
+{ ===========================================================================
+  TfrmMain.DoShowPositionBars  (procedure)
+  Parameters:
+    Sender: TObject - the component that raised the event
+  Notes:
+    View > Show Position Bars: turns the bars through the origin of a moving object on or off; kept in the settings.
+  =========================================================================== }
+procedure TfrmMain.DoShowPositionBars(Sender: TObject);
+begin
+  ViewShowPositionBars := not ViewShowPositionBars;
+  TRibbonContext.CheckCommand(miShowObjectAlignment, ViewShowPositionBars);
+  AppSettings.ShowPositionBars := ViewShowPositionBars;
+  AppSettings.Save;
+  FView.Invalidate;
+end;
+
+{ ===========================================================================
+  TfrmMain.DoShowMouseBars  (procedure)
+  Parameters:
+    Sender: TObject - the component that raised the event
+  Notes:
+    View > Show Mouse Position Bars: turns the bars through the pointer on or off; kept in the settings.
+  =========================================================================== }
+procedure TfrmMain.DoShowMouseBars(Sender: TObject);
+begin
+  ViewShowMouseBars := not ViewShowMouseBars;
+  TRibbonContext.CheckCommand(miShowMouseBars, ViewShowMouseBars);
+  AppSettings.ShowMouseBars := ViewShowMouseBars;
+  AppSettings.Save;
+  FView.Invalidate;
 end;
 
 { ===========================================================================
@@ -5683,18 +6952,11 @@ end;
 procedure TfrmMain.ShowViewRulers(AShow, Keep: Boolean);
 begin
   FRulersWanted := AShow;
-  miShowViewRulers.Checked := AShow;
-  FShowingRulers := True;
-  try
-//    cbShowViewRulers.Checked := AShow;      // (its OnChange is DoShowViewRulers: not a request now)
-    miAlignShowRulers.Checked := AShow;
-  finally
-    FShowingRulers := False;
-  end;
+  TRibbonContext.CheckCommand(miShowViewRulers, AShow);
   if Keep then
   begin
-    ProgramSettings.ShowViewRulers := AShow;
-    SaveSettings;
+    AppSettings.ShowViewRulers := AShow;
+    AppSettings.Save;
   end;
   UpdateViewRulers;
 end;
@@ -5714,25 +6976,24 @@ begin
   if (FDesign <> nil) and (FView.Sheet <> nil) then
     U := FView.Sheet.Options.Units;
   U := RulerUnitsFor(U);
-  miRulerMM.Checked := U = UNITS_MM;
-  miRulerIN.Checked := U = UNITS_INCHES;
+  TRibbonContext.CheckCommand(miRulerMM, U = UNITS_MM);
+  TRibbonContext.CheckCommand(miRulerIN, U = UNITS_INCHES);
 end;
 
 { ===========================================================================
   TfrmMain.DoRulerUnits  (procedure)
   Parameters:
-    Sender: TObject - the millimetres or the inches item of the ruler menu
+    Sender: TObject - Millimetre or inch ruler action
   Notes:
-    The rulers show the chosen units from now on (and at the next start): the grid and the position bar keep the sheet's units. The choice is the same one Options > Sheets >
-    Ruler Units makes.
+    Save the unit choice for the view rulers and redraw them without changing the sheet grid units.
   =========================================================================== }
 procedure TfrmMain.DoRulerUnits(Sender: TObject);
 begin
-  if Sender = miRulerIN then
-    ProgramSettings.RulerUnits := UNITS_INCHES
+  if Sender = miRulerIN.Action then
+    AppSettings.RulerUnits := UNITS_INCHES
   else
-    ProgramSettings.RulerUnits := UNITS_MM;
-  SaveSettings;
+    AppSettings.RulerUnits := UNITS_MM;
+  AppSettings.Save;
   UpdateViewRulers;
 end;
 
@@ -5746,15 +7007,7 @@ end;
   =========================================================================== }
 procedure TfrmMain.DoShowViewRulers(Sender: TObject);
 begin
-  if FShowingRulers then
-    Exit;
-  if Sender = miAlignShowRulers {cbShowViewRulers} then
-    begin
-      miAlignShowRulers.Checked := not miAlignShowRulers.Checked;
-      ShowViewRulers(miAlignShowRulers.Checked {cbShowViewRulers.Checked}, True)      // (the check box says what is wanted)
-    end
-  else
-    ShowViewRulers(not FRulersWanted, True);
+  ShowViewRulers(not FRulersWanted, True);
 end;
 
 { ===========================================================================
@@ -5781,6 +7034,7 @@ begin
   end;
   FRulerTop.Sync;
   FRulerLeft.Sync;
+  SyncViewScrollBars;
 end;
 
 { ===========================================================================
@@ -5811,23 +7065,144 @@ begin
     Exit;
   FRulerTop.Sync;
   FRulerLeft.Sync;
+  SyncViewScrollBars;
 end;
 
 { ===========================================================================
-  TfrmMain.DoToggleGridSize  (procedure)
-  Parameters:
-    Sender: TObject - the component that raised the event
+  TfrmMain.SyncViewScrollBars  (procedure)
+  Parameters:  none
   Notes:
-    Handler of the bar's grid size button (CTinyCadView::OnToggleGridSize): the sheet's grid
-    goes to the next of the standard sizes (see NextGridUnits).
+    Each bar is shown while the page does not fit the view that way (zoomed in), hidden otherwise. Its range is the page with a margin, and the part of
+    the design that is in view (so the view can be scrolled back from past the page's edge); its thumb is the part shown. In design units.
   =========================================================================== }
-procedure TfrmMain.DoToggleGridSize(Sender: TObject);
+procedure TfrmMain.SyncViewScrollBars;
+const
+  MARGIN = 40;     // design units round the page the bars reach (8 mm)
+
+  { ===========================================================================
+    TfrmMain.SyncViewScrollBars.SetBar  (procedure)
+    Parameters:
+      Bar: TScrollBar - Scrollbar for one view axis
+      Want: Boolean - True when the bar should be visible
+      Lo: Double - Lower content bound
+      Hi: Double - Upper content bound
+      Pos: Double - Current viewport position
+      Page: Double - Extent of the visible page
+    Notes:
+      Set the scrollbar range, thumb position and visible page size while keeping the current viewport
+      within the range.
+    =========================================================================== }
+  procedure SetBar(Bar: TScrollBar; Want: Boolean; Lo, Hi, Pos, Page: Double);
+  var
+    AMin, AMax, APos, APage: Integer;
+  begin
+    if Want then
+    begin
+      AMin := Floor(Min(Lo, Pos));
+      AMax := Ceil(Max(Hi, Pos + Page));
+      APage := Max(1, System.Round(Page));
+      APos := System.Round(Pos);
+      if (Bar.Min <> AMin) or (Bar.Max <> AMax) or (Bar.PageSize <> APage) or (Bar.Position <> APos) then
+      begin
+        Bar.PageSize := 0;
+        Bar.SetParams(EnsureRange(APos, AMin, AMax), AMin, AMax, APage);
+        Bar.SmallChange := Max(1, APage div 20);     // (an arrow: a twentieth of the view)
+        Bar.LargeChange := Max(1, APage * 9 div 10);  // (a click beside the thumb: most of the view)
+      end;
+    end;
+    if Bar.Visible <> Want then
+      Bar.Visible := Want;
+  end;
+
+var
+  Have: Boolean;
+  VW, VH, PW, PH: Double;
 begin
-  if (FDesign = nil) or (FView.Sheet = nil) then
-    Exit;
-  FView.GridMm := NextGridUnits(FView.Sheet.Snap.Grid) / UNITS_PER_MM;
-  FView.Invalidate;
-  UpdateRibbonState;
+  if (FScrollH = nil) or FSyncingScroll then
+    Exit;     // (not made yet, or being set now)
+  FSyncingScroll := True;
+  try
+    Have := (FDesign <> nil) and (FView <> nil) and (FView.Sheet <> nil) and (FView.Zoom > 0);
+    VW := 0;
+    VH := 0;
+    PW := 0;
+    PH := 0;
+    if Have then
+    begin
+      VW := FView.ClientWidth / FView.Zoom;
+      VH := FView.ClientHeight / FView.Zoom;
+      PW := FView.Sheet.Details.PageWidth;
+      PH := FView.Sheet.Details.PageHeight;
+    end;
+    { (shown when the page, with a pixel to spare, is wider or taller than the view) }
+    SetBar(FScrollH, Have and (PW * FView.Zoom > FView.ClientWidth + 1), -MARGIN, PW + MARGIN, FView.Origin.x, VW);
+    SetBar(FScrollV, Have and (PH * FView.Zoom > FView.ClientHeight + 1), -MARGIN, PH + MARGIN, FView.Origin.y, VH);
+  finally
+    FSyncingScroll := False;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.ScrollBarsText  (function)
+  Parameters:  none
+  Notes:
+    Return the visibility, range, page size and current position of both view scrollbars for scripts.
+  =========================================================================== }
+function TfrmMain.ScrollBarsText: String;
+
+  { ===========================================================================
+    TfrmMain.ScrollBarsText.One  (function)
+    Parameters:
+      Bar: TScrollBar - Scrollbar being inspected
+    Notes:
+      Format the visibility, range, page size and position of one scrollbar for the test script.
+    =========================================================================== }
+  function One(Bar: TScrollBar): String;
+  begin
+    Result := IntToStr(Ord(Bar.Visible)) + ':' + IntToStr(Bar.Min) + ':' + IntToStr(Bar.Max) + ':' + IntToStr(Bar.PageSize) + ':' + IntToStr(Bar.Position);
+  end;
+
+begin
+  Result := 'h=' + One(FScrollH) + ' v=' + One(FScrollV);
+end;
+
+{ ===========================================================================
+  TfrmMain.MoveScrollBar  (procedure)
+  Parameters:
+    Horz: Boolean - True for horizontal movement, false for vertical movement
+    APos: Integer - New position in scrollbar units
+  Notes:
+    Assign the requested position to the horizontal or vertical view scrollbar.
+  =========================================================================== }
+procedure TfrmMain.MoveScrollBar(Horz: Boolean; APos: Integer);
+begin
+  if Horz then
+    FScrollH.Position := APos
+  else
+    FScrollV.Position := APos;
+end;
+
+{ ===========================================================================
+  TfrmMain.ViewScrollBarChange  (procedure)
+  Parameters:
+    Sender: TObject - one of the scroll bars
+  Notes:
+    The bar was moved (dragged, clicked, an arrow): the view scrolls to it.
+  =========================================================================== }
+procedure TfrmMain.ViewScrollBarChange(Sender: TObject);
+begin
+  if (not FSyncingScroll) and (FView <> nil) and (FDesign <> nil) then
+  begin
+    FSyncingScroll := True;
+    try
+      if Sender = FScrollH then
+        FView.ScrollToOrigin(DPoint(FScrollH.Position, FView.Origin.y))
+      else
+        FView.ScrollToOrigin(DPoint(FView.Origin.x, FScrollV.Position));
+    finally
+      FSyncingScroll := False;
+    end;
+  end;
 end;
 
 { ===========================================================================
@@ -5874,8 +7249,7 @@ end;
   =========================================================================== }
 procedure TfrmMain.AlignMenuOpen;
 begin
-  miAlignToGrid.Visible := IsSymbolDoc;
-  miAlignToGrid.Enabled := FView.SelectedCount > 0;
+  TRibbonContext.ShowCommand(miAlignToGrid, IsSymbolDoc);
 end;
 
 { ===========================================================================
@@ -5892,27 +7266,23 @@ end;
 { ===========================================================================
   TfrmMain.SetOnePxGridBox  (procedure)
   Parameters:
-    AChecked: Boolean - flag
+    AChecked: Boolean - True for one-pixel grid dots
   Notes:
-    TODO: describe.
+    Refresh grid availability and invoke the grid command only when the requested setting differs from
+    the current one.
   =========================================================================== }
 procedure TfrmMain.SetOnePxGridBox(AChecked: Boolean);
 begin
   UpdatePositionBar;
-  if miAlign1pxgrid.Enabled then
-  begin
-    miAlign1pxgrid.Checked := AChecked;
-    ApplyOnePxGrid(AChecked);      // (a menu item has no OnChange: the choice is applied here, as a click on the item does)
-  end;
+  if miAlign1pxgrid.Enabled and (miAlign1pxgrid.Checked <> AChecked) then
+    miAlign1pxgrid.Click;
 end;
 
 { ===========================================================================
   TfrmMain.OnePxGridChecked  (function)
   Parameters:  none
-  Returns:
-    Boolean
   Notes:
-    TODO: describe.
+    Return the current check mark of the one-pixel grid command.
   =========================================================================== }
 function TfrmMain.OnePxGridChecked: Boolean;
 begin
@@ -5922,10 +7292,8 @@ end;
 { ===========================================================================
   TfrmMain.OnePxGridEnabled  (function)
   Parameters:  none
-  Returns:
-    Boolean
   Notes:
-    TODO: describe.
+    Return whether the active document permits the one-pixel grid command.
   =========================================================================== }
 function TfrmMain.OnePxGridEnabled: Boolean;
 begin
@@ -5935,10 +7303,8 @@ end;
 { ===========================================================================
   TfrmMain.AlignGridUnits  (function)
   Parameters:  none
-  Returns:
-    Double
   Notes:
-    TODO: describe.
+    Return the spacing used by Align to Grid in internal drawing units.
   =========================================================================== }
 function TfrmMain.AlignGridUnits: Double;
 begin
@@ -5948,10 +7314,8 @@ end;
 { ===========================================================================
   TfrmMain.AlignItemVisible  (function)
   Parameters:  none
-  Returns:
-    Boolean
   Notes:
-    TODO: describe.
+    Return whether Align to Grid is shown for the current document.
   =========================================================================== }
 function TfrmMain.AlignItemVisible: Boolean;
 begin
@@ -5961,10 +7325,8 @@ end;
 { ===========================================================================
   TfrmMain.AlignItemEnabled  (function)
   Parameters:  none
-  Returns:
-    Boolean
   Notes:
-    TODO: describe.
+    Return whether the current selection enables Align to Grid.
   =========================================================================== }
 function TfrmMain.AlignItemEnabled: Boolean;
 begin
@@ -5974,17 +7336,13 @@ end;
 { ===========================================================================
   TfrmMain.DoOnePxGrid  (procedure)
   Parameters:
-    Sender: TObject - the component that raised the event
+    Sender: TObject - One-pixel grid action
   Notes:
-    Handler: draws the grid dots one pixel wide, or back to the usual size.
+    Invert the symbol document's one-pixel grid setting and let the view refresh the command state.
   =========================================================================== }
 procedure TfrmMain.DoOnePxGrid(Sender: TObject);
 begin
-  if FUpdatingPosition then
-    Exit;
-  if Sender = miAlign1pxgrid then
-    miAlign1pxgrid.Checked := not miAlign1pxgrid.Checked;      // (a menu item does not turn over by itself: the click says what is wanted)
-  ApplyOnePxGrid(miAlign1pxgrid.Checked);
+  ApplyOnePxGrid(not miAlign1pxgrid.Checked);
 end;
 
 { ===========================================================================
@@ -6020,35 +7378,22 @@ var
   U: Integer;
 begin
   Have := (FDesign <> nil) and (FView.Sheet <> nil);
-  sbPosSnap.Enabled := Have;
-  miGridSnap.Enabled := Have;
-  sbPosGridSize.Enabled := Have;
-  FUpdatingPosition := True;
-  try
-    miAlign1pxgrid.Enabled {cbOnePxGrid.Enabled} := Have and IsSymbolDoc;
-    miALign1pxgrid.Checked {cbOnePxGrid.Checked} := Have and IsSymbolDoc and CurDoc.OnePxGrid;
-    FView.OnePxDots := Have and IsSymbolDoc and CurDoc.OnePxGrid;
-  finally
-    FUpdatingPosition := False;
-  end;
+  FRibbonContext.RefreshGrid(Have);
+  TRibbonContext.EnableCommand(miPasteToGrid, Have and FView.SnapEnabled);
+  TRibbonContext.EnableCommand(miAlign1pxgrid, Have and IsSymbolDoc);
+  TRibbonContext.CheckCommand(miAlign1pxgrid, Have and IsSymbolDoc and CurDoc.OnePxGrid);
+  FView.OnePxDots := Have and IsSymbolDoc and CurDoc.OnePxGrid;
   if Have then
   begin
     U := FView.Sheet.Options.Units;
     edPosGrid.Text := GridSizeText(FView.Sheet.Snap.Grid, U);
     lblPosUnits.Caption := GridSizeUnitsText(U);
-    sbPosSnap.Down := FView.SnapEnabled;
-    sbViewGridSnapTo.Down := FView.SnapEnabled;
-    miGridSnap.Checked := FView.SnapEnabled;
     SyncGridSizeMenus;
-    mShowGrid.Checked := FView.ShowGrid;
-    sbViewGridShow.Down := FView.ShowGrid;
   end
   else
   begin
     edPosGrid.Text := '';
     lblPosUnits.Caption := GridSizeUnitsText(EditDefaults.Units);
-    sbPosSnap.Down := False;
-    miGridSnap.Checked := False;
     SyncGridSizeMenus;
     lblPosition.Caption := ' ';
   end;
@@ -6158,14 +7503,14 @@ begin
     N := 1;
     P := 1;
   end;
-  mRepeatNameUp.Checked := N = 1;
-  mRepeatNameDown.Checked := N = -1;
-  mRepeatPinUp.Checked := P = 1;
-  mRepeatPinDown.Checked := P = -1;
-  mRepeatNameUp.Enabled := Have;
-  mRepeatNameDown.Enabled := Have;
-  mRepeatPinUp.Enabled := Have;
-  mRepeatPinDown.Enabled := Have;
+  TRibbonContext.CheckCommand(mRepeatNameUp, N = 1);
+  TRibbonContext.CheckCommand(mRepeatNameDown, N = -1);
+  TRibbonContext.CheckCommand(mRepeatPinUp, P = 1);
+  TRibbonContext.CheckCommand(mRepeatPinDown, P = -1);
+  TRibbonContext.EnableCommand(mRepeatNameUp, Have);
+  TRibbonContext.EnableCommand(mRepeatNameDown, Have);
+  TRibbonContext.EnableCommand(mRepeatPinUp, Have);
+  TRibbonContext.EnableCommand(mRepeatPinDown, Have);
 end;
 
 { ===========================================================================
@@ -6191,32 +7536,6 @@ begin
   end;
   Result := Format('name=%d pin=%d menu=%d%d%d%d enabled=%d', [N, P, Ord(mRepeatNameUp.Checked), Ord(mRepeatNameDown.Checked),
     Ord(mRepeatPinUp.Checked), Ord(mRepeatPinDown.Checked), Ord(mRepeatNameUp.Enabled)]);
-end;
-
-{ ===========================================================================
-  TfrmMain.UseSettingsAsDefaults  (procedure)
-  Parameters:  none
-  Notes:
-    Makes what the program has saved the start of every new design: the grid spacing, snapping
-    and showing, the units and the auto drag, snap and junction settings.
-  =========================================================================== }
-procedure TfrmMain.UseSettingsAsDefaults;
-begin
-  with ProgramSettings do
-  begin
-    EditDefaults.ShowGrid := ShowGrid;
-    EditDefaults.SnapGrid := SnapGrid;
-    EditDefaults.GridMm := GridMm;
-    EditDefaults.Units := Units;
-    EditDefaults.AutoDrag := AutoDrag;
-    EditDefaults.AutoSnap := AutoSnap;
-    EditDefaults.AutoJunction := AutoJunction;
-    EditDefaults.AutoSnapRange := AutoSnapRange;
-    EditDefaults.SymbolFontName := SymbolFontName;
-    EditDefaults.SymbolFontPoints := SymbolFontPoints;
-    EditDefaults.SymbolFontBold := SymbolFontBold;
-    EditDefaults.SymbolFontItalic := SymbolFontItalic;
-  end;
 end;
 
 { ===========================================================================
@@ -6285,8 +7604,7 @@ begin
     miGridSize.Items[i].Caption := pmGridSize.Items[i].Caption;
     if (pmGridSize.Items[i].Tag <> 0) and (pmGridSize.Items[i].Caption <> '-') and (pmGridSize.Items[i].RadioItem) then
     begin
-      pmGridSize.Items[i].Checked := Abs(pmGridSize.Items[i].Tag / 100 - FView.GridMm) < 0.001;
-      miGridSize.Items[i].Checked := pmGridSize.Items[i].Checked;
+      TRibbonContext.CheckCommand(miGridSize.Items[i], Abs(pmGridSize.Items[i].Tag / 100 - FView.GridMm) < 0.001);
     end;
   end;
   miGridSize.Enabled := (FDesign <> nil) and (FView.Sheet <> nil);
@@ -6336,8 +7654,8 @@ begin
     FView.Invalidate;
   end;
   OptionsToSettings(D);
-  UseSettingsAsDefaults;
-  SaveSettings;
+  AppSettings.ApplyEditDefaults;
+  AppSettings.Save;
   SetupAutoSave;
   RefreshGridMenuCaptions(D.Units);
   RefreshAfterDocumentChange;
@@ -6347,89 +7665,70 @@ end;
 { ===========================================================================
   TfrmMain.OptionsApplyRequest  (procedure)
   Parameters:
-    Sender: TObject - the dialog
+    Sender: TObject - Options dialog requesting Apply or OK
   Notes:
-    The Apply button of the Options dialog: applies the dialog's values now, if they can be
-    used.
+    Read the validated settings and apply both the application options and the selected colors.
   =========================================================================== }
 procedure TfrmMain.OptionsApplyRequest(Sender: TObject);
 var
   D: TOptionsData;
 begin
   if (Sender as TfrmOptions).ReadData(D) = '' then
+  begin
     ApplyOptions(D);
+    ApplyColors(TfrmOptions(Sender));
+  end;
 end;
 
 { ===========================================================================
   TfrmMain.DoOptions  (procedure)
   Parameters:
-    Sender: TObject - the component that raised the event
+    Sender: TObject - Options or Colors action
   Notes:
-    Shows the Options dialog with the open design's values (or the program's, with no design
-    open). OK applies them and closes; Apply applies them and leaves the dialog open; Cancel
-    changes nothing.
+    Prepare the requested page of the shared Options dialog. On confirmation apply the validated
+    settings and colors and free the dialog.
   =========================================================================== }
 procedure TfrmMain.DoOptions(Sender: TObject);
 var
   F: TfrmOptions;
-  D: TOptionsData;
-  Src: TUserColors;
 begin
   F := TfrmOptions.Create(Self);
   try
-    F.LoadFromData(CurrentOptions);
-    F.OnApplyRequest := @OptionsApplyRequest;
-    if (FDesign <> nil) and (FView.Sheet <> nil) then
-      F.LoadColors(FView.Sheet.Options.Colors)
-    else
-      begin
-        Src := TUserColors.Create;
-        try
-          F.LoadColors(Src);
-        finally
-          Src.Free;
-        end;
-      end;
-    if (F.ShowModal = mrOK) and (F.ReadData(D) = '') then
-      begin
-        ApplyOptions(D);
-        ApplyColors(F);
-      end;
+    PrepareOptions(F, Sender);
+    if F.ShowModal = mrOK then
+      OptionsApplyRequest(F);
   finally
     F.Free;
   end;
 end;
 
 { ===========================================================================
-  TfrmMain.DoColors  (procedure)
+  TfrmMain.PrepareOptions  (procedure)
   Parameters:
-    Sender: TObject - the component that raised the event
+    F: TfrmOptions - Options dialog to initialize
+    Command: TObject - Action that requested the dialog
   Notes:
-    TinyCAD's Options > Colors: shows the Colors dialog with the colors of the open design (the
-    program's own colors when no design is open). OK applies them.
+    Load the current settings and colors into the dialog and connect its Apply callback. Select the
+    Colors page when the Colors action opened the dialog.
   =========================================================================== }
-procedure TfrmMain.DoColors(Sender: TObject);
-{var
-  F: TfrmColors;
-  Src: TUserColors;}
+procedure TfrmMain.PrepareOptions(F: TfrmOptions; Command: TObject);
+var
+  Src: TUserColors;
 begin
-  //depreciated
-{  F := TfrmColors.Create(Self);
-  try
-    if (FDesign <> nil) and (FView.Sheet <> nil) then F.LoadColors(FView.Sheet.Options.Colors)
-    else
-    begin
-      Src := TUserColors.Create;
-      try
-        F.LoadColors(Src);
-      finally
-        Src.Free;
-      end;
+  F.LoadFromData(CurrentOptions);
+  F.OnApplyRequest := @OptionsApplyRequest;
+  if (FDesign <> nil) and (FView.Sheet <> nil) then
+    F.LoadColors(FView.Sheet.Options.Colors)
+  else
+  begin
+    Src := TUserColors.Create;
+    try
+      F.LoadColors(Src);
+    finally
+      Src.Free;
     end;
-    if F.ShowModal = mrOK then ApplyColors(F);
-  finally
-    F.Free;
-  end;     }
+  end;
+  if Command = miColors.Action then F.ShowColorsPage;
 end;
 
 { ===========================================================================
@@ -6466,7 +7765,7 @@ begin
   finally
     Factory.Free;
   end;
-  SaveSettings;
+  AppSettings.Save;
   if FView <> nil then
     FView.Invalidate;
 end;
@@ -6487,9 +7786,9 @@ begin
     FAutoSaveTimer.OnTimer := @AutoSaveTick;
   end;
   FAutoSaveTimer.Enabled := False;
-  if ProgramSettings.AutoSaveMinutes > 0 then
+  if AppSettings.AutoSaveMinutes > 0 then
   begin
-    FAutoSaveTimer.Interval := ProgramSettings.AutoSaveMinutes * 60 * 1000;
+    FAutoSaveTimer.Interval := AppSettings.AutoSaveMinutes * 60 * 1000;
     FAutoSaveTimer.Enabled := True;
   end;
 end;
@@ -6508,7 +7807,7 @@ begin
   try
     AutoSaveAll;
   finally
-    if ProgramSettings.AutoSaveMinutes > 0 then
+    if AppSettings.AutoSaveMinutes > 0 then
       FAutoSaveTimer.Enabled := True;
   end;
 end;
@@ -6572,7 +7871,7 @@ end;
   =========================================================================== }
 function TfrmMain.AutoSaveInfo: String;
 begin
-  Result := Format('minutes=%d timer=%d interval=%d', [ProgramSettings.AutoSaveMinutes, Ord(FAutoSaveTimer.Enabled), FAutoSaveTimer.Interval]);
+  Result := Format('minutes=%d timer=%d interval=%d', [AppSettings.AutoSaveMinutes, Ord(FAutoSaveTimer.Enabled), FAutoSaveTimer.Interval]);
 end;
 
 { ===========================================================================
@@ -6945,6 +8244,7 @@ end;
   =========================================================================== }
 procedure TfrmMain.DoCloseDocument(Sender: TObject);
 begin
+  FinishPendingEdit;      { (a value just typed in a ribbon box is stored first) }
   CloseDocument(FCurrent, True);
 end;
 
@@ -6958,6 +8258,7 @@ end;
   =========================================================================== }
 procedure TfrmMain.DoCloseAllDocuments(Sender: TObject);
 begin
+  FinishPendingEdit;      { (a value just typed in a ribbon box is stored first) }
   while FDocs.Count > 0 do
     if not CloseDocument(FDocs.Count - 1, True) then
       Exit;
@@ -7064,15 +8365,24 @@ procedure TfrmMain.RebuildSheetTabs;
 var
   i: Integer;
 begin
-  tcSheetTabs.Tabs.Clear;
+  tcSheetTabs.Tabs.BeginUpdate;      // one relayout, and the strip keeps where it is scrolled to
+  try
+    tcSheetTabs.Tabs.Clear;
+    if FDesign <> nil then
+    begin
+      for i := 0 to FDesign.SheetCount - 1 do tcSheetTabs.Tabs.Add(SheetTabCaption(i));
+      if not IsSymbolDoc then
+        tcSheetTabs.Tabs.Add(ADD_SHEET_TAB);          // the last tab adds a sheet (a symbol has the sheets of its parts only)
+    end;
+  finally
+    tcSheetTabs.Tabs.EndUpdate;
+  end;
   if FDesign <> nil then
   begin
-    for i := 0 to FDesign.SheetCount - 1 do tcSheetTabs.Tabs.Add(SheetTabCaption(i));
-    if not IsSymbolDoc then
-      tcSheetTabs.Tabs.Add(ADD_SHEET_TAB);          // the last tab adds a sheet (a symbol has the sheets of its parts only)
     tcSheetTabs.TabIndex := Min(FView.SheetIndex, FDesign.SheetCount - 1);
   end;
   tcSheetTabs.Visible := (FDesign <> nil) and ((not IsSymbolDoc) or (FDesign.SheetCount > 1));
+  UpdateSheetCommands;
 end;
 
 { ===========================================================================
@@ -7396,6 +8706,7 @@ end;
   =========================================================================== }
 procedure TfrmMain.DoSave(Sender: TObject);
 begin
+  FinishPendingEdit;      { (a value just typed in a ribbon box is stored first) }
   if FDesign = nil then
     Exit;
   if IsSymbolDoc then begin
@@ -7497,6 +8808,7 @@ var
   Skipped: Integer;
   Failed: String;
 begin
+  FinishPendingEdit;      { (a value just typed in a ribbon box is stored first) }
   if FDocs.Count = 0 then
     Exit;
   SaveAllDocuments(True, Skipped, Failed);
@@ -7526,7 +8838,7 @@ begin
     if F.ShowModal <> mrOK then
       Exit;
     F.KeepInSettings;
-    SaveSettings;
+    AppSettings.Save;
     WritePartsList(F.FileName, F.Options);
   finally
     F.Free;
@@ -7596,6 +8908,49 @@ begin
 end;
 
 { ===========================================================================
+  TfrmMain.EnclExportDxf  (procedure)
+  Parameters:
+    Sender: TObject - DXF export action
+  Notes:
+    Prompt for a destination using the enclosure name and export the selected cover when the user
+    accepts.
+  =========================================================================== }
+procedure TfrmMain.EnclExportDxf(Sender: TObject);
+var
+  C: TDrawEnclCover;
+  F: String;
+begin
+  C := FView.SelectedEnclCover;
+  if C <> nil then
+  begin
+    F := AskFileToWrite(SaveDlg, rsEnclExportDxf, 'DXF (*.dxf)|*.dxf|*.*|*.*', 'dxf', C.EnclName + '.dxf');
+    if F <> '' then
+      EnclSaveDxf(F);
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.EnclSaveDxf  (function)
+  Parameters:
+    const FileName: String - Destination DXF file path
+  Notes:
+    Write the selected enclosure cover to a DXF file and report its location. Return false when no cover
+    is selected.
+  =========================================================================== }
+function TfrmMain.EnclSaveDxf(const FileName: String): Boolean;
+var
+  C: TDrawEnclCover;
+begin
+  C := FView.SelectedEnclCover;
+  Result := C <> nil;
+  if Result then
+  begin
+    C.SaveDxf(FileName);
+    sbMainBar.Panels[0].Text := Format(rsEnclDxfSaved, [FileName]);
+  end;
+end;
+
+{ ===========================================================================
   TfrmMain.CheckDuplicateRefs  (function)
   Parameters:
     Quiet: Boolean - True gives the report without showing any message
@@ -7650,6 +9005,76 @@ begin
 end;
 
 { ===========================================================================
+  WriteTableFile  (function)
+  Parameters:
+    const AFileName: String - Destination path including the requested extension
+    T: TExportTable - Table to export
+  Notes:
+    Choose the writer by file extension and save the table. Use CSV for an unknown extension and return
+    whether writing succeeded.
+  =========================================================================== }
+function WriteTableFile(const AFileName: String; T: TExportTable): Boolean;
+var
+  W: TExportWriter;
+begin
+  Result := False;
+  W := ExportWriterFor(AFileName, T);
+  if W = nil then
+    W := TCSVExport.Create(T);
+  try
+    try
+      W.SaveToFile(AFileName);
+      Result := True;
+    except
+      on E: Exception do Result := False;
+    end;
+  finally
+    W.Free;
+  end;
+end;
+
+{ ===========================================================================
+  AskTableFile  (function)
+  Parameters:
+    ADlg: TSaveDialog - Reusable save dialog
+    const ATitle: String - Dialog title
+    const ADefName: String - Suggested file name
+  Notes:
+    Ask for a table export path, reconcile the extension with the selected format and return an empty
+    string on cancellation.
+  =========================================================================== }
+function AskTableFile(ADlg: TSaveDialog; const ATitle, ADefName: String): String;
+const
+  Exts: array[0..2] of String = ('.csv', '.xlsx', '.ods');
+var
+  OldFilter, OldTitle, OldExt, OldName: String;
+  OldOptions: TOpenOptions;
+  Idx: Integer;
+begin
+  Result := '';
+  OldFilter := ADlg.Filter; OldTitle := ADlg.Title; OldExt := ADlg.DefaultExt;
+  OldName := ADlg.FileName; OldOptions := ADlg.Options;
+  try
+    ADlg.Title := ATitle;
+    ADlg.Filter := ExportFilter('.csv;.xlsx;.ods');
+    ADlg.DefaultExt := 'csv';
+    ADlg.FileName := ADefName;
+    ADlg.Options := ADlg.Options + [ofHideReadOnly] - [ofOverwritePrompt];
+    if ADlg.Execute then
+    begin
+      Result := ADlg.FileName;
+      Idx := ADlg.FilterIndex - 1;
+      { a different type chosen in the list while the name still has the extension it was offered with: the name follows the list }
+      if (Idx >= 1) and (Idx <= High(Exts)) and SameText(ExtractFileExt(Result), ExtractFileExt(ADefName)) then
+        Result := ChangeFileExt(Result, Exts[Idx]);
+    end;
+  finally
+    ADlg.Filter := OldFilter; ADlg.Title := OldTitle; ADlg.DefaultExt := OldExt;
+    ADlg.FileName := OldName; ADlg.Options := OldOptions;
+  end;
+end;
+
+{ ===========================================================================
   TfrmMain.WriteSymbolBom  (function)
   Parameters:
     const AFileName: String - the file to write
@@ -7662,26 +9087,19 @@ end;
 function TfrmMain.WriteSymbolBom(const AFileName: String): Boolean;
 var
   S: TSymbolSurvey;
-  FS: TFileStream;
-  Csv: String;
+  T: TExportTable;
   Warn: String;
 begin
   Result := False;
   if FDesign = nil then
     Exit;
   S := TSymbolSurvey.Create;
+  T := TExportTable.Create;
   try
     S.Collect(FDesign);
-    Csv := S.WriteCsv;
-    try
-      FS := TFileStream.Create(AFileName, fmCreate);
-      try
-        if Csv <> '' then
-          FS.WriteBuffer(Csv[1], Length(Csv));
-      finally
-        FS.Free;
-      end;
-    except
+    S.FillTable(T);
+    if not WriteTableFile(AFileName, T) then
+    begin
       ReportProblem(rsCannotWriteTheBoMFile);
       Exit;
     end;
@@ -7694,6 +9112,7 @@ begin
     if Warn <> '' then
       ReportProblem(Format(rsTheQuantitiesInTheBoM, [Warn]));
   finally
+    T.Free;
     S.Free;
   end;
 end;
@@ -7703,7 +9122,7 @@ end;
   Parameters:
     Sender: TObject - the menu item
   Notes:
-    Special > Export Symbol BoM (CSV)...: asks for a file (the design's name with .csv to start with) and writes the table of the symbols used.
+    Special > Export Symbol BoM (CSV)...: asks for a file (the design's name with .csv to start with; the file type list also offers Excel .xlsx and OpenDocument .ods) and writes the table of the symbols used.
   =========================================================================== }
 procedure TfrmMain.DoSymbolBom(Sender: TObject);
 var
@@ -7717,7 +9136,7 @@ begin
     Def := 'bom'
   else
     Def := Def + '_bom';
-  Target := AskFileToWrite(SaveDlg, rsExportSymbolBoM, rsCSVFileCsvCsvAll, 'csv', Def + '.csv');
+  Target := AskTableFile(SaveDlg, rsExportSymbolBoM, Def + '.csv');
   if Target <> '' then
     WriteSymbolBom(Target);
 end;
@@ -7764,17 +9183,21 @@ end;
 function TfrmMain.WriteSymbolData(const AFileName: String): Boolean;
 var
   R: TSymbolDataReport;
+  T: TExportTable;
 begin
   Result := False;
   if FDesign = nil then
     Exit;
   R := TSymbolDataReport.Create;
+  T := TExportTable.Create;
   try
     R.Collect(FDesign);
-    Result := SaveTextFile(AFileName, R.WriteCsv);
+    R.FillTable(T);
+    Result := WriteTableFile(AFileName, T);
     if not Result then
       ReportProblem(rsCannotWriteTheSymbolDataFile);
   finally
+    T.Free;
     R.Free;
   end;
 end;
@@ -7798,7 +9221,7 @@ begin
     Def := 'symbols'
   else
     Def := Def + '_symbols';
-  Target := AskFileToWrite(SaveDlg, rsExportSymbolData, rsCSVFileCsvCsvAll, 'csv', Def + '.csv');
+  Target := AskTableFile(SaveDlg, rsExportSymbolData, Def + '.csv');
   if Target <> '' then
     WriteSymbolData(Target);
 end;
@@ -7814,12 +9237,20 @@ end;
     Writes the text on the wires of the current design (UWireExport.WireTextCsv), UTF-8. A file that cannot be written gives a message and False.
   =========================================================================== }
 function TfrmMain.WriteWires(const AFileName: String; out Count: Integer): Boolean;
+var
+  T: TExportTable;
 begin
   Count := 0;
   Result := False;
   if FDesign = nil then
     Exit;
-  Result := SaveTextFile(AFileName, WireTextCsv(FDesign, Count));
+  T := TExportTable.Create;
+  try
+    WireTextTable(FDesign, T, Count);
+    Result := WriteTableFile(AFileName, T);
+  finally
+    T.Free;
+  end;
   if not Result then
     ReportProblem(rsCannotWriteTheWiresFile);
 end;
@@ -7844,7 +9275,7 @@ begin
     Def := 'wires'
   else
     Def := Def + '_wires';
-  Target := AskFileToWrite(SaveDlg, rsExportWires, rsCSVFileCsvCsvAll, 'csv', Def + '.csv');
+  Target := AskTableFile(SaveDlg, rsExportWires, Def + '.csv');
   if Target <> '' then
     WriteWires(Target, N);
 end;
@@ -8012,7 +9443,7 @@ end;
 function TfrmMain.FinishErcDialog(F: TfrmErcOptions; Vhdl: Boolean): Integer;
 begin
   F.KeepInSettings;
-  SaveSettings;
+  AppSettings.Save;
   Result := RunCheck(Vhdl, True);
 end;
 
@@ -8092,10 +9523,10 @@ begin
   FView.ClearSelection;                  // (the markers it may hold are about to be replaced)
   Msgs := TStringList.Create;
   try
-    Result := RunErc(FDesign, ErcOptionsFromWord(Word(ProgramSettings.ErcWord)), Vhdl, False, Msgs);
-    PO.Enabled := ProgramSettings.PartCheck;
-    PO.Unresolved := ProgramSettings.PartCheckUnresolved;
-    PO.ShowOversized := ProgramSettings.PartCheckOversized;
+    Result := RunErc(FDesign, ErcOptionsFromWord(Word(AppSettings.ErcWord)), Vhdl, False, Msgs);
+    PO.Enabled := AppSettings.PartCheck;
+    PO.Unresolved := AppSettings.PartCheckUnresolved;
+    PO.ShowOversized := AppSettings.PartCheckOversized;
     Inc(Result, RunPartCheck(FDesign, PO, Msgs, Msgs.Count));      // (the parts check goes after the ERC's lines; marker k is line k)
     if (Result = 0) and AlwaysShow then
       Msgs.Add(ErcMessage(ERR_NOERROR));
@@ -8245,7 +9676,7 @@ begin
     Exit;
   FAnnotate := F.GetSetup;
   F.KeepInSettings;
-  SaveSettings;
+  AppSettings.Save;
   FView.BeginChange(rsGenerateSymbolReferences);
   Result := RunAnnotate(FDesign, FView.SheetIndex, FAnnotate);
   FView.CommitChange(True);
@@ -8274,6 +9705,12 @@ var
   Res: TModalResult;
   Miss: Boolean;
 
+  { ===========================================================================
+    TfrmMain.AnnotateScriptRun.Describe  (function)
+    Parameters:  none
+    Notes:
+      Return a summary of the annotation options currently selected in the dialog for the test script.
+    =========================================================================== }
   function Describe: String;
   var
     S: TAnnotateSetup;
@@ -8326,7 +9763,7 @@ begin
       Res := mrCancel;
     Result := Result + 'start ' + Start + ' | pressed ' + Press + ' ' + Describe;
     Miss := FinishAnnotateDialog(F, Res);
-    Result := Result + Format(' | done missing=%d type=%d allsheets=%d tool=%d refstart=%d', [Ord(Miss), ProgramSettings.AnnotateType, Ord(ProgramSettings.AnnotateAllSheets),
+    Result := Result + Format(' | done missing=%d type=%d allsheets=%d tool=%d refstart=%d', [Ord(Miss), AppSettings.AnnotateType, Ord(AppSettings.AnnotateAllSheets),
       Ord(FView.Tool), FView.RefPainterStart]);
   finally
     F.Free;
@@ -8458,8 +9895,8 @@ begin
       PName := Sink.Name
     else
       PName := '';
-    Result.SetPrint(Sink.Device, Sheet.Details.PageWidth, Sheet.Details.PageHeight, FDesign.SheetCount, PName, PName <> '', ProgramSettings.PrintScale,
-      ProgramSettings.PrintBandW, ProgramSettings.PrintNoSymText, ProgramSettings.PrintNoSymFields);
+    Result.SetPrint(Sink.Device, Sheet.Details.PageWidth, Sheet.Details.PageHeight, FDesign.SheetCount, PName, PName <> '', AppSettings.PrintScale,
+      AppSettings.PrintBandW, AppSettings.PrintNoSymText, AppSettings.PrintNoSymFields, AppSettings.PrintCenter);
     Result.SetRange(0, 0, 1, False);
     Names := PrinterNames(PIdx);
     try
@@ -8497,9 +9934,44 @@ begin
 end;
 
 {$IFDEF WINDOWS}
+{ ===========================================================================
+  ProbeOpenPrinter  (function)
+  Parameters:
+    pName: PWideChar - Printer name in UTF-16
+    var H: PtrUInt - Receives the printer handle
+    pDefault: Pointer - Optional printer defaults
+  Notes:
+    Open a Windows printer for the print settings probe. Return true on success.
+  =========================================================================== }
 function ProbeOpenPrinter(pName: PWideChar; var H: PtrUInt; pDefault: Pointer): LongBool; stdcall; external 'winspool.drv' name 'OpenPrinterW';
+{ ===========================================================================
+  ProbeLastError  (function)
+  Parameters:  none
+  Notes:
+    Return the calling thread's last Windows error code for printer diagnostics.
+  =========================================================================== }
 function ProbeLastError: LongWord; stdcall; external 'kernel32.dll' name 'GetLastError';
+{ ===========================================================================
+  ProbeClosePrinter  (function)
+  Parameters:
+    H: PtrUInt - Open printer handle
+  Notes:
+    Release a printer handle acquired for the print settings probe and report whether it was closed.
+  =========================================================================== }
 function ProbeClosePrinter(H: PtrUInt): LongBool; stdcall; external 'winspool.drv' name 'ClosePrinter';
+{ ===========================================================================
+  ProbeDocumentProperties  (function)
+  Parameters:
+    hWnd: PtrUInt - Parent window handle
+    H: PtrUInt - Open printer handle
+    pName: PWideChar - UTF-16 printer name
+    pOut: Pointer - Output buffer for driver settings
+    pIn: Pointer - Optional input settings buffer
+    fMode: LongWord - Flags controlling the driver query
+  Notes:
+    Query the printer driver for the size or contents of its document settings and return the driver
+    result.
+  =========================================================================== }
 function ProbeDocumentProperties(hWnd: PtrUInt; H: PtrUInt; pName: PWideChar; pOut, pIn: Pointer; fMode: LongWord): LongInt; stdcall; external 'winspool.drv' name 'DocumentPropertiesW';
 {$ENDIF}
 
@@ -8666,7 +10138,7 @@ procedure TfrmMain.PrintDialogPaintPage(Sender: TObject; const L: TPrintLayout; 
 begin
   if (FDesign = nil) or (FView.Sheet = nil) then
     Exit;
-  RenderPrintPage(FDesign, FView.SheetIndex, L, Dev, PageNo, ACanvas, PxW, PxH, Black, Factor, ProgramSettings.PrintNoSymText, ProgramSettings.PrintNoSymFields);
+  RenderPrintPage(FDesign, FView.SheetIndex, L, Dev, PageNo, ACanvas, PxW, PxH, Black, Factor, AppSettings.PrintNoSymText, AppSettings.PrintNoSymFields, AppSettings.PrintCenter);
 end;
 
 { ===========================================================================
@@ -8748,7 +10220,7 @@ begin
   if (FDesign = nil) or (FView.Sheet = nil) then
     Exit;
   F.KeepInSettings;
-  SaveSettings;
+  AppSettings.Save;
   Sel := TList.Create;
   try
     for I := 0 to FView.SelectedCount - 1 do Sel.Add(FView.SelectedObject(I));
@@ -8802,6 +10274,7 @@ procedure TfrmMain.DoPrint(Sender: TObject);
 var
   F: TfrmPrint;
 begin
+  FinishPendingEdit;      { (a value just typed in a ribbon box is stored first) }
   if (FDesign = nil) or (FView.Sheet = nil) then
     Exit;
   if PrintScript <> nil then
@@ -8844,6 +10317,13 @@ var
   Png: TPortableNetworkGraphic;
   K: Integer;
 
+  { ===========================================================================
+    TfrmMain.PrintScriptRun.PageListOf  (function)
+    Parameters:
+      const A: TPageArray - Page numbers to include in the report
+    Notes:
+      Format the chosen print pages as a list for the print dialog test.
+    =========================================================================== }
   function PageListOf(const A: TPageArray): String;
   var
     J: Integer;
@@ -8853,10 +10333,16 @@ var
       Result := Result + IfThen(J > 0, ',', '') + IntToStr(A[J]);
   end;
 
+  { ===========================================================================
+    TfrmMain.PrintScriptRun.Describe  (function)
+    Parameters:  none
+    Notes:
+      Return the printer, scaling, sheet choices and other print settings currently shown in the dialog.
+    =========================================================================== }
   function Describe: String;
   begin
     O := F.GetOptions;
-    Result := Format('printer=%s scale=%s bw=%d nosymtext=%d nosymfields=%d sheets=%s fit=%d edit=%d range=[%s] pages=[%s] ok=%d', [F.PrinterName, F.edScale.Text, Ord(F.cbBW.Checked), Ord(F.cbNoSymText.Checked), Ord(F.cbNoSymFields.Checked),
+    Result := Format('printer=%s scale=%s bw=%d nosymtext=%d nosymfields=%d center=%d sheets=%s fit=%d edit=%d range=[%s] pages=[%s] ok=%d', [F.PrinterName, F.edScale.Text, Ord(F.cbBW.Checked), Ord(F.cbNoSymText.Checked), Ord(F.cbNoSymFields.Checked), Ord(F.cbCenter.Checked),
       IfThen(O.AllSheets, 'all', 'current'), Ord(F.cbFit.Checked), Ord(F.edScale.Enabled), F.RangeText, F.PagesText, Ord(F.btnOK.Enabled)]);
     Result := Result + Format(' list=[%s] box=[%s] printers=[%s] sel=%d listenabled=%d setupenabled=%d picked=%d shown=%d pageof=[%s] slider=%d..%d@%d slideron=%d back=%d fwd=%d ' +
       'status=[%s]', [PageListOf(O.Pages), F.edPageRange.Text, StringReplace(F.cbPrinterList.Items.Text, LineEnding, '|', [rfReplaceAll]), F.cbPrinterList.ItemIndex,
@@ -8893,6 +10379,8 @@ begin
         F.cbNoSymText.Checked := Val = '1'
       else if Key = 'nosymfields' then
         F.cbNoSymFields.Checked := Val = '1'
+      else if Key = 'center' then
+        F.cbCenter.Checked := Val = '1'
       else if Key = 'sheets' then begin
         F.rbAll.Checked := Val = 'all';
         F.rbCurrent.Checked := Val <> 'all';
@@ -8907,6 +10395,8 @@ begin
         Cop := StrToIntDef(Val, 1)
       else if Key = 'collate' then
         Coll := Val = '1'
+      else if (Key = 'copybox') or (Key = 'copynum') then
+        Moves.Add(Key + '=' + Val)
       else if Key = 'range' then begin
         HaveRange := True;
         RangeVal := StringReplace(Val, '~', ' ', [rfReplaceAll]);
@@ -8954,6 +10444,14 @@ begin
         F.cbPrinterList.ItemIndex := StrToIntDef(Val, 0);
         F.PrinterListChange(nil);
       end
+      else if Key = 'copybox' then begin
+        F.chCopies.Checked := Val = '1';
+        F.CopiesChanged(nil);
+      end
+      else if Key = 'copynum' then begin
+        F.edCopies.Text := Val;
+        F.CopiesChanged(nil);
+      end
       else if Key = 'setup' then
         F.btnPrinterSetup.Click
       else if Key = 'page' then
@@ -8987,7 +10485,7 @@ begin
     else
     begin
       Pages := FinishPrintDialog(F, IfThen(Press = 'ok', mrOK, mrCancel));
-      Result := Result + Format(' | done printed=%d scalekept=%s bwkept=%d tool=%d', [Pages, FormatCG(ProgramSettings.PrintScale, 6, 0), Ord(ProgramSettings.PrintBandW),
+      Result := Result + Format(' | done printed=%d scalekept=%s bwkept=%d tool=%d', [Pages, FormatCG(AppSettings.PrintScale, 6, 0), Ord(AppSettings.PrintBandW),
         Ord(FView.Tool)]);
     end;
   finally
@@ -9011,10 +10509,11 @@ var
 begin
   FView.CancelTool;
   O := DefaultPrintOptions;
-  O.Scale := ProgramSettings.PrintScale;
-  O.BlackWhite := ProgramSettings.PrintBandW;
-  O.NoSymbolText := ProgramSettings.PrintNoSymText;
-  O.NoSymbolFields := ProgramSettings.PrintNoSymFields;
+  O.Scale := AppSettings.PrintScale;
+  O.BlackWhite := AppSettings.PrintBandW;
+  O.NoSymbolText := AppSettings.PrintNoSymText;
+  O.NoSymbolFields := AppSettings.PrintNoSymFields;
+  O.Center := AppSettings.PrintCenter;
   O.AllSheets := True;
   Result := TfrmPreview.Create(Self);
   Result.SetPreview(FDesign, FView.SheetIndex, MakePrintSink(SheetIsPortrait(FDesign.Sheets[FView.SheetIndex])), O);
@@ -9033,6 +10532,7 @@ var
   F: TfrmPreview;
   Res: TModalResult;
 begin
+  FinishPendingEdit;      { (a value just typed in a ribbon box is stored first) }
   if (FDesign = nil) or (FView.Sheet = nil) then
     Exit;
   if PreviewScript <> nil then
@@ -9275,18 +10775,6 @@ begin
 end;
 
 { ===========================================================================
-  TfrmMain.pnlMainClick  (procedure)
-  Parameters:
-    Sender: TObject - the panel
-  Notes:
-    Handler for a click on the main panel; the user's design wired it but it does nothing yet.
-  =========================================================================== }
-procedure TfrmMain.pnlMainClick(Sender: TObject);
-begin
-
-end;
-
-{ ===========================================================================
   TfrmMain.ErcItemChosen  (procedure)
   Parameters:
     Sender: TObject - the window
@@ -9520,7 +11008,7 @@ end;
 function TfrmMain.ExportNetList(F: TfrmNetlist): Boolean;
 begin
   F.KeepInSettings;
-  SaveSettings;
+  AppSettings.Save;
   Result := WriteNetList(F.FileName, F.Format);
 end;
 
@@ -9638,23 +11126,14 @@ end;
   =========================================================================== }
 procedure TfrmMain.SaveSession;
 var
-  i, n: Integer;
+  i: Integer;
+  Files: array of String;
 begin
-  for i := 0 to SESSION_MAX - 1 do ProgramSettings.SessionFiles[i] := '';
-  ProgramSettings.SessionActive := 0;
-  if ProgramSettings.ReopenDesigns then
-  begin
-    n := 0;
-    for i := 0 to FDocs.Count - 1 do
-      if (FDocs[i].FileName <> '') and (n < SESSION_MAX) then
-      begin
-        ProgramSettings.SessionFiles[n] := FDocs[i].FileName;
-        Inc(n);
-        if i = FCurrent then
-          ProgramSettings.SessionActive := n;
-      end;
-  end;
-  SaveSettings;
+  SetLength(Files, FDocs.Count);
+  for i := 0 to FDocs.Count - 1 do
+    Files[i] := FDocs[i].FileName;
+  AppSettings.SetSession(Files, FCurrent);
+  AppSettings.Save;
 end;
 
 { ===========================================================================
@@ -9672,21 +11151,16 @@ function TfrmMain.RestoreSession: Integer;
 var
   i, k: Integer;
   ActiveFile: String;
+  Files: TStringArray;
 begin
   Result := 0;
-  if not ProgramSettings.ReopenDesigns then
-    Exit;
-  ActiveFile := '';
-  with ProgramSettings do
-    if (SessionActive >= 1) and (SessionActive <= SESSION_MAX) then
-      ActiveFile := SessionFiles[SessionActive - 1];
-  for i := 0 to SESSION_MAX - 1 do
-    if (ProgramSettings.SessionFiles[i] <> '') and FileExists(ProgramSettings.SessionFiles[i]) then
-      try
-        OpenDesignFile(ProgramSettings.SessionFiles[i]);
-        Inc(Result);
-      except
-      end;
+  Files := AppSettings.SessionToOpen(ActiveFile);
+  for i := 0 to High(Files) do
+    try
+      OpenDesignFile(Files[i]);
+      Inc(Result);
+    except
+    end;
   if ActiveFile <> '' then
     for k := 0 to FDocs.Count - 1 do
       if SameFileName(FDocs[k].FileName, ActiveFile) then
@@ -9705,6 +11179,7 @@ end;
   =========================================================================== }
 procedure TfrmMain.DoSaveAs(Sender: TObject);
 begin
+  FinishPendingEdit;      { (a value just typed in a ribbon box is stored first) }
   if FDesign = nil then
     Exit;
   if IsSymbolDoc then begin
@@ -9712,7 +11187,11 @@ begin
     Exit;
   end;
   SaveDlg.Filter := rsTinyCADDesignsDsnDsn;
-  SaveDlg.DefaultExt := 'dsn';
+  SaveDlg.DefaultExt := '';           // (the filter chosen gives the extension, below)
+  if IsZippedDesign(FFileName) then
+    SaveDlg.FilterIndex := 2
+  else
+    SaveDlg.FilterIndex := 1;
   if (GetCurDoc <> nil) and (GetCurDoc.ConvertedFrom <> '') then
   begin
     { a design read from an old binary file: offer a new name next to the original, never the original itself }
@@ -9722,6 +11201,14 @@ begin
   if SaveDlg.Execute then
   begin
     FFileName := SaveDlg.FileName;
+    { the extension decides the format: with none typed, the filter chosen gives it (2 = .dsnx) }
+    if ExtractFileExt(FFileName) = '' then
+    begin
+      if SaveDlg.FilterIndex = 2 then
+        FFileName := FFileName + '.dsnx'
+      else
+        FFileName := FFileName + '.dsn';
+    end;
     if GetCurDoc <> nil then
       GetCurDoc.ConvertedFrom := '';
     DoSave(Sender);
@@ -9739,13 +11226,13 @@ end;
 procedure TfrmMain.LibrariesChanged(Sender: TObject);
 var
   i: Integer;
+  Files: array of String;
 begin
-  for i := 0 to LIBRARY_MAX - 1 do
-    if i < frameLibraryPanel.LibCount then
-      ProgramSettings.LibraryFiles[i] := frameLibraryPanel.LibFileName(i)
-    else
-      ProgramSettings.LibraryFiles[i] := '';
-  SaveSettings;
+  SetLength(Files, frameLibraryPanel.LibCount);
+  for i := 0 to frameLibraryPanel.LibCount - 1 do
+    Files[i] := frameLibraryPanel.LibFileName(i);
+  AppSettings.SetLibraryFiles(Files);
+  AppSettings.Save;
 end;
 
 { ===========================================================================
@@ -9766,6 +11253,8 @@ begin
   for i := 0 to FDocs.Count - 1 do
     if (FDocs[i].Symbol <> nil) and SameFileName(FDocs[i].SymbolLibFile, FileName) then
       Result := True;
+  if FDocs.IndexOfParts(FileName) >= 0 then
+    Result := True;      { (a parts library open in the parts library editor) }
   if TestLibInUse = nil then
     Exit;
   for i := 0 to TestLibInUse.Count - 1 do
@@ -9788,7 +11277,7 @@ var
   i: Integer;
   Files: array[0..LIBRARY_MAX - 1] of String;
 begin
-  for i := 0 to LIBRARY_MAX - 1 do Files[i] := ProgramSettings.LibraryFiles[i];
+  for i := 0 to LIBRARY_MAX - 1 do Files[i] := AppSettings.LibraryFiles[i];
   frameLibraryPanel.OnChanged := nil;          // (the list is not saved for every one that is opened)
   try
     for i := 0 to LIBRARY_MAX - 1 do
@@ -9819,6 +11308,7 @@ begin
   Result := TfrmLibraries.Create(Self);
   Result.OnInUse := @LibraryIsInUse;
   Result.OnProblem := @ReportProblem;
+  Result.OnEditParts := @EditPartsFromLibraries;
   Result.Attach(frameLibraryPanel);
 end;
 
@@ -9988,8 +11478,14 @@ begin
   Msg := '';
   if (Doc = nil) or (Doc.Symbol = nil) then
     Exit;
+  if (Doc.Symbol.Sink is TFootprintSink) and not PlaceFootprintAtOrigin(Doc, Msg) then
+    Exit;     // (nothing drawn)
   Doc.Symbol.TakeDesign(Doc.Design);
   Issues := Doc.Symbol.Validate;
+  if Doc.Symbol.Sink is TFootprintSink then
+    for i := 0 to High(Issues) do
+      if Issues[i].Severity <> 0 then
+        Issues[i].Text := '';     // (a footprint has no pins and no reference letters: the symbol warnings do not apply)
   for i := 0 to High(Issues) do
     if Issues[i].Severity = 0 then
     begin
@@ -10012,16 +11508,30 @@ begin
     end;
   end;
   for i := 0 to High(Issues) do
-  begin
-    if Msg <> '' then
-      Msg := Msg + '; ';
-    Msg := Msg + Issues[i].Text;
-  end;
+    if Issues[i].Text <> '' then
+    begin
+      if Msg <> '' then
+        Msg := Msg + '; ';
+      Msg := Msg + Issues[i].Text;
+    end;
   if Msg <> '' then
     Msg := Format(rsSymbolStoredWarnings, [Msg])
   else
     Msg := rsSymbolStored;
   Doc.Modified := False;
+  if Doc.Symbol.Sink is TFootprintSink then
+  begin
+    Msg := Format(rsFootprintStored, [FormatFloat('0.##', TFootprintSink(Doc.Symbol.Sink).WidthMm, PointFS), FormatFloat('0.##', TFootprintSink(Doc.Symbol.Sink).HeightMm, PointFS)]);
+    i := FDocs.IndexOfParts(TFootprintSink(Doc.Symbol.Sink).FileName);
+    if i >= 0 then
+    begin
+      FDocs[i].PartsEditor.Lib.Reread;
+      FDocs[i].PartsEditor.ReloadAfterFootprintStore(Id);
+    end;
+    UpdateDocTabs;
+    UpdateFormTitle;
+    Exit(True);
+  end;
   if Doc.Symbol.Sink is TPartSymbolSink then
   begin
     i := FDocs.IndexOfParts(TPartSymbolSink(Doc.Symbol.Sink).FileName);
@@ -10755,7 +12265,8 @@ end;
     Sender: TObject - the menu item or Save
   Notes:
     Store in library (and File > Save of a symbol): the Update Library dialog is shown first
-    (names, description, attributes); OK stores the symbol. Problems are shown.
+    (names, description, attributes); OK stores the symbol. A symbol of a part is stored with no dialog: its properties were asked for when it was started (New), and
+    Library > Symbol Properties changes them. Problems are shown.
   =========================================================================== }
 procedure TfrmMain.DoStoreSymbol(Sender: TObject);
 var
@@ -10764,11 +12275,10 @@ var
 begin
   if (CurDoc = nil) or (CurDoc.Symbol = nil) then
     Exit;
-  if CurDoc.Symbol.Sink is TPartSymbolSink then
+  if (CurDoc.Symbol.Sink is TPartSymbolSink) or (CurDoc.Symbol.Sink is TFootprintSink) then
   begin
-    { the symbol of a part keeps its standard, purpose, name and what it shows in the parts file: those are asked for, not the names and attributes of a library symbol }
-    if not AskPartSymbolInfo(CurDoc) then
-      Exit;
+    { the symbol of a part (or a footprint of a product): its standard, purpose, name and what it shows were asked for before drawing (New) or are the stored ones (Edit); they are not asked for again
+      here. Library > Symbol Properties changes them while the symbol is open. }
   end
   else
   begin
@@ -10803,6 +12313,11 @@ begin
     AskPartSymbolInfo(CurDoc);
     Exit;
   end;
+  if (CurDoc <> nil) and (CurDoc.Symbol <> nil) and (CurDoc.Symbol.Sink is TFootprintSink) then
+  begin
+    RenameFootprintDoc(CurDoc);
+    Exit;
+  end;
   F := BeginSymbolProps;
   if F = nil then
     Exit;
@@ -10835,21 +12350,6 @@ begin
 end;
 
 { ===========================================================================
-  TfrmMain.BuildSymbolMenu  (procedure)
-  Parameters:  none
-  Notes:
-    The symbol editor's commands of the Symbols menu (the symbol commands of the library list,
-    the Pin and Origin tools, and for the symbol being edited its properties, parts and Store in
-    library) are made in the form file; this ties the Pin and Origin items to their tools.
-  =========================================================================== }
-procedure TfrmMain.BuildSymbolMenu;
-begin
-  { the items themselves are in the form file (mSymbol); only the tool items are tied to their tools }
-  FToolMenus[vtPin] := miSymPin;
-  FToolMenus[vtOrigin] := miSymOrigin;
-end;
-
-{ ===========================================================================
   TfrmMain.DoOpenPartsLibrary  (procedure)
   Parameters:
     Sender: TObject - the menu item
@@ -10875,6 +12375,19 @@ begin
 end;
 
 { ===========================================================================
+  TfrmMain.EditPartsFromLibraries  (procedure)
+  Parameters:
+    const FileName: String - a parts library file
+  Notes:
+    OnEditParts of the Library Setup dialog: opens the parts library editor for it (or shows its tab); a file that cannot be used is reported.
+  =========================================================================== }
+procedure TfrmMain.EditPartsFromLibraries(const FileName: String);
+begin
+  if OpenPartsEditor(FileName) = nil then
+    ReportProblem(FPartsEditorError);
+end;
+
+{ ===========================================================================
   TfrmMain.DoEditPartsLibrary  (procedure)
   Parameters:
     Sender: TObject - the menu item
@@ -10892,58 +12405,6 @@ begin
 end;
 
 { ===========================================================================
-  TfrmMain.DoPartAdd  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Add Part...: the editor tab's Add Part command.
-  =========================================================================== }
-procedure TfrmMain.DoPartAdd(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdAdd;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoPartProperties  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Part Properties...: the editor tab's Properties command for the chosen part.
-  =========================================================================== }
-procedure TfrmMain.DoPartProperties(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdProperties;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoPartDuplicate  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Duplicate Part: the editor tab's Duplicate command for the chosen part.
-  =========================================================================== }
-procedure TfrmMain.DoPartDuplicate(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdDuplicate;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoPartDelete  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Delete Part: the editor tab's Delete command for the chosen part.
-  =========================================================================== }
-procedure TfrmMain.DoPartDelete(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdDelete;
-end;
-
-{ ===========================================================================
   TfrmMain.PartsMenuOpen  (procedure)
   Parameters:
     Sender: TObject - the Parts menu
@@ -10954,297 +12415,34 @@ end;
 procedure TfrmMain.PartsMenuOpen(Sender: TObject);
 var
   Ed: TfrPartsEditor;
-  OnParts, OnClasses, OnRatings, OnObjects, OnProducts, OnValues, OnSymbols: Boolean;
+  Command: TPartsCommand;
 begin
   Ed := PartsEditorOfCurrent;
-  OnParts := (Ed <> nil) and (Ed.PageName = 'parts');
-  OnClasses := (Ed <> nil) and (Ed.PageName = 'classes');
-  mPartsAdd.Enabled := OnParts;
-  mPartsProps.Enabled := OnParts and Ed.CanChangeSelected;
-  mPartsDup.Enabled := mPartsProps.Enabled;
-  mPartsDel.Enabled := mPartsProps.Enabled;
-  mPartsClassAdd.Enabled := OnClasses;
-  mPartsClassProps.Enabled := OnClasses and (Ed.SelectedClassID <> 0);
-  mPartsClassDel.Enabled := mPartsClassProps.Enabled;
-  mPartsFieldAdd.Enabled := mPartsClassProps.Enabled;
-  mPartsFieldProps.Enabled := OnClasses and Ed.SelectedFieldIsOwn;
-  mPartsFieldDel.Enabled := mPartsFieldProps.Enabled;
-  OnObjects := (Ed <> nil) and (Ed.PageName = 'objects');
-  mPartsObjAdd.Enabled := OnObjects and (Ed.CurrentObjPartID <> 0);
-  mPartsObjProps.Enabled := OnObjects and (Ed.SelectedObjectID <> 0);
-  mPartsObjDel.Enabled := mPartsObjProps.Enabled;
-  OnValues := (Ed <> nil) and (Ed.PageName = 'values');
-  mPartsValSet.Enabled := OnValues and (Ed.SelectedValueRow >= 0);
-  mPartsValClear.Enabled := OnValues and Ed.btnValClear.Enabled;
-  OnProducts := (Ed <> nil) and (Ed.PageName = 'products');
-  mPartsProdAdd.Enabled := OnProducts;
-  mPartsProdProps.Enabled := OnProducts and (Ed.SelectedProductID <> 0);
-  mPartsProdDel.Enabled := mPartsProdProps.Enabled;
-  mPartsProdSuggest.Enabled := OnProducts and Ed.btnProdSuggest.Enabled;
-  mPartsProdPrefer.Enabled := mPartsProdSuggest.Enabled;
-  mPartsProdRatAdd.Enabled := mPartsProdProps.Enabled;
-  mPartsProdRatProps.Enabled := OnProducts and (Ed.SelectedProdRatingID <> 0);
-  mPartsProdRatDel.Enabled := mPartsProdRatProps.Enabled;
-  mPartsProdImport.Enabled := OnProducts;
-  mPartsProdExport.Enabled := OnProducts;
-  OnSymbols := (Ed <> nil) and (Ed.PageName = 'symbols');
-  mPartsSymNew.Enabled := OnSymbols and Ed.btnSymNew.Enabled;
-  mPartsSymEdit.Enabled := OnSymbols and Ed.btnSymEdit.Enabled;
-  mPartsSymImport.Enabled := OnSymbols and Ed.btnSymImport.Enabled;
-  mPartsSymProps.Enabled := OnSymbols and Ed.btnSymProps.Enabled;
-  mPartsSymDefault.Enabled := OnSymbols and Ed.btnSymDefault.Enabled;
-  mPartsSymDel.Enabled := OnSymbols and Ed.btnSymDelete.Enabled;
-  OnRatings := (Ed <> nil) and (Ed.PageName = 'requirements');
-  mPartsRatAdd.Enabled := OnRatings and (Ed.CurrentRatPartID <> 0);
-  mPartsRatProps.Enabled := OnRatings and (Ed.SelectedRatingID <> 0);
-  mPartsRatDel.Enabled := mPartsRatProps.Enabled;
+  mPartsParts.Enabled := (Ed <> nil) and Ed.OnPartsPage;
+  mPartsClasses.Enabled := (Ed <> nil) and (Ed.PageName = 'classes');
+  mPartsObjects.Enabled := (Ed <> nil) and (Ed.PageName = 'objects');
+  mPartsSymbols.Enabled := (Ed <> nil) and (Ed.PageName = 'symbols');
+  mPartsRequirements.Enabled := (Ed <> nil) and (Ed.PageName = 'requirements');
+  TRibbonContext.EnableCommand(mPartsEnclClasses, Ed <> nil);
+  for Command := Low(TPartsCommand) to High(TPartsCommand) do
+    FPartCommands[Command].Enabled := (Ed <> nil) and Ed.CanExecutePart(Command);
 end;
 
 { ===========================================================================
-  TfrmMain.DoClassAdd  (procedure)
+  TfrmMain.DoEnclClasses  (procedure)
   Parameters:
     Sender: TObject - the menu item
   Notes:
-    Parts menu: the editor tab's CmdAddClass command (the Classes page).
+    Parts > Add Enclosure Classes: the editor tab's CmdEnclosureClasses, on any page (the Classes page shows only with Advanced ticked); afterwards the
+    status bar says what was done.
   =========================================================================== }
-procedure TfrmMain.DoClassAdd(Sender: TObject);
+procedure TfrmMain.DoEnclClasses(Sender: TObject);
 begin
   if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdAddClass;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoClassProperties  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts menu: the editor tab's CmdClassProperties command (the Classes page).
-  =========================================================================== }
-procedure TfrmMain.DoClassProperties(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdClassProperties;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoClassDelete  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts menu: the editor tab's CmdDeleteClass command (the Classes page).
-  =========================================================================== }
-procedure TfrmMain.DoClassDelete(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdDeleteClass;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoFieldAdd  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts menu: the editor tab's CmdAddField command (the Classes page).
-  =========================================================================== }
-procedure TfrmMain.DoFieldAdd(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdAddField;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoFieldProperties  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts menu: the editor tab's CmdFieldProperties command (the Classes page).
-  =========================================================================== }
-procedure TfrmMain.DoFieldProperties(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdFieldProperties;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoFieldDelete  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts menu: the editor tab's CmdDeleteField command (the Classes page).
-  =========================================================================== }
-procedure TfrmMain.DoFieldDelete(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdDeleteField;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoObjectAdd  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Add Object...: the editor tab's CmdAddObject command (the Objects page).
-  =========================================================================== }
-procedure TfrmMain.DoObjectAdd(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdAddObject;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoObjectProperties  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Object Properties...: the editor tab's CmdObjectProperties command (the Objects page).
-  =========================================================================== }
-procedure TfrmMain.DoObjectProperties(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdObjectProperties;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoObjectDelete  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Delete Object: the editor tab's CmdDeleteObject command (the Objects page).
-  =========================================================================== }
-procedure TfrmMain.DoObjectDelete(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdDeleteObject;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoProductAdd  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Add Product...: the editor tab's CmdAddProduct command (the Products page).
-  =========================================================================== }
-procedure TfrmMain.DoProductAdd(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdAddProduct;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoProductProps  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Product Properties...: the editor tab's CmdProductProperties command (the Products page).
-  =========================================================================== }
-procedure TfrmMain.DoProductProps(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdProductProperties;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoProductDel  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Delete Product: the editor tab's CmdDeleteProduct command (the Products page).
-  =========================================================================== }
-procedure TfrmMain.DoProductDel(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdDeleteProduct;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoProductSuggest  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Suggest Product for Part: the editor tab's CmdSuggestProduct command (the Products page).
-  =========================================================================== }
-procedure TfrmMain.DoProductSuggest(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdSuggestProduct;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoProductPrefer  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Make Product Preferred: the editor tab's CmdPreferProduct command (the Products page).
-  =========================================================================== }
-procedure TfrmMain.DoProductPrefer(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdPreferProduct;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoProductRatAdd  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Add Product Rating...: the editor tab's CmdAddProdRating command (the Products page).
-  =========================================================================== }
-procedure TfrmMain.DoProductRatAdd(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdAddProdRating;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoProductRatProps  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Product Rating Properties...: the editor tab's CmdProdRatingProperties command (the Products page).
-  =========================================================================== }
-procedure TfrmMain.DoProductRatProps(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdProdRatingProperties;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoProductRatDel  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Delete Product Rating: the editor tab's CmdDeleteProdRating command (the Products page).
-  =========================================================================== }
-procedure TfrmMain.DoProductRatDel(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdDeleteProdRating;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoValueSet  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Set Field Value...: the editor tab's CmdEditValue command (the Values page).
-  =========================================================================== }
-procedure TfrmMain.DoValueSet(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdEditValue;
-end;
-
-{ ===========================================================================
-  TfrmMain.DoValueClear  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Parts > Clear Field Value: the editor tab's CmdClearValue command (the Values page).
-  =========================================================================== }
-procedure TfrmMain.DoValueClear(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdClearValue;
+  begin
+    if PartsEditorOfCurrent.CmdEnclosureClasses then
+      sbMainBar.Panels[0].Text := rsEnclClassesAdded;
+  end;
 end;
 
 { ===========================================================================
@@ -11264,7 +12462,7 @@ var
 begin
   Lib := TPartsLibrary.Create;
   try
-    Lib.Open(FileName);
+    Lib.OpenForEdit(FileName);
     if Ed.SourceID = -1 then
     begin
       Result := Lib.AddSymbol(PartID, Standard, Purpose, SymName, Blob);
@@ -11325,7 +12523,7 @@ end;
   Returns:
     Boolean - True when OK was chosen
   Notes:
-    Symbol Properties of a symbol that belongs to a part (Store in library, Library > Symbol Properties): the drawing standard, purpose, name and what the symbol shows. Shows
+    Symbol Properties of a symbol that belongs to a part (Library > Symbol Properties; a new one is asked for before it is drawn, not when it is stored): the drawing standard, purpose, name and what the symbol shows. Shows
     offers the whole device and the objects of the part no other symbol shows. OK puts them into the symbol's sink, so the next store writes them with the drawing, and gives the
     symbol its new name (so a rename shows on the Symbols page, and in the tab, when it is stored).
   =========================================================================== }
@@ -11333,7 +12531,9 @@ function TfrmMain.AskPartSymbolInfo(Doc: TDocument): Boolean;
 var
   Sink: TPartSymbolSink;
   Lib: TPartsLibrary;
-  Choices: TObjectRefArray;
+  All: TObjectRefArray;
+  Used: TShowsUseArray;
+  Purposes: TStringDynArray;
   Dlg: TfrmSymbolInfo;
 begin
   Result := False;
@@ -11343,13 +12543,16 @@ begin
   Lib := TPartsLibrary.Create;
   try
     Lib.Open(Sink.FileName);
-    Choices := Lib.UnshownObjects(Sink.PartID, Doc.Symbol.SourceID);
+    All := Lib.PlaceableObjects(Sink.PartID);
+    Used := Lib.ShowsInUse(Sink.PartID, Doc.Symbol.SourceID);
+    Purposes := Lib.SymbolPurposes(Sink.PartID);
   finally
     Lib.Free;
   end;
   Dlg := TfrmSymbolInfo.Create(Self);
   try
-    Dlg.Setup(Sink.Standard, Sink.Purpose, Sink.SymName, Choices, Sink.ShowsID);
+    Dlg.SetupShows(Sink.Standard, Sink.Purpose, Sink.SymName, All, Used, Sink.ShowsID);
+    Dlg.LimitPurposes(Purposes);
     if Dlg.ShowModal <> mrOK then
       Exit;
     ApplyPartSymbolInfo(Doc, Dlg.Standard, Dlg.Purpose, Dlg.SymName, Dlg.ShowsID);
@@ -11495,12 +12698,177 @@ begin
 end;
 
 { ===========================================================================
+  TfrmMain.ChangeDefaultStandard  (function)
+  Parameters:
+    const AStandard: String - IEC, ANSI, JIC or DIN
+    out OK: Boolean - False when a library could not be changed (read-only file, ...)
+  Returns:
+    String - what was done, for the user
+  Notes:
+    Every open parts library (the Parts tab's and those open in a parts library editor, each file once): each part gets its first schematic symbol of the standard as its
+    default (TPartsLibrary.ApplyDefaultStandard, one undo step per library); a part with no symbol of that standard is not changed. A library open in an editor is changed through
+    the editor (so Undo there takes it back) and the editor shows it; the Parts tab reads each file again.
+  =========================================================================== }
+function TfrmMain.ChangeDefaultStandard(const AStandard: String; out OK: Boolean): String;
+var
+  Files: TStringList;
+  i, j, NChanged, Missing, TotChanged, TotMissing, TotParts: Integer;
+  L: TPartsLibrary;
+  Ed: TfrPartsEditor;
+  Errs: String;
+
+  { the change and the new list pictures of the changed parts (drawn from their new default symbol), as one undo step }
+  { ===========================================================================
+    TfrmMain.ChangeDefaultStandard.ApplyStandardTo  (function)
+    Parameters:
+      Lib: TPartsLibrary - Library to update
+      const Std: String - Requested symbol standard
+      out Miss: Integer - Receives the number of parts without a matching symbol
+    Notes:
+      Change the default symbol standard in one parts library as a grouped operation and return the number
+      of changes.
+    =========================================================================== }
+  function ApplyStandardTo(Lib: TPartsLibrary; const Std: String; out Miss: Integer): Integer;
+  var
+    Ids: TInt64Array;
+    k: Integer;
+  begin
+    Lib.BeginGroup(Format(rsUndoDefaultStandard, [UpperCase(Std)]));
+    try
+      Result := Lib.ApplyDefaultStandard(Std, Miss, Ids);
+      for k := 0 to High(Ids) do
+        RegenerateGlyphs(Lib, Ids[k]);
+    except
+      Lib.EndGroup(False);
+      raise;
+    end;
+    Lib.EndGroup(Result > 0);
+  end;
+
+begin
+  OK := True;
+  Errs := '';
+  TotChanged := 0;
+  TotMissing := 0;
+  TotParts := 0;
+  Files := TStringList.Create;
+  try
+    Files.Duplicates := dupIgnore;
+    Files.Sorted := True;
+    Files.CaseSensitive := {$IFDEF WINDOWS}False{$ELSE}True{$ENDIF};
+    for i := 0 to frameLibraryPanel.PartsLibraryCount - 1 do
+      Files.Add(ExpandFileName(frameLibraryPanel.PartsLibraryAt(i).FileName));
+    for i := 0 to FDocs.Count - 1 do
+      if (FDocs[i].PartsEditor <> nil) and (FDocs[i].PartsEditor.Lib <> nil) then
+        Files.Add(ExpandFileName(FDocs[i].PartsEditor.Lib.FileName));
+    if Files.Count = 0 then
+    begin
+      OK := False;
+      Exit(rsDefaultStandardNone);
+    end;
+    for i := 0 to Files.Count - 1 do
+    begin
+      Ed := nil;
+      j := FDocs.IndexOfParts(Files[i]);
+      if j >= 0 then
+        Ed := FDocs[j].PartsEditor;
+      try
+        if Ed <> nil then
+        begin
+          NChanged := ApplyStandardTo(Ed.Lib, AStandard, Missing);
+          Inc(TotParts, Ed.Lib.PartCount);
+          if NChanged > 0 then
+            Ed.ReloadAll;
+        end
+        else
+        begin
+          L := TPartsLibrary.Create;
+          try
+            L.OpenForEdit(Files[i]);
+            NChanged := ApplyStandardTo(L, AStandard, Missing);
+            Inc(TotParts, L.PartCount);
+          finally
+            L.Free;
+          end;
+        end;
+        Inc(TotChanged, NChanged);
+        Inc(TotMissing, Missing);
+        { the Parts tab reads the file again and draws its icons again from the new pictures }
+        if (NChanged > 0) and (frameLibraryPanel.PartsLibraryOfFile(Files[i]) <> nil) then
+          frameLibraryPanel.ReloadPartsFile(Files[i]);
+      except
+        on E: Exception do
+        begin
+          OK := False;
+          if Errs <> '' then
+            Errs := Errs + LineEnding;
+          Errs := Errs + Format(rsDefaultStandardErr, [ExtractFileName(Files[i]), E.Message]);
+        end;
+      end;
+    end;
+    Result := Format(rsDefaultStandardDone, [AStandard, TotChanged, TotParts - TotChanged - TotMissing, TotMissing, AStandard, Files.Count]);
+    if Errs <> '' then
+      Result := Result + LineEnding + Errs;
+  finally
+    Files.Free;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.DoDefaultStandard  (procedure)
+  Parameters:
+    Sender: TObject - Action for the selected symbol standard
+  Notes:
+    Read the standard from the action caption and report the result of updating the open parts
+    libraries.
+  =========================================================================== }
+procedure TfrmMain.DoDefaultStandard(Sender: TObject);
+var
+  Std, Msg: String;
+  OK: Boolean;
+begin
+  Std := (Sender as TAction).Caption;
+  Std := StringReplace(Std, '&', '', [rfReplaceAll]);
+  Msg := ChangeDefaultStandard(Std, OK);
+  sbMainBar.Panels[0].Text := StringReplace(Msg, LineEnding, ' ', [rfReplaceAll]);
+  if OK then
+    MessageDlg(mPartsDefStd.Caption, Msg, mtInformation, [mbOK], 0)
+  else
+    MessageDlg(mPartsDefStd.Caption, Msg, mtWarning, [mbOK], 0);
+end;
+
+{ ===========================================================================
+  TfrmMain.NewPartSymbol  (function)
+  Parameters:
+    Ed: TfrPartsEditor - the parts library editor
+    PartID: Int64 - the part
+    const AStandard, APurpose, AName: String; AShowsID: Int64 - the properties given in the Symbol Properties dialog
+  Returns:
+    TDocument - the symbol's document, nil when it could not be made
+  Notes:
+    New on the Symbols page: the symbol is stored in the parts file straight away, empty (so it is kept even when the editor is closed without drawing anything), and opened
+    for drawing; Store in library then updates that same symbol. The status line says so; a refusal is reported.
+  =========================================================================== }
+function TfrmMain.NewPartSymbol(Ed: TfrPartsEditor; PartID: Int64; const AStandard, APurpose, AName: String; AShowsID: Int64): TDocument;
+var
+  Msg: String;
+begin
+  Result := StartPartSymbol(Ed, PartID, 0, AStandard, APurpose, AName, AShowsID);
+  if Result = nil then
+    Exit;
+  if StoreSymbolDoc(Result, Msg) then
+    sbMainBar.Panels[0].Text := rsNewPartSymbolStored
+  else
+    ReportProblem(Msg);
+end;
+
+{ ===========================================================================
   TfrmMain.PartSymbolEdit  (procedure)
   Parameters:
     Sender: TObject - the parts library editor
     PartID, SymbolID: Int64 - the part and symbol; 0 for a new symbol
   Notes:
-    The Symbols page's New and Edit: a new symbol asks for its standard, purpose, name and what it shows first.
+    The Symbols page's New and Edit: a new symbol asks for its standard, purpose, name and what it shows first, and is added to the part at once (NewPartSymbol).
   =========================================================================== }
 procedure TfrmMain.PartSymbolEdit(Sender: TObject; PartID, SymbolID: Int64);
 var
@@ -11520,9 +12888,10 @@ begin
   Dlg := TfrmSymbolInfo.Create(Self);
   try
     { what the symbol can show: the objects of the part no other symbol shows yet (or the whole device) }
-    Dlg.Setup('IEC', 'schematic', Ed.Lib.Parts[Pi].Name, Ed.Lib.UnshownObjects(PartID, 0), 0);
+    Dlg.SetupShows('IEC', 'schematic', Ed.Lib.Parts[Pi].Name, Ed.Lib.PlaceableObjects(PartID), Ed.Lib.ShowsInUse(PartID, 0), 0);
+    Dlg.LimitPurposes(Ed.Lib.SymbolPurposes(PartID));      // (an enclosure: cabinet or subpanel)
     if Dlg.ShowModal = mrOK then
-      StartPartSymbol(Ed, PartID, 0, Dlg.Standard, Dlg.Purpose, Dlg.SymName, Dlg.ShowsID);
+      NewPartSymbol(Ed, PartID, Dlg.Standard, Dlg.Purpose, Dlg.SymName, Dlg.ShowsID);
   finally
     Dlg.Free;
   end;
@@ -11546,6 +12915,7 @@ begin
   Dlg := TfrmSymbolInfo.Create(Self);
   try
     Dlg.Setup('IEC', 'schematic', '');
+    Dlg.LimitPurposes(Ed.Lib.SymbolPurposes(PartID));
     Dlg.Caption := rsImportSymbol;
     while Dlg.ShowModal = mrOK do
     begin
@@ -11558,91 +12928,248 @@ begin
   end;
 end;
 
-procedure TfrmMain.DoProductImport(Sender: TObject);
+{ ===========================================================================
+  TFootprintSink.SaveBlob  (function)
+  Parameters:
+    const Blob: String - the drawing (symbol XML, its top left at 0, 0)
+    Ed: TSymbolEditor - the editor storing it
+  Returns:
+    Int64 - the OutlineID in the parts file
+  Notes:
+    The symbol editor's Store for a footprint: a new one (SourceID -1) is added to the product; an existing one gets its name, drawing and size replaced and,
+    when the drawing was moved to put its top left at 0, 0, its terminal places moved by as much (kept on the footprint), as one undo step. Works through a
+    connection of its own. Raises EPartsError.
+  =========================================================================== }
+function TFootprintSink.SaveBlob(const Blob: String; Ed: TSymbolEditor): Int64;
+var
+  Lib: TPartsLibrary;
+  T: TOutlineTerminalArray;
+  i: Integer;
+  OK: Boolean;
 begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdImportProducts;
-end;
-
-procedure TfrmMain.DoProductExport(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdExportProducts;
-end;
-
-procedure TfrmMain.DoPartSymNew(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdSymNew;
-end;
-
-procedure TfrmMain.DoPartSymEdit(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdSymEdit;
-end;
-
-procedure TfrmMain.DoPartSymImport(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdSymImport;
-end;
-
-procedure TfrmMain.DoPartSymProps(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdSymProps;
-end;
-
-procedure TfrmMain.DoPartSymDefault(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdSymDefault;
-end;
-
-procedure TfrmMain.DoPartSymDelete(Sender: TObject);
-begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdSymDelete;
+  Lib := TPartsLibrary.Create;
+  try
+    Lib.OpenForEdit(FileName);
+    if Ed.SourceID = -1 then
+    begin
+      Lib.NextUndoName := rsFpNew;
+      Result := Lib.AddOutline(ProductID, FpName, Blob, WidthMm, HeightMm);
+    end
+    else
+    begin
+      Result := Ed.SourceID;
+      OK := False;
+      Lib.BeginGroup(rsFpUndoEdit);
+      try
+        Lib.UpdateOutline(Result, FpName, Blob, WidthMm, HeightMm);
+        if (Abs(ShiftX) > 1E-9) or (Abs(ShiftY) > 1E-9) then
+        begin
+          T := Lib.OutlineTerminals(Result);
+          for i := 0 to High(T) do
+            Lib.SetOutlineTerminal(Result, T[i].ObjectID, System.Round(EnsureRange(T[i].X + ShiftX, 0, WidthMm) * 100) / 100,
+              System.Round(EnsureRange(T[i].Y + ShiftY, 0, HeightMm) * 100) / 100);
+        end;
+        OK := True;
+      finally
+        Lib.EndGroup(OK);
+      end;
+    end;
+    ShiftX := 0;
+    ShiftY := 0;
+  finally
+    Lib.Free;
+  end;
 end;
 
 { ===========================================================================
-  TfrmMain.DoRatingAdd  (procedure)
+  TfrmMain.PlaceFootprintAtOrigin  (function)
   Parameters:
-    Sender: TObject - the menu item
+    Doc: TDocument - the document of a footprint
+    out Msg: String - why it cannot be stored
+  Returns:
+    Boolean - False when nothing is drawn
   Notes:
-    Parts > Add Requirement...: the editor tab's CmdAddRating command (the Requirements page).
+    A footprint's places are millimetres from the top left of its drawing, so the drawing is kept with its top left at 0, 0: everything drawn is moved
+    there (the view shows it so) and the sink is told how far and how large it is.
   =========================================================================== }
-procedure TfrmMain.DoRatingAdd(Sender: TObject);
+function TfrmMain.PlaceFootprintAtOrigin(Doc: TDocument; out Msg: String): Boolean;
+var
+  Sink: TFootprintSink;
+  Sh: TDesignSheet;
+  i, k: Integer;
+  O: TDrawingObject;
+  L, T, R, B: Double;
+  First: Boolean;
+
+  { ===========================================================================
+    TfrmMain.PlaceFootprintAtOrigin.Add  (procedure)
+    Parameters:
+      X: Double - Horizontal coordinate in drawing units
+      Y: Double - Vertical coordinate in drawing units
+    Notes:
+      Expand the footprint bounds to include the supplied point. Initialize all four bounds from the first
+      point.
+    =========================================================================== }
+  procedure Add(X, Y: Double);
+  begin
+    if First then
+    begin
+      L := X;
+      R := X;
+      T := Y;
+      B := Y;
+      First := False;
+    end
+    else
+    begin
+      L := Min(L, X);
+      R := Max(R, X);
+      T := Min(T, Y);
+      B := Max(B, Y);
+    end;
+  end;
+
 begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdAddRating;
+  Msg := '';
+  Sink := TFootprintSink(Doc.Symbol.Sink);
+  Sh := Doc.Design.Sheets[0];
+  Sh.UpdateLayout;
+  First := True;
+  L := 0;
+  T := 0;
+  R := 0;
+  B := 0;
+  for i := 0 to Sh.Drawing.Count - 1 do
+  begin
+    O := Sh.Drawing[i];
+    if O.GetType <> xOrigin then
+    begin
+      if (O is TDrawPolygon) and (Length(TDrawPolygon(O).Points) > 0) then
+      begin
+        for k := 0 to High(TDrawPolygon(O).Points) do
+          Add(O.PointA.x + TDrawPolygon(O).Points[k].x, O.PointA.y + TDrawPolygon(O).Points[k].y);
+      end
+      else
+      begin
+        Add(O.PointA.x, O.PointA.y);
+        Add(O.PointB.x, O.PointB.y);
+      end;
+    end;
+  end;
+  Result := not First;
+  if not Result then
+    Msg := rsFpEmptyDrawing
+  else
+  begin
+    Sink.ShiftX := -L / PIXELSPERMM;
+    Sink.ShiftY := -T / PIXELSPERMM;
+    Sink.WidthMm := System.Round((R - L) / PIXELSPERMM * 1000) / 1000;
+    Sink.HeightMm := System.Round((B - T) / PIXELSPERMM * 1000) / 1000;
+    if (Abs(L) > 1E-9) or (Abs(T) > 1E-9) then
+    begin
+      for i := 0 to Sh.Drawing.Count - 1 do
+        Sh.Drawing[i].Shift(DPoint(-L, -T));
+      Sh.UpdateLayout;
+      if (Doc = CurDoc) and (FView <> nil) then
+        FView.Invalidate;
+    end;
+  end;
 end;
 
 { ===========================================================================
-  TfrmMain.DoRatingProperties  (procedure)
+  TfrmMain.StartFootprintDoc  (function)
   Parameters:
-    Sender: TObject - the menu item
+    Ed: TfrPartsEditor - the parts library editor
+    ProductID, OutlineID: Int64 - the product and its footprint; OutlineID 0 starts a new one
+    const AName: String - the footprint's name
+  Returns:
+    TDocument - the footprint's document
   Notes:
-    Parts > Requirement Properties...: the editor tab's CmdRatingProperties command (the Requirements page).
+    Footprint page > New / Edit: the footprint is opened in the symbol editor as a document of its own (one being edited already is just shown). It is drawn at
+    full size, seen from the front (looking at the panel it is mounted on); Store in library writes it back to the product, with its size taken from the
+    drawing. A new one is added to the product when it is first stored.
   =========================================================================== }
-procedure TfrmMain.DoRatingProperties(Sender: TObject);
+function TfrmMain.StartFootprintDoc(Ed: TfrPartsEditor; ProductID, OutlineID: Int64; const AName: String): TDocument;
+var
+  i: Integer;
+  Sym: TSymbolEditor;
+  Sink: TFootprintSink;
+  Blob: String;
 begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdRatingProperties;
+  Result := nil;
+  if OutlineID <> 0 then
+    for i := 0 to FDocs.Count - 1 do
+      if (Result = nil) and (FDocs[i].Symbol <> nil) and (FDocs[i].Symbol.Sink is TFootprintSink) and (FDocs[i].Symbol.SourceID = OutlineID) and
+         SameFileName(TFootprintSink(FDocs[i].Symbol.Sink).FileName, Ed.Lib.FileName) then
+      begin
+        ActivateDocument(i);
+        Result := FDocs[i];
+      end;
+  if Result = nil then
+  begin
+    Blob := '';
+    if OutlineID <> 0 then
+      Blob := Ed.Lib.OutlineDrawing(OutlineID);
+    Sink := TFootprintSink.Create;
+    Sink.FileName := Ed.Lib.FileName;
+    Sink.ProductID := ProductID;
+    Sink.FpName := AName;
+    Sym := TSymbolEditor.Create(nil);
+    try
+      Sym.OpenBlob(Blob, AName, 'FP', '', IfThen(OutlineID = 0, Int64(-1), OutlineID));
+    except
+      Sym.Free;
+      Sink.Free;
+      raise;
+    end;
+    Sym.Sink := Sink;
+    Sym.OnSaveBlob := @Sink.SaveBlob;
+    Result := StartSymbolDoc(Sym, 'footprint:' + Ed.Lib.FileName);
+  end;
 end;
 
 { ===========================================================================
-  TfrmMain.DoRatingDelete  (procedure)
+  TfrmMain.PartFootprintEdit  (procedure)
   Parameters:
-    Sender: TObject - the menu item
+    Sender: TObject - the parts library editor
+    ProductID, OutlineID: Int64 - the product and the footprint (0 for a new one)
+    const AName: String - the footprint's name
   Notes:
-    Parts > Delete Requirement: the editor tab's CmdDeleteRating command (the Requirements page).
+    The Footprint page's New and Edit; a footprint that cannot be read is reported.
   =========================================================================== }
-procedure TfrmMain.DoRatingDelete(Sender: TObject);
+procedure TfrmMain.PartFootprintEdit(Sender: TObject; ProductID, OutlineID: Int64; const AName: String);
 begin
-  if PartsEditorOfCurrent <> nil then
-    PartsEditorOfCurrent.CmdDeleteRating;
+  try
+    StartFootprintDoc(Sender as TfrPartsEditor, ProductID, OutlineID, AName);
+  except
+    on E: Exception do
+      ReportProblem(Format(rsCannotOpenTheSymbol, [E.Message]));
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.RenameFootprintDoc  (procedure)
+  Parameters:
+    Doc: TDocument - the document of a footprint
+  Notes:
+    Library > Symbol Properties of a footprint asks for its name; the new name is written at the next store.
+  =========================================================================== }
+procedure TfrmMain.RenameFootprintDoc(Doc: TDocument);
+var
+  Sink: TFootprintSink;
+  Nm: String;
+begin
+  Sink := TFootprintSink(Doc.Symbol.Sink);
+  Nm := Sink.FpName;
+  if InputQuery(rsFpRename, rsFpRenameAsk, Nm) and (Trim(Nm) <> '') and (Trim(Nm) <> Sink.FpName) then
+  begin
+    Sink.FpName := Trim(Nm);
+    if Doc.Symbol.LibrarySet.RecordCount > 0 then
+      Doc.Symbol.LibrarySet.Records[0].Name := Sink.FpName;
+    Doc.Modified := True;
+    UpdateDocTabs;
+    UpdateFormTitle;
+  end;
 end;
 
 { ===========================================================================
@@ -11671,22 +13198,22 @@ begin
   if miSymNew = nil then
     Exit;
   Sym := (CurDoc <> nil) and (CurDoc.Symbol <> nil);
-  miSymNew.Enabled := frameLibraryPanel.CommandEnabled(scNew);
-  miSymEdit.Enabled := frameLibraryPanel.CommandEnabled(scEdit);
-  miSymDuplicate.Enabled := frameLibraryPanel.CommandEnabled(scDuplicate);
-  miSymDelete.Enabled := frameLibraryPanel.CommandEnabled(scDelete);
-  miSymCommandProps.Enabled := frameLibraryPanel.CommandEnabled(scProperties);
-  miSymExport.Enabled := frameLibraryPanel.CommandEnabled(scExportSymbol);
-  miSymExportLib.Enabled := frameLibraryPanel.CommandEnabled(scExportLibrary);
-  miSymImport.Enabled := frameLibraryPanel.CommandEnabled(scImport);
-  miSymPin.Enabled := Sym or ((FView <> nil) and (FView.Sheet <> nil) and FView.Sheet.IsHierarchicalSymbol);
+  TRibbonContext.EnableCommand(miSymNew, frameLibraryPanel.CommandEnabled(scNew));
+  TRibbonContext.EnableCommand(miSymEdit, frameLibraryPanel.CommandEnabled(scEdit));
+  TRibbonContext.EnableCommand(miSymDuplicate, frameLibraryPanel.CommandEnabled(scDuplicate));
+  TRibbonContext.EnableCommand(miSymDelete, frameLibraryPanel.CommandEnabled(scDelete));
+  TRibbonContext.EnableCommand(miSymCommandProps, frameLibraryPanel.CommandEnabled(scProperties));
+  TRibbonContext.EnableCommand(miSymExport, frameLibraryPanel.CommandEnabled(scExportSymbol));
+  TRibbonContext.EnableCommand(miSymExportLib, frameLibraryPanel.CommandEnabled(scExportLibrary));
+  TRibbonContext.EnableCommand(miSymImport, frameLibraryPanel.CommandEnabled(scImport));
+  TRibbonContext.EnableCommand(miSymPin, Sym or ((FView <> nil) and (FView.Sheet <> nil) and FView.Sheet.IsHierarchicalSymbol));
   miDrawPin.Visible := miSymPin.Enabled;      { (the Draw tab's Pin button is there only where a pin can be placed) }
-  miSymOrigin.Enabled := Sym;
-  miSymProps.Enabled := Sym;
-  miSymParts.Enabled := Sym;
-  miSymStore.Enabled := Sym;
-  miSymPrevPart.Enabled := Sym and (CurDoc.Symbol.PartCount > 1);
-  miSymNextPart.Enabled := miSymPrevPart.Enabled;
+  TRibbonContext.EnableCommand(miSymOrigin, Sym);
+  TRibbonContext.EnableCommand(miSymProps, Sym);
+  TRibbonContext.EnableCommand(miSymParts, Sym);
+  TRibbonContext.EnableCommand(miSymStore, Sym);
+  TRibbonContext.EnableCommand(miSymPrevPart, Sym and (CurDoc.Symbol.PartCount > 1));
+  TRibbonContext.EnableCommand(miSymNextPart, miSymPrevPart.Enabled);
 end;
 
 { ===========================================================================
@@ -11745,8 +13272,8 @@ begin
   if FDelKeyInEdit and (ActiveControl <> nil) then
   begin
     FDelKeyInEdit := False;
-    if (ActiveControl is TEdit) and (TEdit(ActiveControl).Text = '') and (TEdit(ActiveControl).Tag >= 0) and (TEdit(ActiveControl).Tag <= High(FProps)) and
-       (FProps[TEdit(ActiveControl).Tag].Def.Name = 'text') then
+    if (ActiveControl is TCustomEdit) and (TCustomEdit(ActiveControl).Text = '') and (TCustomEdit(ActiveControl).Tag >= 0) and (TCustomEdit(ActiveControl).Tag <= High(FProps)) and
+       (FProps[TCustomEdit(ActiveControl).Tag].Def.Name = 'text') then
     begin
       { the empty text box of a selected text, label or power symbol: Del deletes the object }
       if (FView <> nil) and (FView.SelectedCount = 1) then
@@ -11756,6 +13283,9 @@ begin
       EditDeleteForward(ActiveControl);
     Exit;
   end;
+  { Del in the symbols list of the parts library editor: the chosen symbol is deleted (asking first) }
+  if (PartsEditorOfCurrent <> nil) and PartsEditorOfCurrent.DeleteKeyForSymbols(ActiveControl) then
+    Exit;
   FView.DeleteSelection;
 end;
 
@@ -11953,6 +13483,445 @@ begin
 end;
 
 { ===========================================================================
+  TfrmMain.DoCheckParts  (procedure)
+  Parameters:
+    Sender: TObject - the menu item
+  Notes:
+    Parts > Check Parts Against Library...
+  =========================================================================== }
+procedure TfrmMain.DoCheckParts(Sender: TObject);
+begin
+  CheckParts;
+end;
+
+{ ===========================================================================
+  TfrmMain.CheckParts  (function)
+  Parameters:  none
+  Returns:
+    String - 'nodesign', 'nolibrary', 'noparts' (the design has none), 'uptodate', 'missing <n>' (the library has none of the n parts that differ), 'kept <n>' (n parts differ, the person left them), 'updated <n>'
+  Notes:
+    A2e. Compares the part details kept in the design (name, class, requirements, the library part's revision) with the part in the open parts library (the Parts tab's; the person
+    is asked for a parts file when none is open). The parts that differ are listed and the person is asked whether to read them again; the update is one undo step and keeps the chosen
+    products (their fit is judged again against the new requirements). The self-test script answers through PartCheckAnswer.
+  =========================================================================== }
+function TfrmMain.CheckParts: String;
+var
+  PL: TPartsLibrary;
+  Items: TPartCheckItemArray;
+  Total, i, N, Lines: Integer;
+  Txt, Sh: String;
+  Obj: TDrawingObject;
+  s: Integer;
+  Yes: Boolean;
+begin
+  if (FDesign = nil) or (FView = nil) then
+    Exit('nodesign');
+  PL := frameLibraryPanel.PartsLibrary;
+  if (PL = nil) and (FPartCheckAnswer = '') and frameLibraryPanel.dlgPartsOpen.Execute then
+  begin
+    frameLibraryPanel.OpenPartsFile(frameLibraryPanel.dlgPartsOpen.FileName);
+    PL := frameLibraryPanel.PartsLibrary;
+  end;
+  if PL = nil then
+    Exit('nolibrary');
+  Total := 0;
+  for s := 0 to FDesign.SheetCount - 1 do
+    for i := 0 to FDesign.Sheets[s].Drawing.Count - 1 do
+    begin
+      Obj := FDesign.Sheets[s].Drawing[i];
+      if (Obj is TDrawMethod) and (PartOf(TDrawMethod(Obj)) <> nil) then
+        Inc(Total);
+    end;
+  if Total = 0 then
+  begin
+    if FPartCheckAnswer = '' then
+      MessageDlg(rsCheckPartsTitle, rsNoPartsInDesign, mtInformation, [mbOK], 0);
+    Exit('noparts');
+  end;
+  Items := CheckDesignParts(FDesign, PL);
+  if Length(Items) = 0 then
+  begin
+    if FPartCheckAnswer = '' then
+      MessageDlg(rsCheckPartsTitle, rsAllPartsMatch, mtInformation, [mbOK], 0);
+    Exit('uptodate');
+  end;
+  Txt := rsPartsDiffer + LineEnding + LineEnding;
+  Lines := 0;
+  for i := 0 to High(Items) do
+  begin
+    Inc(Lines);
+    if Lines > 15 then
+      Break;
+    Sh := Items[i].Name;
+    if Items[i].Refs <> '' then
+      Sh := Sh + ' (' + Items[i].Refs + ')';
+    Txt := Txt + Sh + ': ' + Items[i].Reason + LineEnding;
+  end;
+  if Length(Items) > 15 then
+    Txt := Txt + '...' + LineEnding;
+  N := 0;
+  for i := 0 to High(Items) do
+    if Items[i].InLibrary then
+      Inc(N);
+  if N = 0 then
+  begin
+    if FPartCheckAnswer = '' then
+      MessageDlg(rsCheckPartsTitle, Txt, mtWarning, [mbOK], 0);
+    Exit('missing ' + IntToStr(Length(Items)));
+  end;
+  Txt := Txt + LineEnding + rsUpdatePartCopiesQ;
+  if FPartCheckAnswer = '' then
+    Yes := MessageDlg(rsCheckPartsTitle, Txt, mtConfirmation, [mbYes, mbNo], 0) = mrYes
+  else
+    Yes := FPartCheckAnswer = 'update';
+  if not Yes then
+    Exit('kept ' + IntToStr(Length(Items)));
+  FView.BeginChange(rsCheckPartsTitle);
+  N := UpdatePartCopies(Items, PL);
+  FView.CommitChange(N > 0);
+  FView.Invalidate;
+  RebuildProps;
+  sbMainBar.Panels[0].Text := Format(rsUpdatedPartCopies, [N]);
+  Result := 'updated ' + IntToStr(N);
+end;
+
+{ ===========================================================================
+  TfrmMain.DoCheckIntegrity  (procedure)
+  Parameters:
+    Sender: TObject - the menu item
+  Notes:
+    Parts > Check Library Integrity...
+  =========================================================================== }
+procedure TfrmMain.DoCheckIntegrity(Sender: TObject);
+begin
+  CheckIntegrity(False);
+end;
+
+{ ===========================================================================
+  TfrmMain.CheckIntegrity  (function)
+  Parameters:
+    Silent: Boolean - True for no window (the self-test script)
+  Returns:
+    String - 'nolibrary', or 'errors=<n> warnings=<n>'
+  Notes:
+    B14. Checks the parts library being edited (the tab of the library editor when that is the current tab, else the Parts tab's library) with UPartsIntegrity and shows the findings in
+    the report window; a library with no problem gets a message instead.
+  =========================================================================== }
+function TfrmMain.CheckIntegrity(Silent: Boolean): String;
+var
+  PL: TPartsLibrary;
+  Issues: TIntegrityIssueArray;
+  Dlg: TfrmIntegrity;
+begin
+  PL := nil;
+  if (PartsEditorOfCurrent <> nil) and (PartsEditorOfCurrent.Lib <> nil) then
+    PL := PartsEditorOfCurrent.Lib
+  else
+    PL := frameLibraryPanel.PartsLibrary;
+  if PL = nil then
+  begin
+    if not Silent then
+      MessageDlg(rsIntegrityTitle, rsIntegrityNoLibrary, mtInformation, [mbOK], 0);
+    Exit('nolibrary');
+  end;
+  Issues := CheckLibraryIntegrity(PL);
+  Result := Format('errors=%d warnings=%d', [CountIssues(Issues, isError), CountIssues(Issues, isWarning)]);
+  if Silent then
+    Exit;
+  if Length(Issues) = 0 then
+  begin
+    MessageDlg(rsIntegrityTitle, Format(rsIntegrityAllGood, [ExtractFileName(PL.FileName)]), mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  Dlg := TfrmIntegrity.CreateFor(Self, ExtractFileName(PL.FileName), Issues);
+  try
+    Dlg.ShowModal;
+  finally
+    Dlg.Free;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.DoMergeParts  (procedure)
+  Parameters:
+    Sender: TObject - the menu item
+  Notes:
+    Parts > Merge Parts File...
+  =========================================================================== }
+procedure TfrmMain.DoMergeParts(Sender: TObject);
+begin
+  MergePartsFile('', '');
+end;
+
+{ ===========================================================================
+  TfrmMain.MergePartsFile  (function)
+  Parameters:
+    AFile: String - the parts file to take parts from; '' asks for one
+    Answer: String - '' asks the question in a window; 'yes' / 'no' answer it (the self-test script)
+  Returns:
+    String - 'noeditor', 'cancelled', 'nothing', 'kept' (the person said no), 'error <text>', or 'merged parts=<n> products=<n>'
+  Notes:
+    B13. Merges into the library of the library editor tab shown: what the merge would do is worked out first and shown (counts and the first conflicts); on Yes it is done as one step of
+    Undo; the conflicts (parts and products left out or kept as they are) are listed in the report window.
+  =========================================================================== }
+function TfrmMain.MergePartsFile(const AFile, Answer: String): String;
+var
+  Ed: TfrPartsEditor;
+  R: TMergeResult;
+  Msg, Txt, FileName: String;
+  i: Integer;
+  Issues: TIntegrityIssueArray;
+  Dlg: TfrmIntegrity;
+  Yes: Boolean;
+
+  { ===========================================================================
+    TfrmMain.MergePartsFile.ShowConflicts  (procedure)
+    Parameters:  none
+    Notes:
+      Convert the merge conflicts into entries for the issues window so the user can inspect the affected
+      parts.
+    =========================================================================== }
+  procedure ShowConflicts;
+  var
+    k: Integer;
+  begin
+    SetLength(Issues, Length(R.Conflicts));
+    for k := 0 to High(R.Conflicts) do
+    begin
+      Issues[k].Severity := isWarning;
+      Issues[k].Area := R.Conflicts[k].Area;
+      Issues[k].Item := R.Conflicts[k].Item;
+      Issues[k].Problem := R.Conflicts[k].Reason;
+    end;
+    Dlg := TfrmIntegrity.CreateFor(Self, ExtractFileName(FileName), Issues);
+    try
+      Dlg.SetTexts(rsMergeTitle, Format(rsMergeConflictsHeading, [ExtractFileName(FileName)]));
+      Dlg.ShowModal;
+    finally
+      Dlg.Free;
+    end;
+  end;
+
+begin
+  Ed := PartsEditorOfCurrent;
+  if (Ed = nil) or (Ed.Lib = nil) then
+  begin
+    if Answer = '' then
+      MessageDlg(rsMergeTitle, rsMergeNoEditor, mtInformation, [mbOK], 0);
+    Exit('noeditor');
+  end;
+  FileName := AFile;
+  if FileName = '' then
+  begin
+    if not frameLibraryPanel.dlgPartsOpen.Execute then
+      Exit('cancelled');
+    FileName := frameLibraryPanel.dlgPartsOpen.FileName;
+  end;
+  if not Ed.MergeFile(FileName, False, R, Msg) then
+  begin
+    if Answer = '' then
+      MessageDlg(rsMergeTitle, Msg, mtError, [mbOK], 0);
+    Exit('error ' + Msg);
+  end;
+  if (R.PartsAdded + R.ProductsAdded + R.ClassesAdded + R.KindsAdded + R.FieldsAdded = 0) then
+  begin
+    if Answer = '' then
+    begin
+      if Length(R.Conflicts) > 0 then
+        ShowConflicts
+      else
+        MessageDlg(rsMergeTitle, rsMergeNothing, mtInformation, [mbOK], 0);
+    end;
+    Exit('nothing');
+  end;
+  Txt := Format(rsMergeSummary, [R.PartsAdded, R.ProductsAdded, R.ClassesAdded, R.KindsAdded, R.FieldsAdded, R.PartsSame, R.ProductsSame, Length(R.Conflicts)]);
+  if R.TerminalsSkipped > 0 then
+    Txt := Txt + LineEnding + Format(rsMergeTerminalsSkipped, [R.TerminalsSkipped]);
+  if Length(R.Conflicts) > 0 then
+  begin
+    Txt := Txt + LineEnding + LineEnding;
+    for i := 0 to Min(7, High(R.Conflicts)) do
+      Txt := Txt + R.Conflicts[i].Item + ': ' + R.Conflicts[i].Reason + LineEnding;
+    if Length(R.Conflicts) > 8 then
+      Txt := Txt + '...' + LineEnding;
+  end;
+  Txt := Txt + LineEnding + rsMergeQuestion;
+  if Answer = '' then
+    Yes := MessageDlg(rsMergeTitle, Txt, mtConfirmation, [mbYes, mbNo], 0) = mrYes
+  else
+    Yes := Answer = 'yes';
+  if not Yes then
+    Exit('kept');
+  if not Ed.MergeFile(FileName, True, R, Msg) then
+  begin
+    if Answer = '' then
+      MessageDlg(rsMergeTitle, Msg, mtError, [mbOK], 0);
+    Exit('error ' + Msg);
+  end;
+  UpdateRibbonState;
+  sbMainBar.Panels[0].Text := Format(rsMergeDone, [R.PartsAdded, R.ProductsAdded]);
+  Result := Format('merged parts=%d products=%d', [R.PartsAdded, R.ProductsAdded]);
+  if (Answer = '') and (Length(R.Conflicts) > 0) then
+    ShowConflicts;
+end;
+
+{ ===========================================================================
+  TfrmMain.DoMakePartFromSymbol  (procedure)
+  Parameters:
+    Sender: TObject - the menu item
+  Notes:
+    Parts > Make Part from Selected Symbol... and right click a symbol > Make Part from This Symbol...: the Part dialog (name, class guessed from the reference letters, letters,
+    description) opens with the symbol's entries; OK makes the generic part in the parts library of the Parts tab (UPartFromSymbol.MakePartFromSymbol: the symbol and a terminal for
+    each pin) and the symbol of the design becomes that part. One undo step.
+  =========================================================================== }
+procedure TfrmMain.DoMakePartFromSymbol(Sender: TObject);
+var
+  M: TDrawMethod;
+  Sym: TDesignFileSymbol;
+  FileName, Ref, Guess: String;
+  Lib: TPartsLibrary;
+  Dlg: TfrmPartEdit;
+  Made: TMadePart;
+  k: Integer;
+  Done: Boolean;
+begin
+  M := nil;
+  if (FView <> nil) and (not IsSymbolDoc) then
+    M := FView.SelectedSymbol;
+  if (M = nil) or (FView.SelectedCount <> 1) or not (M.GetSymbolData is TDesignFileSymbol) then
+  begin
+    MessageDlg(rsMakePartFromSymbol, rsSelectOnePlainSymbol, mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  Sym := TDesignFileSymbol(M.GetSymbolData);
+  if not Sym.PartInfo.IsEmpty then
+  begin
+    MessageDlg(rsMakePartFromSymbol, rsSymbolIsAlreadyAPart, mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  FileName := frameLibraryPanel.PartsFileName;
+  if FileName = '' then
+    frameLibraryPanel.PartsOpenClick(Sender);
+  FileName := frameLibraryPanel.PartsFileName;
+  if FileName = '' then
+    Exit;
+  Lib := TPartsLibrary.Create;
+  try
+    try
+      Lib.OpenForEdit(FileName);
+    except
+      on E: EPartsError do
+      begin
+        MessageDlg(rsMakePartFromSymbol, E.Message, mtError, [mbOK], 0);
+        Exit;
+      end;
+    end;
+    Dlg := TfrmPartEdit.Create(Self);
+    try
+      Dlg.Setup(Lib, -1);
+      Dlg.Caption := rsMakePartFromSymbol;
+      Ref := Trim(Sym.Reference);
+      while (Ref <> '') and (Ref[Length(Ref)] in ['?', '0'..'9', '_', '-']) do
+        Delete(Ref, Length(Ref), 1);
+      Dlg.edName.Text := Sym.Name;
+      Dlg.edRef.Text := Ref;
+      Dlg.edDescription.Text := Sym.Description;
+      Guess := GuessClassName(Ref);
+      if Guess <> '' then
+        for k := 0 to Dlg.cbClass.Items.Count - 1 do
+          if (Dlg.cbClass.Items[k] = Guess) or (Copy(Dlg.cbClass.Items[k], Length(Dlg.cbClass.Items[k]) - Length(Guess) - 2, MaxInt) = ' > ' + Guess) then
+            Dlg.cbClass.ItemIndex := k;
+      Done := False;
+      while (not Done) and (Dlg.ShowModal = mrOK) do
+      begin
+        try
+          Made := MakePartFromSymbol(Lib, Sym, Dlg.PartName, Dlg.RefPrefix, Dlg.Description, Dlg.ClassID);
+          Done := True;
+        except
+          on E: EPartsError do
+            MessageDlg(rsMakePartFromSymbol, E.Message, mtError, [mbOK], 0);
+        end;
+      end;
+      if not Done then
+        Exit;
+    finally
+      Dlg.Free;
+    end;
+    FinishMakePart(Lib, Sym, Made, FileName, False);
+  finally
+    Lib.Free;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.FinishMakePart  (procedure)
+  Parameters:
+    Lib: TPartsLibrary - the library the part was made in; Sym: TDesignFileSymbol - the symbol of the design; Made: TMadePart - what was made
+    const FileName: String - the library's file; Silent: Boolean - no message when done
+  Notes:
+    The symbol becomes the library's part (one undo step), the lists that show the parts are read again and, unless Silent, the person is told what was made.
+  =========================================================================== }
+procedure TfrmMain.FinishMakePart(Lib: TPartsLibrary; Sym: TDesignFileSymbol; const Made: TMadePart; const FileName: String; Silent: Boolean);
+var
+  Msg: String;
+  At: Integer;
+begin
+  FView.BeginChange(rsMakePartFromSymbol);
+  LinkSymbolToPart(Lib, Sym, Made.PartID);
+  FView.CommitChange(True);
+  ViewModified(FView);
+  frameLibraryPanel.ReloadParts;
+  At := FDocs.IndexOfParts(FileName);
+  if (At >= 0) and (FDocs[At].PartsEditor <> nil) then
+    FDocs[At].PartsEditor.Refresh(Made.PartID);
+  if Silent then
+    Exit;
+  Msg := Format(rsPartMadeFromSymbol, [Sym.PartInfo.Name, Made.Terminals]);
+  if Made.Skipped > 0 then
+    Msg := Msg + Format(rsPartMadeSkippedPins, [Made.Skipped]);
+  MessageDlg(rsMakePartFromSymbol, Msg, mtInformation, [mbOK], 0);
+end;
+
+{ ===========================================================================
+  TfrmMain.MakePartScript  (function)
+  Parameters:
+    const FileName: String - Target parts library file
+    const AName: String - Name for the new part
+    const ARef: String - Reference for the new part
+    const AClassName: String - Class to assign to the part
+  Notes:
+    Convert the selected symbol to a library part for a scripted test and return the outcome.
+  =========================================================================== }
+function TfrmMain.MakePartScript(const FileName, AName, ARef, AClassName: String): String;
+var
+  M: TDrawMethod;
+  Lib: TPartsLibrary;
+  Made: TMadePart;
+  Cid: Int64;
+begin
+  M := FView.SelectedSymbol;
+  if (M = nil) or not (M.GetSymbolData is TDesignFileSymbol) then
+    Exit('nosymbol');
+  if not TDesignFileSymbol(M.GetSymbolData).PartInfo.IsEmpty then
+    Exit('already');
+  Lib := TPartsLibrary.Create;
+  try
+    try
+      Lib.OpenForEdit(FileName);
+      Cid := ClassIDOfName(Lib, AClassName);
+      Made := MakePartFromSymbol(Lib, TDesignFileSymbol(M.GetSymbolData), AName, ARef, '', Cid);
+    except
+      on E: EPartsError do
+        Exit('refused ' + E.Message);
+    end;
+    FinishMakePart(Lib, TDesignFileSymbol(M.GetSymbolData), Made, FileName, True);
+    Result := Format('made %d %d %d', [Made.PartID, Made.Terminals, Made.Skipped]);
+  finally
+    Lib.Free;
+  end;
+end;
+
+{ ===========================================================================
   TfrmMain.BuildAlikeMenu  (procedure)
   Parameters:
     ASymbol: Boolean - True when the right click chose a symbol
@@ -12022,6 +13991,12 @@ procedure TfrmMain.DoUndo(Sender: TObject);
 begin
   if EditShortcutInBox('Z') then
     Exit;
+  if PartsEditorOfCurrent <> nil then
+  begin
+    PartsEditorOfCurrent.CmdUndo;
+    UpdateRibbonState;
+    Exit;
+  end;
   FView.DoUndo;
 end;
 
@@ -12036,6 +14011,12 @@ procedure TfrmMain.DoRedo(Sender: TObject);
 begin
   if EditShortcutInBox('Y') then
     Exit;
+  if PartsEditorOfCurrent <> nil then
+  begin
+    PartsEditorOfCurrent.CmdRedo;
+    UpdateRibbonState;
+    Exit;
+  end;
   FView.DoRedo;
 end;
 
@@ -12050,6 +14031,11 @@ procedure TfrmMain.DoCut(Sender: TObject);
 begin
   if EditShortcutInBox('X') then
     Exit;
+  if (PartsEditorOfCurrent <> nil) and PartsEditorOfCurrent.SymbolsPageShown then
+  begin
+    sbMainBar.Panels[0].Text := rsSymbolCutNotUsed;     // (a part symbol is not cut: Copy, then Delete)
+    Exit;
+  end;
   FView.CutSelection;
 end;
 
@@ -12061,9 +14047,21 @@ end;
     Handler: copies the selection to the clipboard in TinyCAD's format.
   =========================================================================== }
 procedure TfrmMain.DoCopy(Sender: TObject);
+var
+  Ed: TfrPartsEditor;
 begin
   if EditShortcutInBox('C') then
     Exit;
+  { the Symbols page of the parts library editor: the chosen symbol is kept in the editors' own store (not the system clipboard) }
+  Ed := PartsEditorOfCurrent;
+  if (Ed <> nil) and Ed.SymbolsPageShown then
+  begin
+    if Ed.CopySymbol then
+      sbMainBar.Panels[0].Text := Format(rsSymbolCopied, [TfrPartsEditor.CopiedSymbolName])
+    else
+      sbMainBar.Panels[0].Text := Ed.LastError;
+    Exit;
+  end;
   FView.CopyToClipboard;
 end;
 
@@ -12073,13 +14071,94 @@ end;
     Sender: TObject - the button or menu item
   Notes:
     Handler: pastes what is on the clipboard (from this program or from TinyCAD); the pasted
-    objects follow the mouse until a click drops them.
+    objects follow the mouse until a click drops them. On the Symbols page of the parts library editor it pastes the part symbol kept by Copy instead (not the clipboard).
   =========================================================================== }
 procedure TfrmMain.DoPaste(Sender: TObject);
+var
+  Ed: TfrPartsEditor;
 begin
   if EditShortcutInBox('V') then
     Exit;
+  { the Symbols page of the parts library editor: the symbol kept by Copy is added to the chosen part }
+  Ed := PartsEditorOfCurrent;
+  if (Ed <> nil) and Ed.SymbolsPageShown then
+  begin
+    if Ed.PasteSymbol then
+      sbMainBar.Panels[0].Text := Format(rsSymbolPasted, [TfrPartsEditor.CopiedSymbolName])
+    else
+      sbMainBar.Panels[0].Text := Ed.LastError;
+    Exit;
+  end;
   FView.PasteFromClipboard;
+end;
+
+{ ===========================================================================
+  TfrmMain.DoPasteToGrid  (procedure)
+  Parameters:
+    Sender: TObject - the menu item
+  Notes:
+    Handler (Ctrl+Shift+V, only while Snap to Grid is on): pastes like Paste, but the block's corner is moved onto a grid point at once and follows the grid from there, the
+    objects keeping their spacing from each other, so what was copied off the grid (or from another grid size) lands on this sheet's grid.
+  =========================================================================== }
+function TfrmMain.PasteToGridEnabled: Boolean;
+begin
+  Result := miPasteToGrid.Enabled;
+end;
+
+{ ===========================================================================
+  TfrmMain.DoPasteToGrid  (procedure)
+  Parameters:
+    Sender: TObject - Paste to Grid action
+  Notes:
+    Start a paste aligned to the active grid when snapping is enabled.
+  =========================================================================== }
+procedure TfrmMain.DoPasteToGrid(Sender: TObject);
+begin
+  if (FView = nil) or not FView.SnapEnabled then
+    Exit;
+  FView.PasteFromClipboard(True);
+end;
+
+{ ===========================================================================
+  TfrmMain.DoPasteStencil  (procedure)
+  Parameters:
+    Sender: TObject - the menu item
+  Notes:
+    Handler (Edit > Paste Special > Paste as Stencil): the picture on the clipboard is laid on the sheet as a stencil to draw over; a message says so when there is no picture.
+  =========================================================================== }
+procedure TfrmMain.DoPasteStencil(Sender: TObject);
+var
+  Err: String;
+begin
+  if FView = nil then
+    Exit;
+  if not FView.PasteStencil(Err) then
+    MessageDlg(rsPasteAsStencil, Err, mtInformation, [mbOK], 0)
+  else
+    ViewStatus(nil, rsStencilPasted);
+end;
+
+{ ===========================================================================
+  TfrmMain.DoPasteTrace  (procedure)
+  Parameters:
+    Sender: TObject - the menu item
+  Notes:
+    Handler (Edit > Paste Special > Paste && Trace): pastes the picture on the clipboard as a stencil and traces its black lines with lines, polygons and circles (UTrace); the
+    status bar says how many. A message says so when there is no picture.
+  =========================================================================== }
+procedure TfrmMain.DoPasteTrace(Sender: TObject);
+var
+  Err: String;
+  L, P, C: Integer;
+begin
+  if FView = nil then
+    Exit;
+  if not FView.PasteTrace(Err, L, P, C) then
+    MessageDlg(rsPasteAndTrace, Err, mtInformation, [mbOK], 0)
+  else if L + P + C = 0 then
+    MessageDlg(rsPasteAndTrace, rsNothingToTrace, mtInformation, [mbOK], 0)
+  else
+    ViewStatus(nil, Format(rsTraced, [L, P, C]));
 end;
 
 { ===========================================================================
@@ -12131,6 +14210,136 @@ begin
 end;
 
 { ===========================================================================
+  TfrmMain.ScaleToSizeNow  (function)
+  Parameters:
+    out W: Double - Receives the selection width in millimetres
+    out H: Double - Receives the selection height in millimetres
+    out M: Double - Receives the drawn length in millimetres of a single selected measurement, or minus
+      one
+  Notes:
+    Measure the selected objects for the scale dialog. Return false when there is no selection box.
+  =========================================================================== }
+function TfrmMain.ScaleToSizeNow(out W, H, M: Double): Boolean;
+var
+  B: TDRect;
+  i, N: Integer;
+  O: TDrawingObject;
+begin
+  W := 0;
+  H := 0;
+  M := -1;
+  Result := (FView <> nil) and FView.SelectionBox(B);
+  if Result then
+  begin
+    W := (B.Right - B.Left) / PIXELSPERMM;
+    H := (B.Bottom - B.Top) / PIXELSPERMM;
+    N := 0;
+    for i := 0 to FView.SelectedCount - 1 do
+    begin
+      O := FView.SelectedObject(i);
+      if O is TDrawMeasure then
+      begin
+        Inc(N);
+        M := Hypot(O.PointB.x - O.PointA.x, O.PointB.y - O.PointA.y) / PIXELSPERMM;
+      end;
+    end;
+    if N <> 1 then
+      M := -1;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.ApplyScaleToSize  (function)
+  Parameters:
+    const AWhat: String - measure (the chosen measurement is to be AValue long), width or height (the box round the selection)
+    const AValue: String - the length typed (mm; a comma is taken as the decimal point)
+    out Msg: String - what was done, or why not
+  Returns:
+    Boolean - True when the selection was scaled (one undo step)
+  Notes:
+    The selection is made larger or smaller by the same amount both ways, about the top left of its box (TSchematicView.ScaleSelectionBy).
+  =========================================================================== }
+function TfrmMain.ApplyScaleToSize(const AWhat, AValue: String; out Msg: String): Boolean;
+var
+  W, H, M, V, Old: Double;
+begin
+  Result := False;
+  Msg := rsScaleToSizeNone;
+  if ScaleToSizeNow(W, H, M) then
+  begin
+    if LowerCase(AWhat) = 'measure' then
+      Old := M
+    else if LowerCase(AWhat) = 'height' then
+      Old := H
+    else
+      Old := W;
+    if not TryStrToFloat(StringReplace(Trim(AValue), ',', '.', []), V, PointFS) or (V <= 0) then
+      Msg := Format(rsScaleToSizeBad, [AValue])
+    else if Old <= 1E-6 then
+      Msg := rsScaleToSizeFlat
+    else
+    begin
+      Result := FView.ScaleSelectionBy(V / Old);
+      Msg := Format(rsScaleToSizeDone, [FormatFloat('0.####', V / Old, PointFS)]);
+      UpdateRibbonState;
+    end;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.DoScaleToSize  (procedure)
+  Parameters:
+    Sender: TObject - the menu item
+  Notes:
+    Edit > Translate > Scale to Size...: with one measurement among the chosen objects, the length it should be; otherwise the width or height the selection
+    should have (the one changed is used). Everything chosen is scaled by the same amount, so a drawing traced from a picture or a DXF read in the wrong units
+    can be brought to its real size.
+  =========================================================================== }
+procedure TfrmMain.DoScaleToSize(Sender: TObject);
+var
+  W, H, M: Double;
+  Vals: array of String;
+  What, Msg: String;
+  Asked: Boolean;
+begin
+  if not ScaleToSizeNow(W, H, M) then
+    MessageDlg(rsScaleToSize, rsScaleToSizeNone, mtInformation, [mbOK], 0)
+  else
+  begin
+    What := '';
+    if M >= 0 then
+    begin
+      SetLength(Vals, 1);
+      Vals[0] := FormatFloat('0.###', M, PointFS);
+      Asked := InputQuery(rsScaleToSize, [rsScaleToSizeMeasured], Vals);
+      if Asked and (Vals[0] <> FormatFloat('0.###', M, PointFS)) then
+        What := 'measure';
+    end
+    else
+    begin
+      SetLength(Vals, 2);
+      Vals[0] := FormatFloat('0.###', W, PointFS);
+      Vals[1] := FormatFloat('0.###', H, PointFS);
+      Asked := InputQuery(rsScaleToSize, [rsScaleToSizeWidth, rsScaleToSizeHeight], Vals);
+      if Asked and (Vals[0] <> FormatFloat('0.###', W, PointFS)) then
+        What := 'width'
+      else if Asked and (Vals[1] <> FormatFloat('0.###', H, PointFS)) then
+      begin
+        What := 'height';
+        Vals[0] := Vals[1];
+      end;
+    end;
+    if What <> '' then
+    begin
+      if ApplyScaleToSize(What, Vals[0], Msg) then
+        sbMainBar.Panels[0].Text := Msg
+      else
+        ReportProblem(Msg);
+    end;
+  end;
+end;
+
+{ ===========================================================================
   TfrmMain.DoBringToFront  (procedure)
   Parameters:
     Sender: TObject - the button or menu item
@@ -12155,30 +14364,18 @@ begin
 end;
 
 { ===========================================================================
-  TfrmMain.pnlLeftClick  (procedure)
-  Parameters:
-    Sender: TObject - the panel
-  Notes:
-    Click handler of the left panel; nothing to do.
-  =========================================================================== }
-procedure TfrmMain.pnlLeftClick(Sender: TObject);
-begin
-
-end;
-
-{ ===========================================================================
   TfrmMain.DoToolButton  (procedure)
   Parameters:
-    Sender: TObject - the tool button
+    Sender: TObject - Shared tool action
   Notes:
-    Ribbon handler: starts the drawing tool whose number is in the button's Tag (or returns to
-    select).
+    Activate the drawing tool identified by the action tag or cancel the current tool for Select. Prompt
+    for a document when no sheet is open.
   =========================================================================== }
 procedure TfrmMain.DoToolButton(Sender: TObject);
 var
   T: TViewTool;
 begin
-  T := TViewTool((Sender as TComponent).Tag);      // a speed button or a menu item whose Tag is the tool
+  T := TViewTool((Sender as TComponent).Tag);      // the action tag identifies the tool
   if FView.Sheet = nil then
   begin
     ShowMessage(rsCreateOrOpenADocument);
@@ -12189,30 +14386,6 @@ begin
   else
     FView.BeginTool(T);
   UpdateRibbonState;      // (a click on a pressed button lifts it; it is pressed again if it is the tool)
-end;
-
-{ ===========================================================================
-  TfrmMain.DoToolMenu  (procedure)
-  Parameters:
-    Sender: TObject - the tool button
-  Notes:
-    Ribbon handler: starts the drawing tool whose number is in the button's Tag (or returns to
-    select).
-  =========================================================================== }
-procedure TfrmMain.DoToolMenu(Sender: TObject);
-var
-  T: TViewTool;
-begin
-  T := TViewTool((Sender as TComponent).Tag);      // a speed button or a menu item whose Tag is the tool
-  if FView.Sheet = nil then
-  begin
-    ShowMessage(rsCreateOrOpenADocument);
-    Exit;
-  end;
-  if T = vtSelect then
-    FView.CancelTool
-  else
-    FView.BeginTool(T);      // (the Insert menu's checks follow the tool: UpdateRibbonState)
 end;
 
 { ===========================================================================
@@ -12326,12 +14499,11 @@ begin
     Sheet := FView.Sheet;
   Have := (FDesign <> nil) and (Sheet <> nil) and (not IsSymbolDoc);
   Sel := Have and (SelectedHierarchical <> nil);
-  mInsertDesign.Enabled := Have and (not Sheet.IsHierarchicalSymbol);
-  mAddHierSymbol.Enabled := Have and (not FDesign.HasHierarchicalSheet);
-  mAddHierSheet.Enabled := mAddHierSymbol.Enabled;
-  mReloadHier.Enabled := Sel;
-  mChangeHier.Enabled := Sel;
-  mOpenHier.Enabled := Sel;
+  TRibbonContext.EnableCommand(mInsertDesign, Have and (not Sheet.IsHierarchicalSymbol));
+  TRibbonContext.EnableCommand(mAddHierSymbol, Have and (not FDesign.HasHierarchicalSheet));
+  TRibbonContext.EnableCommand(mReloadHier, Sel);
+  TRibbonContext.EnableCommand(mChangeHier, Sel);
+  TRibbonContext.EnableCommand(mOpenHier, Sel);
 end;
 
 { ===========================================================================
@@ -12650,21 +14822,6 @@ begin
   ShowRibbonTab(PROPS_TAB);
 end;
 
-{ ===========================================================================
-  TfrmMain.DoInsertLadder  (procedure)
-  Parameters:
-    Sender: TObject - the menu item
-  Notes:
-    Menu handler: starts the ladder rails tool.
-  =========================================================================== }
-procedure TfrmMain.DoInsertLadder(Sender: TObject);
-begin
-  if FView.Sheet = nil then begin
-    ShowMessage(rsCreateOrOpenADocument);
-    Exit;
-  end;
-  FView.BeginTool(vtLadder);
-end;
 
 { ===========================================================================
   TfrmMain.DoRemoveSheet  (procedure)
@@ -12858,15 +15015,19 @@ begin
 end;
 
 { ===========================================================================
-  TfrmMain.mAboutClick  (procedure)
+  ShowSqliteTooOld  (procedure)
   Parameters:
-    Sender: TObject - the menu item
+    const Msg: String - what is wrong (the SQLite library found is older than 3.27)
   Notes:
-    Menu handler: same as DoAbout.
+    SqliteTooOldHandler: tells the person and closes the program (the main window's close asks about unsaved designs).
   =========================================================================== }
-procedure TfrmMain.mAboutClick(Sender: TObject);
+procedure ShowSqliteTooOld(const Msg: String);
 begin
-  DoAbout(Sender);
+  MessageDlg(rsSqliteTooOldTitle, Msg, mtError, [mbOK], 0);
+  if Application.MainForm <> nil then
+    Application.MainForm.Close
+  else
+    Application.Terminate;
 end;
 
 { ===========================================================================
@@ -12882,6 +15043,8 @@ procedure TfrmMain.FormCreate(Sender: TObject);
 var
   i: Integer;
 begin
+  LoadAppCursors;     // (the program's own cursors: the Distance tool's)
+  SqliteTooOldHandler := @ShowSqliteTooOld;
   FPrinterPicked := -1;
   OpenDlg := frmSharedControls.OpenDlg;            // the shared dialogs and image lists (the form file no longer holds them)
   SaveDlg := frmSharedControls.SaveDlg;
@@ -12916,16 +15079,30 @@ begin
   Position := poScreenCenter;
   KeyPreview := True;
   OnKeyUp := @FormKeyUp;
-//  OnKeyDown := @FormKeyDown;
-//  OnCloseQuery := @FormCloseQuery;
   FDocs := TDocumentList.Create;
   FCurrent := -1;
   FDetailsDrop := TfrmDesignDetailsDropDown.Create(Self);
-  FDetailsDrop.cbSheetDetailsShowRuler.OnClick := @DoDesignDetailsRuler;
-  FDetailsDrop.cbSheetDetailsBorder.OnClick := @DoDesignDetailsBorder;
-  sbSheetDetails.AutoCheck := True;
   sbSheetDetails.OnDropDownClick := @DoDetailsDropDown;
   BuildLayout;
+  FRibbonContext := TRibbonContext.Create(Self, @GetView, @frameLibraryPanel.PartsLibraryFor,
+    @DoToolButton, @PartGoClick, @PartCopyClick, @DoTermBlocks);
+  FRibbonContext.Editors.PropNumberChange := @PropNumberChange;
+  FRibbonContext.Editors.PropNumberDone := @PropNumberDone;
+  FRibbonContext.Editors.PropColorChanged := @PropColorChanged;
+  FRibbonContext.Editors.ColorButtonClick := @ColorButtonClick;
+  FRibbonContext.Editors.LineStyleDrawItem := @LineStyleDrawItem;
+  FRibbonContext.Editors.PropChoiceChange := @PropChoiceChange;
+  FRibbonContext.Editors.PropComboDone := @PropComboDone;
+  FRibbonContext.Editors.PropComboKeyDown := @PropComboKeyDown;
+  FRibbonContext.Editors.PropBoolClick := @PropBoolClick;
+  FRibbonContext.Editors.PropBusClick := @PropBusClick;
+  FRibbonContext.Editors.PropFillClick := @PropFillClick;
+  FRibbonContext.Editors.PropSpeedClick := @PropSpeedClick;
+  FRibbonContext.Editors.PropEditDone := @PropEditDone;
+  FRibbonContext.Editors.PropEditKeyDown := @PropEditKeyDown;
+  FRibbonContext.Editors.PropEditChange := @PropEditChange;
+  FRibbonContext.Editors.FillColorOf := @FillColorOf;
+  FRibbonContext.Editors.LineHeight := ilListBoxImages.Height;
   BuildRibbon;
   { the counts, last row and border margin of the details panel are applied when Enter is pressed or the box is left }
   FDetailsDrop.edSheetDetailsCols.OnExit := @DetailsFieldExit;
@@ -12942,11 +15119,10 @@ begin
   // ribbon setup
   FRibbonTabs := TRibbonTabStrip.Create(Self, pbRibbonDisplay, FRibbon);
   FRibbonTabs.OnChoose := @ChooseRibbonTab;
-  BuildPartRibbon;
+  FTabEncl.Caption := rsEnclTab;
   FRibbon.ShowTabs := False;
   pbRibbonDisplay.Font.Name := 'Segoe UI';
   pbRibbonDisplay.Font.Size := 11;
-  sbViewGridShow.Down := mShowGrid.Checked;
   { the Find and Replace dialog is the ReplaceDlg component: its buttons call these }
   ReplaceDlg.OnFind := @ReplaceDlgFind;
   ReplaceDlg.OnReplace := @ReplaceDlgReplace;
@@ -12956,14 +15132,22 @@ begin
   frameFindPanel.OnResultSelected := @FindPanelResultSelected;
   frameFindPanel.OnCloseRequest := @FindPanelClose;
   FRecentItems := TList.Create;
-  LoadSettings;              // the settings kept in the registry: the recently used files and the options
-  UseSettingsAsDefaults;     // new designs start with the saved options
-  if (ProgramSettings.LastPartsFile <> '') and FileExists(ProgramSettings.LastPartsFile) then
-    frameLibraryPanel.OpenPartsFile(ProgramSettings.LastPartsFile);      // the parts library that was open last
+  AppSettings.Load;              // the settings kept in the registry: the recently used files and the options
+  AppSettings.ApplyEditDefaults;     // new designs start with the saved options
+  frameLibraryPanel.SetPartIconSize(AppSettings.PartsIconSize);
+  frameLibraryPanel.OnPartsIconSizeChanged := @PartsIconSizeChanged;
+  frameLibraryPanel.SetRecentFiles(AppSettings.PartsRecentFiles);
+  OpenPartsAtStart;
   Application.OnHint := @AppHint;                             // menu and control hints go to the status bar
-  ApplyTheme(ProgramSettings.DarkMode);                       // the light or dark theme as it was left
-  ShowPositionBar(ProgramSettings.ShowPosition, False);       // the Position bar as it was left
-  ShowViewRulers(ProgramSettings.ShowViewRulers, False);      // the rulers as they were left
+  ApplyTheme(AppSettings.DarkMode);                       // the light or dark theme as it was left
+  ShowPositionBar(AppSettings.ShowPosition, False);       // the Position bar as it was left
+  ShowViewRulers(AppSettings.ShowViewRulers, False);      // the rulers as they were left
+  ViewShowTextAlignment := AppSettings.ShowTextAlignment;
+  ViewShowPositionBars := AppSettings.ShowPositionBars;
+  ViewShowMouseBars := AppSettings.ShowMouseBars;
+  TRibbonContext.CheckCommand(miShowMouseBars, ViewShowMouseBars);
+  TRibbonContext.CheckCommand(miShowTextAlignment, ViewShowTextAlignment);
+  TRibbonContext.CheckCommand(miShowObjectAlignment, ViewShowPositionBars);
   SetupAutoSave;
   RebuildRecentMenu;
   OnShow := @FormShow;       // the window and its splitters are put as they were left once the window is shown (the form is scaled to the screen before that)
@@ -12980,8 +15164,8 @@ end;
 procedure TfrmMain.DoTheme(Sender: TObject);
 begin
   ApplyTheme(FTheme = themeLight);       // light: change to dark; dark: change to light
-  ProgramSettings.DarkMode := FTheme = themeDark;
-  SaveSettings;
+  AppSettings.Theme := FTheme;
+  AppSettings.Save;
 end;
 
 { ===========================================================================
@@ -12989,10 +15173,26 @@ end;
   Parameters:
     Dark: Boolean - flag
   Notes:
-    Sets the ribbon theme and makes the Theme menu item offer the other one. It does not change
-    the saved setting (DoTheme and the settings do that).
+    Sets the ribbon theme, makes the Theme menu item offer the other one, gives the buttons the pictures of the theme (frmSharedControls.SetIconTheme),
+    sets LazDark's mode (LazDark1), then gives every open form made from TfrmBase (this window
+    too, the shared controls, an open table editor or preview ...) the theme with its SetTheme. It does not change the saved setting (DoTheme and
+    the settings do that).
   =========================================================================== }
 procedure TfrmMain.ApplyTheme(Dark: Boolean);
+var
+  i: Integer;
+
+  { every control of the form, all the way down, draws again (the drawing with the colours of the theme, the button pictures) }
+  procedure RedrawAll(AControl: TControl);
+  var
+    k: Integer;
+  begin
+    AControl.Invalidate;
+    if AControl is TWinControl then
+      for k := 0 to TWinControl(AControl).ControlCount - 1 do
+        RedrawAll(TWinControl(AControl).Controls[k]);
+  end;
+
 begin
   if Dark then
   begin
@@ -13003,6 +15203,26 @@ begin
   begin
     mTheme.Caption := rsDarkMode;
     Theme := themeLight;
+  end;
+  if frmSharedControls <> nil then
+    frmSharedControls.SetIconTheme(Dark);      { (the button pictures: ilSpeedBtn gets the dark or the light set) }
+  { the property editors show their values again: a direction button's picture depends on the theme (TFrameEditors.ShowEditorValue) }
+  if FView <> nil then
+  begin
+    ShowToolPropValues;
+    ShowPropValues;
+  end;
+  { the standard controls, menus, dialogs and title bars (LazDark; Windows only, nothing elsewhere) }
+  if Dark then
+    LazDark1.Mode := dmDark
+  else
+    LazDark1.Mode := dmLight;
+  { every open form (Screen.Forms: the ones created, shown or not) }
+  for i := 0 to Screen.FormCount - 1 do
+  begin
+    if Screen.Forms[i] is TfrmBase then
+      TfrmBase(Screen.Forms[i]).SetTheme(Theme);
+    RedrawAll(Screen.Forms[i]);
   end;
 end;
 
@@ -13045,50 +15265,147 @@ begin
 end;
 
 { ===========================================================================
-  TfrmMain.DoGridSizeUp  (procedure)
-  Parameters:
-    Sender: TObject - the button
-  Notes:
-    Handler (grid size up button): sets the grid to the next larger of the preset sizes than it
-    has now, going back to the smallest after the largest. It works from the grid actually in
-    use, so it also works from a custom size and after changing document.
-  =========================================================================== }
-procedure TfrmMain.DoGridSizeUp(Sender: TObject);
-var
-  i, NextIdx: Integer;
-  Mm: Double;
-begin
-  { the sizes are the first items of the menu (a separator and Custom... follow them). Go to the next
-    larger size than the grid has now, which also works from a custom size or after changing document;
-    after the largest, go back to the smallest. }
-  Mm := FView.GridMm;
-  NextIdx := 0;
-  for i := 0 to Length(GridSizeMM) - 1 do
-    if GridSizeMM[i] / 1000 > Mm + 0.0005 then
-    begin
-      NextIdx := i;
-      Break;
-    end;
-  DoGridSize(pmGridSize.Items[NextIdx]);
-end;
-
-{ ===========================================================================
   TfrmMain.DoDesignDetailsExtended  (procedure)
   Parameters:
-    Sender: TObject - the component that raised the event
+    Sender: TObject - Title block visibility action
   Notes:
-    Handler of the Extended info box of the ribbon: shows or hides the extended information of
-    the title block (the revision table beside it and the notes and reference cell above it) on
-    the current sheet, as one undo step.
+    Toggle the title block on the active sheet while retaining the selected block style.
   =========================================================================== }
 procedure TfrmMain.DoDesignDetailsExtended(Sender: TObject);
 begin
+  ApplySheetDetail(sdExtended);
+end;
+
+{ ===========================================================================
+  TfrmMain.DoBlockStyle  (procedure)
+  Parameters:
+    Sender: TObject - Action for the chosen title block style
+  Notes:
+    Apply the title block style identified by the action tag to the current sheet.
+  =========================================================================== }
+procedure TfrmMain.DoBlockStyle(Sender: TObject);
+begin
   if FUpdatingRibbon then
     Exit;
-  if Sender = miExtendedInfo then
-    sbExtendedInfo.Down := not sbExtendedInfo.Down;      // (the menu item asked: it toggles, the button follows)
-  miExtendedInfo.Checked := sbExtendedInfo.Down;
-  ApplySheetDetail(sdExtended);
+  SetBlockStyleChoice(TBlockStyle(TComponent(Sender).Tag));
+end;
+
+{ ===========================================================================
+  TfrmMain.DoEditBlockLayout  (procedure)
+  Parameters:
+    Sender: TObject - the Custom layout item
+  Notes:
+    Opens the Details Block Layout editor on the document's custom layout (the one of the sheet's style when the document has none yet); OK keeps the layout in the document, where every sheet that has the Custom style shows it,
+    and makes this sheet's block Custom, as one undo step.
+  =========================================================================== }
+procedure TfrmMain.DoEditBlockLayout(Sender: TObject);
+begin
+  if FUpdatingRibbon or (FDesign = nil) or (FView.Sheet = nil) then
+    Exit;
+  if EditBlockLayout then
+    UpdateRibbonFromView;
+end;
+
+{ ===========================================================================
+  TfrmMain.ApplyBlockLayout  (procedure)
+  Parameters:
+    ALayout: TBlockLayout - Custom layout selected in the editor
+  Notes:
+    Apply the supplied custom title block through the sheet detail undo path and clear the temporary
+    layout reference afterward.
+  =========================================================================== }
+procedure TfrmMain.ApplyBlockLayout(ALayout: TBlockLayout);
+begin
+  FPickedLayout := ALayout;
+  try
+    ApplySheetDetail(sdLayout);
+  finally
+    FPickedLayout := nil;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.BlockLayoutForEditing  (function)
+  Parameters:  none
+  Notes:
+    Return an editable copy of the document layout or derive one from the current sheet style.
+  =========================================================================== }
+function TfrmMain.BlockLayoutForEditing: TBlockLayout;
+begin
+  if FDesign.CustomLayout <> nil then
+    Result := FDesign.CustomLayout.Clone
+  else
+    Result := FView.Sheet.Details.CurrentLayout;
+end;
+
+{ ===========================================================================
+  TfrmMain.EditBlockLayout  (function)
+  Parameters:  none
+  Notes:
+    Open the custom title block editor with the current sheet dimensions and fields. Return whether the
+    edited layout was accepted.
+  =========================================================================== }
+function TfrmMain.EditBlockLayout: Boolean;
+var
+  D: TDetails;
+  Dlg: TfrmDetailsBlockEditor;
+  Cur: TBlockLayout;
+  Fields: TCustomFields;
+begin
+  Result := False;
+  D := FView.Sheet.Details;
+  Dlg := TfrmDetailsBlockEditor.Create(Self);
+  Cur := BlockLayoutForEditing;
+  Fields := TCustomFields.Create;
+  try
+    FDesign.AllCustomFields(Fields);
+    Dlg.Setup(Cur, D.PageWidth, D.PageHeight, D.HasRulers, Ord(D.BlockStyle), Fields);
+    if Dlg.ShowModal = mrOK then
+    begin
+      ApplyBlockLayout(Dlg.Layout);
+      Result := True;
+    end;
+  finally
+    Fields.Free;
+    Cur.Free;
+    Dlg.Free;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.BlockStyleChecked  (function)
+  Parameters:  none
+  Notes:
+    Return the index of the checked title block style, or minus one when no style is selected.
+  =========================================================================== }
+function TfrmMain.BlockStyleChecked: Integer;
+var
+  i: Integer;
+begin
+  Result := -1;
+  for i := 0 to pmBlockStyle.Items.Count - 1 do
+    if pmBlockStyle.Items[i].Checked then
+      Result := i;
+end;
+
+{ ===========================================================================
+  TfrmMain.SetBlockStyleChoice  (procedure)
+  Parameters:
+    AStyle: TBlockStyle - Title block style requested by the user
+  Notes:
+    Apply the chosen style as a sheet detail change. Open the layout editor first if Custom has no saved
+    layout.
+  =========================================================================== }
+procedure TfrmMain.SetBlockStyleChoice(AStyle: TBlockStyle);
+begin
+  if (AStyle = bsCustom) and (FDesign <> nil) and (FDesign.CustomLayout = nil) then
+  begin
+    { the document has no custom layout yet: make it (the editor starts from the sheet's present style) }
+    DoEditBlockLayout(nil);
+    Exit;
+  end;
+  FPickedStyle := AStyle;
+  ApplySheetDetail(sdStyle);
 end;
 
 { ===========================================================================
@@ -13115,44 +15432,25 @@ end;
 { ===========================================================================
   TfrmMain.DoDesignDetailsBorder  (procedure)
   Parameters:
-    Sender: TObject - the check box
+    Sender: TObject - Border checkbox action
   Notes:
-    Handler of the Border box on the ribbon: enables or disables the margin and writes the
-    setting to the current sheet.
+    Toggle the active sheet border and refresh the margin field through the sheet detail undo path.
   =========================================================================== }
 procedure TfrmMain.DoDesignDetailsBorder(Sender: TObject);
 begin
-  if FUpdatingRibbon then
-    Exit;
-  FDetailsDrop.edSheetDetailsMargin.Enabled := FDetailsDrop.cbSheetDetailsBorder.Checked;
   ApplySheetDetail(sdBorder);
 end;
 
 { ===========================================================================
   TfrmMain.DoDesignDetailsRuler  (procedure)
   Parameters:
-    Sender: TObject - the check box
+    Sender: TObject - Shared ruler action
   Notes:
-    Handler of the Details button of the ribbon (a check button: down = rulers on), of the
-    Show rulers box of its drop-down form and of the View > Show Rulers item, which all say the same: enables or disables the counts
-    and writes the setting to the current sheet.
+    Toggle rulers on the active sheet and refresh the ribbon, menu check mark and ruler fields as one
+    undoable change.
   =========================================================================== }
 procedure TfrmMain.DoDesignDetailsRuler(Sender: TObject);
 begin
-  if FUpdatingRibbon then
-    Exit;
-  if Sender = miShowRulers then
-  begin
-    sbSheetDetails.Checked := not sbSheetDetails.Checked;      // (the menu item asked: it toggles, the button and the box follow)
-    FDetailsDrop.cbSheetDetailsShowRuler.Checked := sbSheetDetails.Checked;
-  end
-  else if Sender = FDetailsDrop.cbSheetDetailsShowRuler then
-    sbSheetDetails.Checked := FDetailsDrop.cbSheetDetailsShowRuler.Checked      // (the box asked for it: the button follows)
-  else
-    FDetailsDrop.cbSheetDetailsShowRuler.Checked := sbSheetDetails.Checked;      // (the button asked: the box follows)
-  FDetailsDrop.edSheetDetailsCols.Enabled := sbSheetDetails.Checked;
-  FDetailsDrop.edSheetDetailsRows.Enabled := sbSheetDetails.Checked;
-  miShowRulers.Checked := sbSheetDetails.Checked;
   ApplySheetDetail(sdRulers);
 end;
 
@@ -13161,11 +15459,19 @@ end;
   Parameters:
     Sender: TObject - the form
   Notes:
-    OnResize handler: gives the three status-bar panels their share of the window width
-    (StatusBarScale in consts).
+    Apply the fixed status panel widths first, then give the remaining space to panel 3.
   =========================================================================== }
 procedure TfrmMain.FormResize(Sender: TObject);
 
+  { ===========================================================================
+    TfrmMain.FormResize.SetPanelWidth  (procedure)
+    Parameters:
+      fPanel: TStatusPanel - Status bar panel to resize
+      fWidth: integer - Width in pixels, or minus one for the remaining space
+    Notes:
+      Assign a fixed status panel width or calculate the space left after all other panels have been
+      sized.
+    =========================================================================== }
   procedure SetPanelWidth(fPanel: TStatusPanel; fWidth: integer);
   var i, tWidth: integer;
   begin
@@ -13184,29 +15490,19 @@ procedure TfrmMain.FormResize(Sender: TObject);
   end;
 
 begin
-  try
-    { (a panel the form does not have is skipped, so an older form file does not stop the resize) }
-    if sbMainBar.Panels.Count > 0 then
-      SetPanelWidth(sbMainBar.Panels.Items[0], StatusBarWidth[0]);
-    if sbMainBar.Panels.Count > 1 then
-      SetPanelWidth(sbMainBar.Panels.Items[1], StatusBarWidth[1]);
-    if sbMainBar.Panels.Count > 2 then
-      SetPanelWidth(sbMainBar.Panels.Items[2], StatusBarWidth[2]);
-    if sbMainBar.Panels.Count > 4 then
-      SetPanelWidth(sbMainBar.Panels.Items[4], StatusBarWidth[4]);
-    if sbMainBar.Panels.Count > 5 then
-      SetPanelWidth(sbMainBar.Panels.Items[5], StatusBarWidth[5]);
-    if sbMainBar.Panels.Count > 3 then
-      SetPanelWidth(sbMainBar.Panels.Items[3], StatusBarWidth[3]);  // do this one last, it's sized to what's left.
-
-{    sbMainBar.Panels.Items[0].Width := round(Self.Width * (StatusBarScale[0] / 100));
-    sbMainBar.Panels.Items[1].Width := round(Self.Width * (StatusBarScale[1] / 100));
-    sbMainBar.Panels.Items[2].Width := round(Self.Width * (StatusBarScale[2] / 100));
-    sbMainBar.Panels.Items[3].Width := round(Self.Width * (StatusBarScale[3] / 100));
-    sbMainBar.Panels.Items[4].Width := round(Self.Width * (StatusBarScale[4] / 100));}
-  except
-    raise;  // something is badly broken
-  end;
+  { (a panel the form does not have is skipped, so an older form file does not stop the resize) }
+  if sbMainBar.Panels.Count > 0 then
+    SetPanelWidth(sbMainBar.Panels.Items[0], StatusBarWidth[0]);
+  if sbMainBar.Panels.Count > 1 then
+    SetPanelWidth(sbMainBar.Panels.Items[1], StatusBarWidth[1]);
+  if sbMainBar.Panels.Count > 2 then
+    SetPanelWidth(sbMainBar.Panels.Items[2], StatusBarWidth[2]);
+  if sbMainBar.Panels.Count > 4 then
+    SetPanelWidth(sbMainBar.Panels.Items[4], StatusBarWidth[4]);
+  if sbMainBar.Panels.Count > 5 then
+    SetPanelWidth(sbMainBar.Panels.Items[5], StatusBarWidth[5]);
+  if sbMainBar.Panels.Count > 3 then
+    SetPanelWidth(sbMainBar.Panels.Items[3], StatusBarWidth[3]);  // do this one last, it's sized to what's left.
 end;
 
 { ===========================================================================
@@ -13255,8 +15551,6 @@ procedure TfrmMain.DoZoom100(Sender: TObject); begin FView.ZoomActual; end;
 procedure TfrmMain.DoToggleGrid(Sender: TObject);
 begin
   FView.ShowGrid := not FView.ShowGrid;
-  mShowGrid.Checked := FView.ShowGrid;
-  sbViewGridShow.Down := mShowGrid.Checked;
   FView.Invalidate;
   UpdatePositionBar;
 end;
@@ -13272,8 +15566,6 @@ end;
 procedure TfrmMain.DoToggleSnap(Sender: TObject);
 begin
   FView.SnapEnabled := not FView.SnapEnabled;
-  sbViewGridSnapTo.Down := FView.SnapEnabled;
-  miGridSnap.Checked := FView.SnapEnabled;
   UpdatePositionBar;
   if FView.SnapEnabled then
     sbMainBar.Panels[0].Text := rsSnapToGridOn
@@ -13291,10 +15583,8 @@ end;
 procedure TfrmMain.DoGridButton(Sender: TObject);
 var
   P: TPoint;
-  i: Integer;
 begin
-  for i := 0 to pmGridSize.Items.Count - 2 do
-    pmGridSize.Items[i].Checked := Abs(pmGridSize.Items[i].Tag / 100 - FView.GridMm) < 0.001;
+  if (FDesign = nil) or (FView.Sheet = nil) then Exit;
   SyncGridSizeMenus;
   P := sbViewGridSize.ClientToScreen(Point(0, sbViewGridSize.Height));
   pmGridSize.PopUp(P.x, P.y);
@@ -13303,15 +15593,14 @@ end;
 { ===========================================================================
   TfrmMain.DoGridSize  (procedure)
   Parameters:
-    Sender: TObject - the chosen menu item
+    Sender: TObject - Grid preset action carrying the spacing in its tag
   Notes:
-    Grid-size menu handler: applies the size held in the menu item's Tag (hundredths of a
-    millimetre).
+    Convert the preset spacing from hundredths of a millimetre and refresh both grid menus and the
+    ribbon.
   =========================================================================== }
 procedure TfrmMain.DoGridSize(Sender: TObject);
 begin
-  FView.GridMm := (Sender as TMenuItem).Tag / 100;
-  (Sender as TMenuItem).Checked := true;
+  FView.GridMm := (Sender as TComponent).Tag / 100;
   SyncGridSizeMenus;
   UpdateRibbonState;
 end;
@@ -13367,8 +15656,6 @@ begin
   finally
     form.Free;
   end;
-{  ShowMessage(APP_NAME + ' - an electrical schematic editor'#10#10 +
-    'Based on TinyCAD by Matt Pyne (LGPL 2.1 or later), ported to Free Pascal / Lazarus.');}
 end;
 
 { ------------------------------------------------------------------ view and panel events }
@@ -13436,13 +15723,24 @@ begin
             N := rsRuler
           else if O is TDrawRefText then
             N := rsLinkedText
+          else if O is TDrawDinRail then
+            N := rsDinRail
+          else if O is TDrawSubpanel then
+            N := rsEnclPanelPane
+          else if O is TDrawTermStrip then
+            N := rsTermStrip
           else if O is TDrawJunction then
             N := rsJunction
           else if O is TDrawError then
             N := rsDesignMarker
           else
             N := O.ClassName;
-          Result := N;
+          { (one line for the status bar: a reference such as \n, a line break, is shown as a space) }
+          N := StringReplace(N, '\n', ' ', [rfReplaceAll]);
+          N := StringReplace(N, #13#10, ' ', [rfReplaceAll]);
+          N := StringReplace(N, #10, ' ', [rfReplaceAll]);
+          N := StringReplace(N, #13, ' ', [rfReplaceAll]);
+          Result := Trim(N);
         end;
     else
       Result := Format(rsObjectsChangesApplyToAll, [FView.SelectedCount]);
@@ -13459,25 +15757,52 @@ end;
     chosen: its text box takes the focus; one placed symbol: its reference box (edRef) takes it on a double click (ViewDblClick).
   =========================================================================== }
 procedure TfrmMain.ViewSelection(Sender: TObject);
+var
+  EnclShown: Boolean;
 begin
   if FDestroying then
     Exit;      { (freeing the documents makes each view let go of its design, which reports an empty selection) }
+  FRibbonContext.RefreshAvailability(FDesign <> nil);
   sbMainBar.Panels[1].Text := DescribeSelection;
   { a marker picked on the sheet is the line chosen in the Design Markers window (CDrawError::BeginEdit) }
   if (FErcForm <> nil) and (FErcDoc <> nil) and (FErcDoc = GetCurDoc) and (FView.SelectedCount = 1) and (FView.SelectedObject(0) is TDrawError) then
     FErcForm.SetSelect((FView.SelectedObject(0) as TDrawError).ErrorNumber);
   RebuildProps;
   UpdatePartRibbon;
+  UpdateEnclRibbon;
+  RefreshEditContext;
+  UpdateTableEditor;
   { one text object (text, wire label or note) selected: its text box takes the focus with the whole text selected }
   if (FView.SelectedCount = 1) and (FView.Tool = vtSelect) and
      ((FView.SelectedObject(0) is TDrawText) or (FView.SelectedObject(0) is TDrawLabel) or (FView.SelectedObject(0) is TDrawNoteText)) then
   begin
+    if not SameText(RibbonTabTitle, PROPS_TAB) then
+      FTabBeforeProps := RibbonTabTitle;      { (remembered before the tab changes, so that it is gone back to when the selection goes) }
     ShowRibbonTab(PROPS_TAB);
     FocusTextEditor;
+  end
+  { one wire chosen: its wire number box takes the focus with the number selected (Del still deletes the wire until the box is clicked or typed in: FormKeyDown) }
+  else if (FView.SelectedCount = 1) and (FView.Tool = vtSelect) and (FView.SelectedObject(0).GetType = xWire) then
+  begin
+    if not SameText(RibbonTabTitle, PROPS_TAB) then
+      FTabBeforeProps := RibbonTabTitle;
+    ShowRibbonTab(PROPS_TAB);
+    FocusPropEditor('wire.number');
   end;
   { selecting something brings its properties forward, unless a drawing tool is in use; the tab that was showing is remembered, and comes back
     when nothing is selected any more (if the person has not moved to another tab meanwhile) }
-  if (FView.SelectedCount > 0) and (FView.Tool = vtSelect) then
+  { the Enclosures tab is there only while an enclosure cover is chosen or floats on the pointer to be placed (its colours come from its Tag, a special
+    tab of the theme); when it goes while it is showing, the tab that was showing before it (or View) comes forward }
+  EnclShown := ((FView.SelectedEnclCover <> nil) and (FView.Tool = vtSelect)) or (FView.PlacingEnclCover <> nil) or
+    ((FView.SelectedSubpanel <> nil) and (FView.Tool = vtSelect)) or (FView.PlacingSubpanel <> nil) or
+    ((FView.SelectedTermStrip <> nil) and (FView.Tool = vtSelect)) or
+    ((FView.SelectedCount > 0) and (FView.Tool = vtSelect) and EnclPropsKey(SelectionFrameKey));      { (J65: a DIN rail's pane is on the Enclosures ribbon) }
+  UpdateEnclTab(EnclShown);
+  if EnclShown then
+  begin
+    { (an enclosure cover or subpanel is edited on the Enclosures ribbon: UpdateEnclTab brought it forward) }
+  end
+  else if (FView.SelectedCount > 0) and (FView.Tool = vtSelect) then
   begin
     if not SameText(RibbonTabTitle, PROPS_TAB) then
     begin
@@ -13491,6 +15816,47 @@ begin
       ShowRibbonTab(FTabBeforeProps);
     FTabBeforeProps := '';
   end;
+end;
+
+{ ===========================================================================
+  TfrmMain.UpdateEnclTab  (procedure)
+  Parameters:
+    AForward: Boolean - an enclosure cover or subpanel is chosen or being placed: the tab comes forward
+  Notes:
+    The Enclosures tab is there while a cover or subpanel is chosen or placed, while the sheet is a panel layout (J64: its layout scale is set) and while
+    the DIN Rail tool is on (it comes forward then too); when it goes while it is showing, the tab that was showing before it (or Properties) comes back.
+  =========================================================================== }
+procedure TfrmMain.UpdateEnclTab(AForward: Boolean);
+var
+  Want: Boolean;
+begin
+  AForward := AForward or (FView.Tool = vtDinRail);
+  Want := AForward or ((FView.Sheet <> nil) and (FView.Sheet.Options.LayoutScale > 0)) or (FView.SelectedEnclCover <> nil) or (FView.PlacingEnclCover <> nil);
+  if (not Want) and FTabEncl.TabVisible then
+  begin
+    if FRibbon.ActivePage = FTabEncl then
+    begin
+      if (FTabBeforeProps <> '') and (FView.SelectedCount = 0) then
+        ShowRibbonTab(FTabBeforeProps)
+      else
+        ShowRibbonTab(PROPS_TAB);
+    end;
+    FTabEncl.TabVisible := False;
+    pbRibbonDisplay.Invalidate;
+  end;
+  if Want then BuildEnclRibbon;
+  if Want and not FTabEncl.TabVisible then
+  begin
+    FTabEncl.TabVisible := True;
+    pbRibbonDisplay.Invalidate;
+  end;
+  if AForward and not SameText(RibbonTabTitle, FTabEncl.Caption) then
+  begin
+    if not SameText(RibbonTabTitle, PROPS_TAB) then
+      FTabBeforeProps := RibbonTabTitle;
+    ShowRibbonTab(FTabEncl.Caption);
+  end;
+  UpdateEnclRibbon;
 end;
 
 { ===========================================================================
@@ -13523,6 +15889,8 @@ begin
     Exit;
   FDocs[At].Modified := True;
   UpdateDocTabs;
+  if (FTableForm <> nil) and FTableForm.Visible and (At = FCurrent) then
+    FTableForm.RefreshCells;           // (a text a table cell follows may have changed)
   if At = FCurrent then
   begin
     UpdateFormTitle;
@@ -13541,6 +15909,8 @@ end;
 procedure TfrmMain.ViewToolChanged(Sender: TObject);
 begin
   UpdateRibbonState;
+  if (FView <> nil) and (FTabEncl <> nil) and (FView.Tool = vtDinRail) then
+    UpdateEnclTab(True);      // (J64: the DIN Rail tool is on the Enclosures tab)
 end;
 
 { ===========================================================================
@@ -13557,6 +15927,8 @@ begin
   if (FDesign <> nil) and (not SheetTabsMatch) then
     RebuildSheetTabs;     // an undo or redo may have added or removed a sheet
   UpdateRibbonState;
+  if (FView <> nil) and (FTabEncl <> nil) then
+    UpdateEnclTab(False);     // (J64: an undone layout scale takes the Enclosures tab away)
 end;
 
 { ===========================================================================
@@ -13602,21 +15974,29 @@ end;
     cannot take it raises an exception that stops the program in the debugger).
   =========================================================================== }
 procedure TfrmMain.FocusPropEditor(const AName: String);
+  { ===========================================================================
+    TfrmMain.FocusPropEditor.TryFocus  (function)
+    Parameters:
+      C: TControl - Candidate property editor
+    Notes:
+      Recognize a visible text editor and select its contents when it can take focus. Remember an
+      automatically selected reference or wire number for Delete handling.
+    =========================================================================== }
   function TryFocus(C: TControl): Boolean;
   begin
     Result := False;
-    if not ((C is TEdit) and C.Visible) then
+    if not ((C is TCustomEdit) and C.Visible) then
       Exit;
     Result := True;
-    if (C as TEdit).CanFocus then
+    if (C as TCustomEdit).CanFocus then
     begin
       try
-        (C as TEdit).SetFocus;
-        (C as TEdit).SelectAll;
-        if AName = 'sym.ref' then
+        (C as TCustomEdit).SetFocus;
+        (C as TCustomEdit).SelectAll;
+        if (AName = 'sym.ref') or (AName = 'wire.number') then
         begin
-          FRefAutoEdit := C as TEdit;
-          FRefAutoText := (C as TEdit).Text;
+          if C is TEdit then FRefAutoEdit := C as TEdit;
+          FRefAutoText := (C as TCustomEdit).Text;
         end;
       except
         // (still not focusable)
@@ -13636,6 +16016,32 @@ begin
 end;
 
 { ===========================================================================
+  TfrmMain.TextBoxHasLines  (function)
+  Parameters:
+    AControl: TControl - a text box of the Properties panel or the tool panel
+  Returns:
+    Boolean - True when the box may hold several lines
+  Notes:
+    Only a note's text has lines: True when every selected object is a note (a selection box) or the tool in use is the note tool (a tool box).
+  =========================================================================== }
+function TfrmMain.TextBoxHasLines(AControl: TControl): Boolean;
+var
+  I, K: Integer;
+begin
+  I := AControl.Tag;
+  if I >= TOOLPROP_BASE then
+    Result := (FView <> nil) and (FView.Tool = vtNote)
+  else
+  begin
+    Result := (FView <> nil) and (FView.SelectedCount > 0);
+    if Result then
+      for K := 0 to FView.SelectedCount - 1 do
+        if not (FView.SelectedObject(K) is TDrawNoteText) then
+          Result := False;
+  end;
+end;
+
+{ ===========================================================================
   TfrmMain.PropEditKeyDown  (procedure)
   Parameters:
     Sender: TObject - the component that raised the event
@@ -13644,18 +16050,33 @@ end;
   Notes:
     Key handling of the text box of a single selected text, label or power symbol. Del works on
     the text in the box (the usual editing of a box) as long as there is text in it; pressing
-    Del when the box is empty deletes the selected object instead.
+    Del when the box is empty deletes the selected object instead. In the memo of a text or label Enter applies the text and Tab moves on (only a note has lines).
   =========================================================================== }
 procedure TfrmMain.PropEditKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 var
   I: Integer;
 begin
+  { the text box of the text, label and note frame is a memo, but only a note has lines: for the others Enter applies the text (as it does in a single line box) and Tab moves on }
+  if (Sender is TMemo) and (Shift - [ssShift] = []) and ((Key = VK_RETURN) or (Key = VK_TAB)) and not TextBoxHasLines(Sender as TControl) then
+  begin
+    if Key = VK_RETURN then
+    begin
+      Key := 0;
+      (Sender as TMemo).EditingDone;
+    end
+    else
+    begin
+      Key := 0;
+      (Sender as TMemo).Parent.SelectNext(Sender as TMemo, Shift = [], True);
+    end;
+    Exit;
+  end;
   if (Key <> VK_DELETE) or (Shift <> []) then
     Exit;
   I := (Sender as TControl).Tag;
   if (I < 0) or (I > High(FProps)) or (FProps[I].Def.Name <> 'text') then
     Exit;
-  if (Sender as TEdit).Text <> '' then
+  if (Sender as TCustomEdit).Text <> '' then
     Exit;
   if (FView <> nil) and (FView.SelectedCount = 1) then
   begin
@@ -13676,8 +16097,17 @@ end;
 procedure TfrmMain.ViewPlaced(Sender: TObject; Obj: TDrawingObject);
 begin
   { shapes are one-shot: back to the select tool, with the new object selected and its properties showing }
-  if FView.Tool in [vtPolygon, vtRect, vtCircle, vtArc, vtNote, vtCloud, vtMeasure, vtLadder, vtRulerH, vtRulerV, vtXRefLine, vtXRefContacts] then
+  if FView.Tool in [vtPolygon, vtRect, vtCircle, vtArc, vtNote, vtCloud, vtArrow, vtMeasure, vtLadder, vtRulerH, vtRulerV, vtXRefLine, vtXRefContacts] then
+  begin
     FView.CancelTool;
+    { the new object was selected while its tool was still in use, so the Properties tab was not brought forward then: do it now the select tool is back
+      (the ribbon's Draw tab, where the tool was chosen, would otherwise stay) }
+    if (FView.SelectedCount > 0) and (FView.Tool = vtSelect) and not SameText(RibbonTabTitle, PROPS_TAB) then
+    begin
+      FTabBeforeProps := RibbonTabTitle;
+      ShowRibbonTab(PROPS_TAB);
+    end;
+  end;
   { a text placed with the Text tool: the tool's text box shows the next one }
   if ((Obj is TDrawText) and (FView.Tool = vtText)) or ((Obj is TDrawLabel) and (FView.Tool = vtLabel)) then
   begin
@@ -13712,6 +16142,7 @@ begin
   QueueSheetTabRefresh;      // the tabs are made again, so the blue triangle is asked for again (see SheetTabImage)
   UpdatePaperStatus;
   UpdateRibbonState;
+  UpdateEnclTab(False);      // (J64: a layout sheet has the Enclosures tab)
 end;
 
 { ===========================================================================
@@ -13781,16 +16212,6 @@ begin
     ImageIndex := -1;      { no picture at all, so the tab takes no room for one }
 end;
 
-procedure TfrmMain.rpSheetSheetsClick(Sender: TObject);
-begin
-
-end;
-
-procedure TfrmMain.Panel1Click(Sender: TObject);
-begin
-
-end;
-
 { ===========================================================================
   TfrmMain.QueueSheetTabRefresh  (procedure)
   Parameters:  none
@@ -13810,15 +16231,15 @@ end;
 { ===========================================================================
   TfrmMain.RefreshSheetTabs  (procedure)
   Parameters:
-    Data: PtrInt
+    Data: PtrInt - Unused value supplied by the asynchronous callback
   Notes:
-    TODO: describe.
+    Clear the queued refresh flag and repaint the current sheet indicator without resetting the tab
+    strip scroll position.
   =========================================================================== }
 procedure TfrmMain.RefreshSheetTabs(Data: PtrInt);
 begin
-  FTabRefreshQueued := False;
-  if (FDesign <> nil) and (FView <> nil) then
-    RebuildSheetTabs;
+  FTabRefreshQueued := False;      { the strip draws the arrow on the current tab itself, so nothing is rebuilt (and the scroll position stays) }
+  tcSheetTabs.Invalidate;
 end;
 
 { ===========================================================================
@@ -13867,6 +16288,19 @@ end;
     and Add hierarchical symbol is enabled as in the Sheet menu.
   =========================================================================== }
 procedure TfrmMain.pmSheetTabsPopup(Sender: TObject);
+begin
+  UpdateSheetCommands;
+  HierarchyMenuOpen(Sender);
+end;
+
+{ ===========================================================================
+  TfrmMain.UpdateSheetCommands  (procedure)
+  Parameters:  none
+  Notes:
+    Enable sheet insertion, deletion, renaming and movement according to document type, sheet count and
+    current tab position.
+  =========================================================================== }
+procedure TfrmMain.UpdateSheetCommands;
 var
   Ok: Boolean;
   n, i: Integer;
@@ -13876,13 +16310,11 @@ begin
   if FDesign <> nil then
     n := FDesign.SheetCount;
   i := tcSheetTabs.TabIndex;
-  pmTabInsert.Enabled := Ok;
-  pmTabDelete.Enabled := Ok and (n > 1);
-  pmTabRename.Enabled := Ok and (i >= 0) and (i < n);
-  pmTabMoveLeft.Enabled := Ok and (i > 0);
-  pmTabMoveRight.Enabled := Ok and (i >= 0) and (i < n - 1);
-  HierarchyMenuOpen(Sender);
-  pmTabHier.Enabled := mAddHierSymbol.Enabled;
+  TRibbonContext.EnableCommand(pmTabInsert, Ok);
+  TRibbonContext.EnableCommand(pmTabDelete, Ok and (n > 1));
+  TRibbonContext.EnableCommand(pmTabRename, Ok and (i >= 0) and (i < n));
+  TRibbonContext.EnableCommand(pmTabMoveLeft, Ok and (i > 0));
+  TRibbonContext.EnableCommand(pmTabMoveRight, Ok and (i >= 0) and (i < n - 1));
 end;
 
 { ===========================================================================
@@ -14016,52 +16448,53 @@ begin
   Line := FView.SelectedLine <> nil;
   Hier := SelectedHierarchical <> nil;
   Sym := (FView.SelectedSymbol <> nil) and (not IsSymbolDoc) and (not Hier);
-  pmSheetAddHandle.Visible := Poly;
-  pmSheetDelHandle.Visible := Poly;
+  TRibbonContext.ShowCommand(pmSheetAddHandle, Poly);
+  TRibbonContext.ShowCommand(pmSheetDelHandle, Poly);
   pmSheetPolySep1.Visible := Poly;
-  pmSheetFreeLine.Visible := Poly;
-  pmSheetArcIn.Visible := Poly;
-  pmSheetArcOut.Visible := Poly;
-  pmSheetCurve.Visible := Poly;
+  TRibbonContext.ShowCommand(pmSheetFreeLine, Poly);
+  TRibbonContext.ShowCommand(pmSheetArcIn, Poly);
+  TRibbonContext.ShowCommand(pmSheetArcOut, Poly);
+  TRibbonContext.ShowCommand(pmSheetCurve, Poly);
   pmSheetPolySep2.Visible := Poly;
   BuildBusMenu;
-  pmSheetPoleSnap.Visible := Sym and FView.PoleSnapDelta(FView.SelectedSymbol, PoleDelta, PoleCount) and ((Abs(PoleDelta.x) > 0.001) or (Abs(PoleDelta.y) > 0.001));
-  pmSheetWireCut.Visible := Line and FView.WireCanCut(P);
-  pmSheetMakeHoriz.Visible := Line;
-  pmSheetMakeVert.Visible := Line;
-  pmSheetLineSep.Visible := Line or pmSheetBus.Visible or pmSheetToWire.Visible or pmSheetPoleSnap.Visible;
+  BuildWireNumberMenu;
+  TRibbonContext.ShowCommand(pmSheetPoleSnap, Sym and FView.PoleSnapDelta(FView.SelectedSymbol, PoleDelta, PoleCount) and ((Abs(PoleDelta.x) > 0.001) or (Abs(PoleDelta.y) > 0.001)));
+  TRibbonContext.ShowCommand(pmSheetWireCut, Line and FView.WireCanCut(P));
+  TRibbonContext.ShowCommand(pmSheetMakeHoriz, Line);
+  TRibbonContext.ShowCommand(pmSheetMakeVert, Line);
+  pmSheetLineSep.Visible := Line or FWireNumMenu.Visible or pmSheetBus.Visible or pmSheetToWire.Visible or pmSheetPoleSnap.Visible;
+  if Hier then HierarchyMenuOpen(nil);
   pmSheetReloadHier.Visible := Hier;
   pmSheetOpenHier.Visible := Hier;
   pmSheetHierSep.Visible := Hier;
   pmSheetReplaceSym.Visible := Sym;
   BuildRungMenu(Sym);
   BuildObjectsMenu(Sym);
-  pmSheetRungRef.Visible := Sym and (FView.SelectedSymbol.GetRef <> '');
+  TRibbonContext.ShowCommand(pmSheetRungRef, Sym and (FView.SelectedSymbol.GetRef <> ''));
   { Insert Next Free Contact (the same command as Special > Insert Next Free Contact of Selected Coil) for a symbol that is a generic part from a parts library }
-  pmSheetInsertContact.Visible := Sym and (FView.SelectedSymbol.GetSymbolData is TDesignFileSymbol) and (not TDesignFileSymbol(FView.SelectedSymbol.GetSymbolData).PartInfo.IsEmpty);
-  pmSheetSymSep.Visible := Sym;
+  TRibbonContext.ShowCommand(pmSheetInsertContact, Sym and (FView.SelectedSymbol.GetSymbolData is TDesignFileSymbol) and (not TDesignFileSymbol(FView.SelectedSymbol.GetSymbolData).PartInfo.IsEmpty));
+  pmSheetMakePart.Visible := Sym and (FView.SelectedSymbol.GetSymbolData is TDesignFileSymbol) and TDesignFileSymbol(FView.SelectedSymbol.GetSymbolData).PartInfo.IsEmpty;
+  TRibbonContext.ShowCommand(pmSheetResizeAll, FView.SelectedCount > 1);
+  { an enclosure cover: its cut sheet }
+  pmSheetCutSheet.Visible := FView.SelectedEnclCover <> nil;
+  pmSheetCutSheetSep.Visible := pmSheetCutSheet.Visible;
+  pmSheetSymSep.Visible := Sym or pmSheetResizeAll.Visible;
   { the commands of every object are the items of pmSheet; here only what can be done now is set }
   Sel := FView.SelectedCount > 0;
   Any := (FView.Sheet <> nil) and (FView.Sheet.Drawing.Count > 0);
+  { Edit shortcuts also serve text fields and the parts editor. Restrict only
+    their sheet popup clients to the drawing context. }
   pmSheetUndo.Enabled := (FView.Undo <> nil) and FView.Undo.CanUndo;
   pmSheetRedo.Enabled := (FView.Undo <> nil) and FView.Undo.CanRedo;
   pmSheetZOrder.Enabled := Sel;
-  pmSheetBringFront.Enabled := Sel;
-  pmSheetSendBack.Enabled := Sel;
   AlignMenuOpen;
   pmSheetCut.Enabled := Sel;
   pmSheetCopy.Enabled := Sel;
   pmSheetPaste.Enabled := FView.ClipboardHasDrawing;
-  pmSheetDuplicate.Enabled := Sel;
   pmSheetSelectAll.Enabled := Any;
   pmSheetSelectAllAlike.Enabled := Sel;
   BuildAlikeMenu(Sym);
   pmSheetDelete.Enabled := Sel;
-  pmSheetRotateLeft.Enabled := Sel;
-  pmSheetRotateRight.Enabled := Sel;
-  pmSheetFlip.Enabled := Sel;
-  pmSheetZoomIn.Enabled := FView.Sheet <> nil;
-  pmSheetZoomOut.Enabled := FView.Sheet <> nil;
   Result := pmSheet;
 end;
 
@@ -14127,27 +16560,25 @@ end;
 { ===========================================================================
   TfrmMain.ContextPolyClick  (procedure)
   Parameters:
-    Sender: TObject - the component that raised the event
+    Sender: TObject - Action whose tag identifies the polygon operation
   Notes:
-    Menu handler: does a polygon command (handle or kind of side) at the point where the menu
-    was opened, on the side nearest to it.
+    Apply the polygon operation to the segment or handle nearest the point where the popup opened.
   =========================================================================== }
 procedure TfrmMain.ContextPolyClick(Sender: TObject);
 begin
-  FView.PolygonAction(TPolyAction((Sender as TMenuItem).Tag), FContextPoint);
+  FView.PolygonAction(TPolyAction((Sender as TComponent).Tag), FContextPoint);
 end;
 
 { ===========================================================================
   TfrmMain.ContextLineClick  (procedure)
   Parameters:
-    Sender: TObject - the component that raised the event
+    Sender: TObject - Action whose tag selects horizontal or vertical alignment
   Notes:
-    Menu handler: straightens the chosen line, wire or bus about the point where the menu was
-    opened.
+    Straighten the selected line, wire or bus using the popup position to choose the fixed end.
   =========================================================================== }
 procedure TfrmMain.ContextLineClick(Sender: TObject);
 begin
-  FView.LineMakeStraight((Sender as TMenuItem).Tag = 1, FContextPoint);
+  FView.LineMakeStraight((Sender as TComponent).Tag = 1, FContextPoint);
 end;
 
 { ===========================================================================
@@ -14169,8 +16600,7 @@ begin
   pmSheetRung.Visible := False;
   if (not Sym) or (not FView.SymbolRung(Info)) or ((Length(Info.Candidates) < 2) and (not Info.Overridden)) then
     Exit;
-  pmSheetRungAuto.Tag := 0;
-  pmSheetRungAuto.Checked := not Info.Overridden;
+  TRibbonContext.CheckCommand(pmSheetRungAuto, not Info.Overridden);
   for i := 0 to High(Info.Candidates) do
   begin
     M := TMenuItem.Create(pmSheetRung);
@@ -14187,13 +16617,13 @@ end;
 { ===========================================================================
   TfrmMain.ContextRungClick  (procedure)
   Parameters:
-    Sender: TObject - the chosen item of the Rung menu
+    Sender: TObject - Automatic action or generated menu item carrying the rung number
   Notes:
-    Keeps the rung chosen (its Tag) on the symbol, or 0 for Automatic.
+    Assign the chosen rung to the symbol. A tag of zero restores automatic assignment.
   =========================================================================== }
 procedure TfrmMain.ContextRungClick(Sender: TObject);
 begin
-  FView.SetSymbolRung((Sender as TMenuItem).Tag);
+  FView.SetSymbolRung((Sender as TComponent).Tag);
 end;
 
 { ===========================================================================
@@ -14225,22 +16655,28 @@ begin
     FRungTextItem.Hint := rsAddSymbolRungTextHint;
     FRungTextItem.OnClick := @ContextRungTextClick;
     pmSheet.Items.Insert(At + 1, FRungTextItem);
+    FRungTextSheetItem := TMenuItem.Create(Self);
+    FRungTextSheetItem.Caption := rsAddSymbolRungTextOnSheet;
+    FRungTextSheetItem.Hint := rsAddSymbolRungTextOnSheetHint;
+    FRungTextSheetItem.OnClick := @ContextRungTextSheetClick;
+    pmSheet.Items.Insert(At + 2, FRungTextSheetItem);
   end;
   while FObjectsMenu.Count > 0 do
     FObjectsMenu.Delete(0);
   FRungTextItem.Visible := ASym and (FView.SelectedSymbol <> nil) and (FView.SelectedSymbol.GetRef <> '');
+  FRungTextSheetItem.Visible := FRungTextItem.Visible;
   IsPart := ASym and (FView.SelectedSymbol <> nil) and (FView.SelectedSymbol.GetSymbolData is TDesignFileSymbol) and
     (not TDesignFileSymbol(FView.SelectedSymbol.GetSymbolData).PartInfo.IsEmpty);
   if IsPart then
     UpdatePartRibbon;      { (the part of the chosen symbol and its list of objects) }
-  IsPart := IsPart and FPartCtx.Valid and (Length(FPartItems) > 0);
+  IsPart := IsPart and (FPartFrame <> nil) and FPartCtx.Valid and (Length(FPartFrame.Items) > 0);
   FObjectsMenu.Visible := IsPart;
   if not IsPart then
     Exit;
-  for i := 0 to High(FPartItems) do
+  for i := 0 to High(FPartFrame.Items) do
   begin
     M := TMenuItem.Create(FObjectsMenu);
-    M.Caption := FPartItems[i].Text;
+    M.Caption := FPartFrame.Items[i].Text;
     M.Tag := i;
     M.OnClick := @ContextObjectClick;
     FObjectsMenu.Add(M);
@@ -14248,9 +16684,114 @@ begin
 end;
 
 { ===========================================================================
+  TfrmMain.BuildWireNumberMenu  (procedure)
+  Parameters:  none
+  Notes:
+    Wire <number> > for a chosen wire that has a number (UWireNumbers): one item for every other wire of the design with the same number, "<sheet>, rung <n>"
+    ("<sheet>" when it is not on a rung), in sheet order; the sheet is named as on its tab ("Power", or "Sheet 2" for a sheet with no name). "No other wires"
+    (dimmed) when there are none. Made here once and put at the top of the line commands (in front of Change to bus, Add wire cut here, Make horizontal ...);
+    hidden for anything else. Choosing an item shows that wire (ContextWireNumberClick).
+  =========================================================================== }
+procedure TfrmMain.BuildWireNumberMenu;
+var
+  W: TDrawLine;
+  Refs: TWireRefArray;
+  i, n, At: Integer;
+  M: TMenuItem;
+  Where, SheetName: String;
+begin
+  if FWireNumMenu = nil then
+  begin
+    At := pmSheet.Items.IndexOf(pmSheetBus);      { (first of the line items: the wire's number comes before Change to bus) }
+    if At < 0 then
+      At := 0;
+    FWireNumMenu := TMenuItem.Create(Self);
+    FWireNumMenu.Hint := rsWireNumberHint;
+    pmSheet.Items.Insert(At, FWireNumMenu);
+  end;
+  while FWireNumMenu.Count > 0 do
+    FWireNumMenu.Delete(0);
+  SetLength(FWireNumTargets, 0);
+  W := FView.SelectedLine;
+  if (W <> nil) and ((W.Kind <> xWire) or (W.WireNumber = '') or (FDesign = nil)) then
+    W := nil;
+  FWireNumMenu.Visible := W <> nil;
+  if W <> nil then
+  begin
+    FWireNumMenu.Caption := Format(rsWireNumberMenu, [W.WireNumber]);
+    Refs := WiresWithNumber(FDesign, W.WireNumber);
+    n := 0;
+    for i := 0 to High(Refs) do
+    begin
+      if Refs[i].Obj <> W then
+      begin
+        { the sheet as on its tab: its name, or "Sheet <n>" when it has none }
+        SheetName := SheetTabCaption(Refs[i].SheetIndex);
+        if Refs[i].HasRung then
+          Where := Format(rsWireNumberOnSheetRung, [SheetName, Refs[i].Rung])
+        else
+          Where := Format(rsWireNumberOnSheet, [SheetName]);
+        M := TMenuItem.Create(FWireNumMenu);
+        M.Caption := Where;
+        M.Tag := n;
+        M.OnClick := @ContextWireNumberClick;
+        FWireNumMenu.Add(M);
+        SetLength(FWireNumTargets, n + 1);
+        FWireNumTargets[n] := Refs[i];
+        Inc(n);
+      end;
+    end;
+    if n = 0 then
+    begin
+      M := TMenuItem.Create(FWireNumMenu);
+      M.Caption := rsWireNumberNoOthers;
+      M.Enabled := False;
+      FWireNumMenu.Add(M);
+    end;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.ContextWireNumberClick  (procedure)
+  Parameters:
+    Sender: TObject - Generated Wire <number> menu item whose tag is its place in FWireNumTargets
+  Notes:
+    Shows the wire: switches to its sheet as clicking that sheet's tab would, selects it and scrolls it into sight (as Find does, ShowFound). A wire that has
+    gone since the menu was made (it is no longer in its sheet's drawing) is not shown.
+  =========================================================================== }
+procedure TfrmMain.ContextWireNumberClick(Sender: TObject);
+var
+  k, SheetIdx: Integer;
+  O: TDrawingObject;
+begin
+  k := (Sender as TComponent).Tag;
+  O := nil;
+  SheetIdx := -1;
+  if (FDesign <> nil) and (k >= 0) and (k <= High(FWireNumTargets)) then
+  begin
+    SheetIdx := FWireNumTargets[k].SheetIndex;
+    if (SheetIdx >= 0) and (SheetIdx < FDesign.SheetCount) and (FDesign.Sheets[SheetIdx].Drawing.IndexOf(FWireNumTargets[k].Obj) >= 0) then
+      O := FWireNumTargets[k].Obj;
+  end;
+  if O <> nil then
+  begin
+    FView.BeginTool(vtSelect);
+    if SheetIdx <> FView.SheetIndex then
+    begin
+      tcSheetTabs.TabIndex := SheetIdx;           // as clicking that sheet's tab
+      SheetTabChange(tcSheetTabs);
+    end;
+    FView.SelectObject(O, False);
+    FView.ShowObject(O);
+  end;
+end;
+
+{ ===========================================================================
   TfrmMain.ContextObjectClick  (procedure)
   Parameters:
-    Sender: TObject - the item of the Objects menu (its Tag is the object's place in the Part page's list)
+    Sender: TObject - Generated Objects menu item whose tag identifies the part row
+  Notes:
+    Select the corresponding part object and navigate to it or start its placement.
   =========================================================================== }
 procedure TfrmMain.ContextObjectClick(Sender: TObject);
 begin
@@ -14269,6 +16810,141 @@ procedure TfrmMain.ContextRungTextClick(Sender: TObject);
 begin
   if FView.SelectedSymbol <> nil then
     FView.BeginSymbolRungText(FView.SelectedSymbol);
+end;
+
+{ ===========================================================================
+  TfrmMain.ContextRungTextSheetClick  (procedure)
+  Parameters:
+    Sender: TObject - the menu item
+  Notes:
+    Add Symbol Rung Text On Sheet...: the sheets of the document are listed (the one shown is chosen to start with); the line number text of the chosen symbol
+    is put at 0,0 of the sheet picked (TSchematicView.AddSymbolRungTextOn). That sheet is then shown with the new text chosen, so it can be moved and its
+    Rung Text pane is on the Properties ribbon.
+  =========================================================================== }
+procedure TfrmMain.ContextRungTextSheetClick(Sender: TObject);
+var
+  Sym: TDrawMethod;
+  Dlg: TfrmSheetPick;
+  Caps: TStringList;
+  i, Si: Integer;
+  X: TDrawRefText;
+begin
+  Sym := FView.SelectedSymbol;
+  if (Sym <> nil) and (FDesign <> nil) then
+  begin
+    Caps := TStringList.Create;
+    Dlg := TfrmSheetPick.Create(Self);
+    try
+      for i := 0 to FDesign.SheetCount - 1 do
+        Caps.Add(SheetTabCaption(i));
+      Si := Dlg.Pick(Caps, FView.SheetIndex, Sym.GetRef);
+      if Si >= 0 then
+      begin
+        X := FView.AddSymbolRungTextOn(Sym, Si);
+        if X <> nil then
+        begin
+          if Si <> FView.SheetIndex then
+          begin
+            tcSheetTabs.TabIndex := Si;         // as clicking that sheet's tab
+            SheetTabChange(tcSheetTabs);
+          end;
+          FView.ClearSelection;
+          FView.SelectObject(X, False);
+          ViewStatus(Self, Format(rsRungTextPlaced, [Sym.GetRef, Caps[Si]]));
+          UpdateRibbonState;
+        end;
+      end;
+    finally
+      Dlg.Free;
+      Caps.Free;
+    end;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.ContextResizeAllClick  (procedure)
+  Parameters:
+    Sender: TObject - the component that raised the event
+  Notes:
+    Resize All: the box round the chosen objects gets eight handles that resize them all together.
+  =========================================================================== }
+procedure TfrmMain.ContextResizeAllClick(Sender: TObject);
+begin
+  FView.BeginGroupResize;
+end;
+
+{ ===========================================================================
+  TfrmMain.RefreshEditContext  (procedure)
+  Parameters:  none
+  Notes:
+    Rebuild the selection commands at the top of Edit. Detach the old items immediately and release them
+    after the active click returns so its action link remains valid.
+  =========================================================================== }
+procedure TfrmMain.RefreshEditContext;
+var
+  i, n: Integer;
+  Src: TMenuItem;
+
+  { ===========================================================================
+    TfrmMain.RefreshEditContext.CopyOf  (function)
+    Parameters:
+      AOwner: TComponent - Component that owns the menu copies until the next refresh
+      S: TMenuItem - Source popup item to copy
+    Notes:
+      Copy a visible popup command and its children into the Edit menu. Keep the action for fixed commands
+      and the handler and tag for generated entries.
+    =========================================================================== }
+  function CopyOf(AOwner: TComponent; S: TMenuItem): TMenuItem;
+  var
+    k: Integer;
+  begin
+    Result := TMenuItem.Create(AOwner);
+    { Link fixed commands before restoring the popup-specific caption and state.
+      Generated entries still dispatch through the copied item and its Tag. }
+    if S.Action <> nil then
+      Result.Action := S.Action
+    else
+      Result.OnClick := S.OnClick;
+    Result.Visible := S.Visible;
+    Result.Caption := S.Caption;
+    Result.Hint := S.Hint;
+    Result.Tag := S.Tag;
+    Result.Enabled := S.Enabled;
+    Result.Checked := S.Checked;
+    Result.ShortCut := S.ShortCut;
+    for k := 0 to S.Count - 1 do
+      if S[k].Visible then
+        Result.Add(CopyOf(AOwner, S[k]));
+  end;
+
+begin
+  if FDestroying or (FView = nil) or (mEditCtxSep = nil) then
+    Exit;
+  { A selection change can occur inside a copied item's action. Detach the
+    old menu now, but keep its action links alive until Click returns. }
+  if FEditCtxOwner <> nil then
+  begin
+    while (mEdit.Count > 0) and (mEdit[0].Owner = FEditCtxOwner) do
+      mEdit.Remove(mEdit[0]);
+    Application.ReleaseComponent(FEditCtxOwner);
+  end;
+  FEditCtxOwner := TComponent.Create(Self);
+  n := 0;
+  if (FView.Sheet <> nil) and (FView.SelectedCount > 0) and (FView.Tool = vtSelect) then
+  begin
+    BuildContextMenu(FView.SelectedObject(0).PointA);
+    for i := 0 to pmSheet.Items.Count - 1 do
+    begin
+      Src := pmSheet.Items[i];
+      if Src = pmSheetUndo then
+        Break;
+      if (not Src.Visible) or (Src.Caption = '-') or (Src = pmSheetAddHandle) or (Src = pmSheetDelHandle) or (Src = pmSheetWireCut) then
+        Continue;
+      mEdit.Insert(n, CopyOf(FEditCtxOwner, Src));
+      Inc(n);
+    end;
+  end;
+  mEditCtxSep.Visible := n > 0;
 end;
 
 { ===========================================================================
@@ -14298,7 +16974,7 @@ begin
   while pmSheetBus.Count > 0 do
     pmSheetBus.Delete(0);
   pmSheetBus.Visible := False;
-  pmSheetToWire.Visible := False;
+  TRibbonContext.ShowCommand(pmSheetToWire, False);
   if not FView.BusSelection(AW, AB, W) then
     Exit;
   if AB then
@@ -14319,7 +16995,7 @@ begin
     pmSheetBus.Add(M);
   end;
   pmSheetBus.Visible := True;
-  pmSheetToWire.Visible := AB;
+  TRibbonContext.ShowCommand(pmSheetToWire, AB);
 end;
 
 { ===========================================================================
@@ -14337,21 +17013,21 @@ end;
 { ===========================================================================
   TfrmMain.ContextBusClick  (procedure)
   Parameters:
-    Sender: TObject - the chosen item
+    Sender: TObject - Action or generated menu item carrying the wire count
   Notes:
-    Change to bus: the item's Tag is the number of wires; Change to wire has Tag 0.
+    Change the selected conductors to the requested bus size. A zero tag converts a bus back to a wire.
   =========================================================================== }
 procedure TfrmMain.ContextBusClick(Sender: TObject);
 begin
-  FView.ChangeSelectedToBus((Sender as TMenuItem).Tag);
+  FView.ChangeSelectedToBus((Sender as TComponent).Tag);
 end;
 
 { ===========================================================================
   TfrmMain.ContextWireCutClick  (procedure)
   Parameters:
-    Sender: TObject - the component that raised the event
+    Sender: TObject - Wire cut action
   Notes:
-    Menu handler: cuts the chosen wire in two at the point where the menu was opened.
+    Split the selected wire at the point where the sheet popup opened.
   =========================================================================== }
 procedure TfrmMain.ContextWireCutClick(Sender: TObject);
 begin
@@ -14377,9 +17053,10 @@ end;
 function TfrmMain.ReplaceSymbolWith(LibIndex, SetIndex, RecIndex: Integer; KeepFields: Boolean; out Msg: String): Boolean;
 var
   Lib: TSymbolLibrary;
-  Sym: TDesignFileSymbol;
+  Sym, OldSym: TDesignFileSymbol;
   M: TDrawMethod;
   OldId, NewId: Integer;
+  WasPart: Boolean;
 begin
   Result := False;
   Msg := '';
@@ -14406,10 +17083,15 @@ begin
     Msg := rsThatSymbolCouldNotBe;
     Exit;
   end;
+  { a part of a parts library that is replaced by a library symbol is a plain symbol afterwards (the new symbol has no part data) and the product chosen for it, which described the old
+    part, goes too; the other placed symbols of the old part are not touched }
+  OldSym := FView.Sheet.Options.Symbols.Symbol(M.SymbolId);
+  WasPart := ((OldSym <> nil) and (not OldSym.PartInfo.IsEmpty)) or (not M.Product.IsEmpty);
   FView.BeginChange(rsReplaceSymbol);
   OldId := M.SymbolId;
   NewId := FView.Sheet.Options.AddSymbol(Sym);
   M.ReplaceSymbol(OldId, NewId, KeepFields);
+  M.Product := Default(TProductChoice);
   { the name is the new symbol's, and a reference that has no number yet (U?) takes the new symbol's letters; a numbered one (R5) is kept }
   M.Fields[FIELD_NAME].Value := Lib.Sets[SetIndex].Records[RecIndex].Name;
   if Pos('?', M.GetRef) > 0 then
@@ -14417,6 +17099,8 @@ begin
   M.UpdateLayout;
   FView.CommitChange(True);
   Msg := Format(rsReplacedWith, [Lib.Sets[SetIndex].Records[RecIndex].Name]);
+  if WasPart then
+    Msg := Msg + rsReplacedPartNote;
   Result := True;
 end;
 
@@ -14432,7 +17116,7 @@ end;
 procedure TfrmMain.DoReplaceSymbol(Sender: TObject);
 var
   Li, Si, Ri, Ans: Integer;
-  Msg, NewName: String;
+  Msg, NewName, Note: String;
 begin
   Li := frameLibraryPanel.SelectedLibIndex;
   Si := frameLibraryPanel.SelectedSetIndex;
@@ -14443,7 +17127,11 @@ begin
     Exit;
   end;
   NewName := frameLibraryPanel.LibAt(Li).Sets[Si].Records[Ri].Name;
-  Ans := MessageDlg(rsReplaceSymbol2, Format(rsReplaceTheSymbolWithYes, [NewName]), mtConfirmation, [mbYes, mbNo, mbCancel], 0);
+  Note := '';
+  if (FView.SelectedSymbol <> nil) and (FView.SelectedSymbol.GetSymbolData is TDesignFileSymbol) and
+     ((not TDesignFileSymbol(FView.SelectedSymbol.GetSymbolData).PartInfo.IsEmpty) or (not FView.SelectedSymbol.Product.IsEmpty)) then
+    Note := #10#10 + rsReplacePartNote;
+  Ans := MessageDlg(rsReplaceSymbol2, Format(rsReplaceTheSymbolWithYes, [NewName]) + Note, mtConfirmation, [mbYes, mbNo, mbCancel], 0);
   if Ans = mrCancel then
     Exit;
   if not ReplaceSymbolWith(Li, Si, Ri, Ans = mrYes, Msg) then
@@ -14465,7 +17153,7 @@ function TfrmMain.PartsWarningAccepted: Boolean;
 var
   TD: TTaskDialog;
 begin
-  if ProgramSettings.PartsWarningOff or FPartsWarned then
+  if AppSettings.PartsWarningOff or FPartsWarned then
     Exit(True);
   case FPartsWarnMode of
     1: begin
@@ -14489,8 +17177,8 @@ begin
       FPartsWarned := True;
       if tfVerificationFlagChecked in TD.Flags then
       begin
-        ProgramSettings.PartsWarningOff := True;
-        SaveSettings;
+        AppSettings.PartsWarningOff := True;
+        AppSettings.Save;
       end;
     end;
   finally
@@ -14549,10 +17237,37 @@ end;
   =========================================================================== }
 function TfrmMain.BeginPlacePart(PL: TPartsLibrary; PartIndex: Integer; const Xml, Ref: String; const Copy: TPartCopy): String;
 var
-  Sym: TDesignFileSymbol;
-  Id: Integer;
   M: TDrawMethod;
 begin
+  M := MakePartMethod(PL, PartIndex, Xml, Ref, Copy);
+  if M = nil then
+    Result := 'nosymbol'
+  else
+  begin
+    FView.BeginPlace(M);
+    Result := 'placed';
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.MakePartMethod  (function)
+  Parameters:
+    PL: TPartsLibrary - the parts library
+    PartIndex: Integer - the part's index in it
+    const Xml: String - the symbol's drawing
+    const Ref: String - the reference ('' = the part's letters and ?)
+    const Copy: TPartCopy - the part data the symbol carries
+  Returns:
+    TDrawMethod - the symbol, not on the sheet (the caller's), or nil when the drawing could not be read (said in a message)
+  Notes:
+    The symbol definition is added to the sheet's symbols; the placed symbol made from it is what BeginPlacePart puts on the cursor and PartRibbonCopy on the clipboard.
+  =========================================================================== }
+function TfrmMain.MakePartMethod(PL: TPartsLibrary; PartIndex: Integer; const Xml, Ref: String; const Copy: TPartCopy): TDrawMethod;
+var
+  Sym: TDesignFileSymbol;
+  Id: Integer;
+begin
+  Result := nil;
   Sym := TDesignFileSymbol.Create(FView.Sheet.Options);
   Sym.Name := PL.Parts[PartIndex].Name;
   Sym.Description := PL.Parts[PartIndex].Description;
@@ -14570,12 +17285,11 @@ begin
   begin
     Sym.Free;
     ShowMessage(rsThatPartSSymbolCould);
-    Exit('nosymbol');
+    Exit;      // (nothing made)
   end;
+  Sym.PartInfo.Pins := PL.BindPins(PL.Parts[PartIndex].ID, Xml, SymbolPins(Sym));      // D2b: the pins take what the library says of the objects they are
   Id := FView.Sheet.Options.AddSymbol(Sym);
-  M := TDrawMethod.CreateFromSymbol(FView.Sheet.Options, Id, 0);
-  FView.BeginPlace(M);
-  Result := 'placed';
+  Result := TDrawMethod.CreateFromSymbol(FView.Sheet.Options, Id, 0);
 end;
 
 { ===========================================================================
@@ -14613,7 +17327,7 @@ begin
   end;
   Info := TDesignFileSymbol(M.GetSymbolData).PartInfo;
   Ref := M.GetRef;
-  PL := frameLibraryPanel.PartsLibrary;
+  PL := frameLibraryPanel.PartsLibraryFor(Info.UID);
   if PL <> nil then
     Idx := PL.FindPart(Info.UID)
   else
@@ -14644,6 +17358,8 @@ begin
   Info.ObjectForm := Contacts[K].Form;
   Chosen := Contacts[K].Name;
   Result := BeginPlacePart(PL, Idx, Xml, Ref, Info);
+  if Result = 'placed' then
+    FView.PlaceOnce;      { (the contact chosen is one contact of the device: a second copy would be a contact the part does not have) }
 end;
 
 { ===========================================================================
@@ -14653,17 +17369,164 @@ end;
   Notes:
     A parts file was opened: its name is kept in the settings so the program opens it again next time.
   =========================================================================== }
+{ ===========================================================================
+  TfrmMain.PartEdit / PartProducts  (procedures)
+  Parameters:
+    Sender: TObject - the library panel
+    PartIndex: Integer - the part of the Parts tab
+  Notes:
+    C3. The Parts tab pop-up menu: Edit part opens the parts library editor on the open library (or shows its tab) with the part chosen; Show products does the same and shows
+    the Products page, judging the products against that part.
+  =========================================================================== }
+procedure TfrmMain.PartEdit(Sender: TObject; PartIndex: Integer);
+var
+  PL: TPartsLibrary;
+  Doc: TDocument;
+begin
+  PL := frameLibraryPanel.PartsLibrary;
+  if (PL = nil) or (PartIndex < 0) or (PartIndex >= PL.PartCount) then
+    Exit;
+  Doc := OpenPartsEditor(PL.FileName);
+  if Doc = nil then
+  begin
+    ShowMessage(FPartsEditorError);
+    Exit;
+  end;
+  Doc.PartsEditor.ShowPage('objects');
+  Doc.PartsEditor.SelectPartByID(PL.Parts[PartIndex].ID);
+end;
+
+{ ===========================================================================
+  TfrmMain.PartProducts  (procedure)
+  Parameters:
+    Sender: TObject - Library panel requesting the products page
+    PartIndex: Integer - Zero-based index in the current parts library
+  Notes:
+    Open the parts editor for the selected library and show the products of the requested part.
+  =========================================================================== }
+procedure TfrmMain.PartProducts(Sender: TObject; PartIndex: Integer);
+var
+  PL: TPartsLibrary;
+  Doc: TDocument;
+begin
+  PL := frameLibraryPanel.PartsLibrary;
+  if (PL = nil) or (PartIndex < 0) or (PartIndex >= PL.PartCount) then
+    Exit;
+  Doc := OpenPartsEditor(PL.FileName);
+  if Doc = nil then
+  begin
+    ShowMessage(FPartsEditorError);
+    Exit;
+  end;
+  Doc.PartsEditor.ShowProductsOf(PL.Parts[PartIndex].ID);
+end;
+
+{ C4: the parts libraries that were open when the program was closed are opened again, and the one that was shown is shown (an old settings file has only that one) }
+{ ===========================================================================
+  TfrmMain.OpenPartsAtStart  (procedure)
+  Parameters:  none
+  Notes:
+    Reopen the saved parts libraries and restore the last active library when available.
+  =========================================================================== }
+procedure TfrmMain.OpenPartsAtStart;
+var
+  Files: TStringArray;
+  i: Integer;
+begin
+  Files := AppSettings.PartsFilesToOpen;
+  for i := 0 to High(Files) do
+    frameLibraryPanel.OpenPartsFile(Files[i]);
+  if (AppSettings.LastPartsFile <> '') and (frameLibraryPanel.PartsLibraryOfFile(AppSettings.LastPartsFile) <> nil) then
+    frameLibraryPanel.OpenPartsFile(AppSettings.LastPartsFile);        // (an open file is shown, not opened again)
+end;
+
+{ C5: the sheet takes a part dragged from the Parts tab }
+{ ===========================================================================
+  TfrmMain.ViewPartDragOver  (procedure)
+  Parameters:
+    Sender: TObject - Target drawing view
+    Source: TObject - Control that started the drag
+    X: Integer - Horizontal pointer position in pixels
+    Y: Integer - Vertical pointer position in pixels
+    State: TDragState - Current drag phase
+    var Accept: Boolean - Receives true for a supported parts drag
+  Notes:
+    Accept a drop only when the drag originated from a part in the library panel.
+  =========================================================================== }
+procedure TfrmMain.ViewPartDragOver(Sender, Source: TObject; X, Y: Integer; State: TDragState; var Accept: Boolean);
+begin
+  Accept := frameLibraryPanel.IsPartsDrag(Source);
+end;
+
+{ ===========================================================================
+  TfrmMain.ViewPartDragDrop  (procedure)
+  Parameters:
+    Sender: TObject - Target drawing view
+    Source: TObject - Control that started the drag
+    X: Integer - Horizontal drop position in pixels
+    Y: Integer - Vertical drop position in pixels
+  Notes:
+    Drop the dragged part at the pointer and prompt for a document when the view has no sheet.
+  =========================================================================== }
+procedure TfrmMain.ViewPartDragDrop(Sender, Source: TObject; X, Y: Integer);
+begin
+  if frameLibraryPanel.IsPartsDrag(Source) and (DropPart(X, Y) = 'nosheet') then
+    ShowMessage(rsCreateOrOpenADocument);
+end;
+
+{ ===========================================================================
+  TfrmMain.DropPart  (function)
+  Parameters:
+    X, Y: Integer - where it was dropped, in pixels of the sheet view
+  Returns:
+    String - what PlacePart returned ('placed' when the part is on the sheet)
+  Notes:
+    C5. The chosen part is placed like a double click does (same warning, same checks) and put down at the drop point, once: the placing stops after the one part.
+  =========================================================================== }
+function TfrmMain.DropPart(X, Y: Integer): String;
+begin
+  Result := PlacePart(frameLibraryPanel.SelectedPartIndex);
+  if Result = 'placed' then
+  begin
+    FView.ClickAt(X, Y, []);
+    FView.CancelTool;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.PartsIconSizeChanged  (procedure)
+  Parameters:
+    Sender: TObject - Library panel reporting a size change
+  Notes:
+    Save the parts panel icon size for the next session.
+  =========================================================================== }
+procedure TfrmMain.PartsIconSizeChanged(Sender: TObject);
+begin
+  AppSettings.PartsIconSize := frameLibraryPanel.PartIconSize;
+  AppSettings.Save;
+end;
+
+{ ===========================================================================
+  TfrmMain.PartsFileChanged  (procedure)
+  Parameters:
+    Sender: TObject - Library panel reporting a file change
+  Notes:
+    Save the active parts library and the list of open libraries after the selection changes.
+  =========================================================================== }
 procedure TfrmMain.PartsFileChanged(Sender: TObject);
 begin
   if frameLibraryPanel.PartsLibrary <> nil then
-    ProgramSettings.LastPartsFile := frameLibraryPanel.PartsLibrary.FileName
+    AppSettings.LastPartsFile := frameLibraryPanel.PartsLibrary.FileName
   else
-    ProgramSettings.LastPartsFile := '';
-  SaveSettings;
+    AppSettings.LastPartsFile := '';
+  AppSettings.PartsOpenFiles := frameLibraryPanel.OpenFilesText;
+  AppSettings.PartsRecentFiles := frameLibraryPanel.RecentFilesText;
+  AppSettings.Save;
 end;
 
 { ===========================================================================
   TfrmMain.ChooseProduct  (function)
+  Parameters:  none
   Returns:
     String - 'chosen', 'cancelled', 'noselection' (not exactly one placed generic part selected), 'nolibrary' (no parts file is open and none was opened), 'nopart' (the open
     library does not have the part) or 'noproduct' (a scripted answer named a product the part does not offer)
@@ -14688,7 +17551,7 @@ begin
   P := PartOf(M);
   if P = nil then
     Exit('noselection');
-  PL := frameLibraryPanel.PartsLibrary;
+  PL := frameLibraryPanel.PartsLibraryFor(P.PartInfo.UID);
   if (PL = nil) and (FProductPickAnswer = '') and frameLibraryPanel.dlgPartsOpen.Execute then
   begin
     frameLibraryPanel.OpenPartsFile(frameLibraryPanel.dlgPartsOpen.FileName);
@@ -14731,15 +17594,15 @@ end;
 { ===========================================================================
   TfrmMain.HookSymbolFrame  (procedure)
   Parameters:
-    AFrame: TfmSymbols - the symbol frame just made (for the tool or for the selection)
+    AFrame: TfmPropSymbols - New symbol or part property frame
+    TagBase: Integer - Property tag base for the tool or selection
   Notes:
-    Connects what the frame cannot apply by itself: the rotate button, the direction and mirror items of its menu, and the parameter list button.
+    Connect a new symbol frame to the property readers, edit callbacks and parameter list preference for
+    its target.
   =========================================================================== }
-procedure TfrmMain.HookSymbolFrame(AFrame: TfmSymbols);
+procedure TfrmMain.HookSymbolFrame(AFrame: TfmPropSymbols; TagBase: Integer);
 begin
-  AFrame.OnRotate := @SymbolRotate;
-  AFrame.OnPickDirection := @SymbolPickDirection;
-  AFrame.OnMirror := @SymbolMirror;
+  AFrame.Connect(FRibbonContext, TagBase, @SymbolValue, @CommitSymbolValue);
   AFrame.OnGetSymbol := @SymbolParameters;
   AFrame.OnParameterChange := @SymbolListChange;
   AFrame.OnAutoShowChange := @SymbolAutoShowChange;
@@ -14755,11 +17618,11 @@ end;
   =========================================================================== }
 procedure TfrmMain.SymbolAutoShowChange(Sender: TObject);
 begin
-  FAutoShowParams := (Sender as TfmSymbols).AutoShow;
-  if FToolFrame is TfmSymbols then
-    TfmSymbols(FToolFrame).AutoShow := FAutoShowParams;
-  if FPropFrame is TfmSymbols then
-    TfmSymbols(FPropFrame).AutoShow := FAutoShowParams;
+  FAutoShowParams := (Sender as TfmPropSymbols).AutoShow;
+  if FToolFrame is TfmPropSymbols then
+    TfmPropSymbols(FToolFrame).AutoShow := FAutoShowParams;
+  if FPropFrame is TfmPropSymbols then
+    TfmPropSymbols(FPropFrame).AutoShow := FAutoShowParams;
 end;
 
 { ===========================================================================
@@ -14771,7 +17634,7 @@ end;
   =========================================================================== }
 procedure TfrmMain.AutoShowSymbolList(Data: PtrInt);
 begin
-  if FAutoShowParams and (FView <> nil) and (FView.SelectedCount > 0) and (FPropFrame is TfmSymbols) then
+  if FAutoShowParams and (FView <> nil) and (FView.SelectedCount > 0) and (FPropFrame is TfmPropSymbols) then
   begin
     { a symbol that is pressed on is selected while the button is still down: a list opened now would sit under the pointer and take the release,
       leaving the sheet in a drag (the symbol following the pointer). It opens when the button is let go. }
@@ -14781,10 +17644,10 @@ begin
     begin
       { the list drops from the parameter button that is on the screen: the one of the selection's panel, or, when that panel is on a ribbon tab that is not showing
         (a symbol text has just been placed with the draw tool still on), the one of the tool's panel }
-      if TfmSymbols(FPropFrame).sbParameterList.IsVisible then
-        TfmSymbols(FPropFrame).ShowParameters
-      else if (FToolFrame is TfmSymbols) and TfmSymbols(FToolFrame).sbParameterList.IsVisible then
-        TfmSymbols(FPropFrame).ShowParameters(TfmSymbols(FToolFrame).sbParameterList);
+      if TfmPropSymbols(FPropFrame).sbParameterList.IsVisible then
+        TfmPropSymbols(FPropFrame).ShowParameters
+      else if (FToolFrame is TfmPropSymbols) and TfmPropSymbols(FToolFrame).sbParameterList.IsVisible then
+        TfmPropSymbols(FPropFrame).ShowParameters(TfmPropSymbols(FToolFrame).sbParameterList);
     end;
   end;
 end;
@@ -14808,9 +17671,10 @@ end;
 { ===========================================================================
   TfrmMain.SymbolFrameTag  (function)
   Parameters:
-    AFrame: TObject - a symbol frame, or one of its controls
-  Returns:
-    Integer - TOOLPROP_BASE when it is the frame of the tool (the symbol being placed), 0 for the frame of the selection
+    AFrame: TObject - Symbol frame or one of its controls
+  Notes:
+    Return the tool property base for the placement frame or its controls and zero for the selection
+    frame.
   =========================================================================== }
 function TfrmMain.SymbolFrameTag(AFrame: TObject): Integer;
 begin
@@ -14823,10 +17687,11 @@ end;
 { ===========================================================================
   TfrmMain.SymbolValue  (function)
   Parameters:
-    ATag: Integer - TOOLPROP_BASE for the symbol being placed, else the selection
-    const AName: String - the property
-  Returns:
-    String - its value for the tool, or the value the selection shares ('' when they differ)
+    ATag: Integer - Tag identifying the property target
+    const AName: String - Name of the symbol property
+  Notes:
+    Read a property from the active placement tool or selected symbols. Return an empty string for a
+    mixed selection.
   =========================================================================== }
 function TfrmMain.SymbolValue(ATag: Integer; const AName: String): String;
 var
@@ -14843,81 +17708,94 @@ begin
 end;
 
 { ===========================================================================
-  TfrmMain.SymbolTarget  (function)
+  TfrmMain.CommitSymbolValue  (procedure)
   Parameters:
-    ATag: Integer - TOOLPROP_BASE for the symbol being placed, else the selection
-  Returns:
-    TDrawMethod - the symbol the parameter list is for: the one being placed, or the single selected one; nil when there is none
-  =========================================================================== }
-function TfrmMain.SymbolTarget(ATag: Integer): TDrawMethod;
-begin
-  Result := nil;
-  if ATag >= TOOLPROP_BASE then
-    Result := FView.PlaceGhost
-  else if (FView.SelectedCount = 1) and (FView.SelectedObject(0) is TDrawMethod) then
-    Result := TDrawMethod(FView.SelectedObject(0));
-end;
-
-{ ===========================================================================
-  TfrmMain.SymbolRotate  (procedure)
-  Parameters:
-    Sender: TObject - the symbol frame
+    ATag: Integer - Tag base identifying the target panel
+    const AName: String - Symbol property name
+    const AValue: String - New property value
   Notes:
-    A click on the rotate button: the symbol turns to the next direction, Up, Right, Down, Left.
+    Apply a named property to the placement tool or selection unless the form is refreshing its editors.
   =========================================================================== }
-procedure TfrmMain.SymbolRotate(Sender: TObject);
-var
-  T: Integer;
-  Cur: String;
+procedure TfrmMain.CommitSymbolValue(ATag: Integer; const AName, AValue: String);
 begin
-  if FUpdatingProps then
-    Exit;
-  T := SymbolFrameTag(Sender);
-  Cur := SymbolValue(T, 'sym.dir');
-  CommitNamed(T, 'sym.dir', ChoiceText(PropDirRotation, (ChoiceIndex(PropDirRotation, Cur) + 1) mod ChoiceCount(PropDirRotation)));
-end;
-
-{ ===========================================================================
-  TfrmMain.SymbolPickDirection  (procedure)
-  Parameters:
-    Sender: TObject - the symbol frame
-    ADir: Integer - 0 up, 1 right, 2 down, 3 left (the order of the menu)
-  =========================================================================== }
-procedure TfrmMain.SymbolPickDirection(Sender: TObject; ADir: Integer);
-begin
-  if FUpdatingProps then
-    Exit;
-  CommitNamed(SymbolFrameTag(Sender), 'sym.dir', ChoiceText(PropDirRotation, ADir));
-end;
-
-{ ===========================================================================
-  TfrmMain.SymbolMirror  (procedure)
-  Parameters:
-    Sender: TObject - the symbol frame
-  Notes:
-    The Mirror item of the menu turns the mirroring over.
-  =========================================================================== }
-procedure TfrmMain.SymbolMirror(Sender: TObject);
-var
-  T: Integer;
-begin
-  if FUpdatingProps then
-    Exit;
-  T := SymbolFrameTag(Sender);
-  CommitNamed(T, 'sym.mirror', IfThen(SymbolValue(T, 'sym.mirror') = '1', '0', '1'));
+  if not FUpdatingProps then
+    CommitNamed(ATag, AName, AValue);
 end;
 
 { ===========================================================================
   TfrmMain.ShowSymbolFrames  (procedure)
+  Parameters:  none
   Notes:
     Shows the direction and the mirroring of the symbol (being placed, or selected) in the menu and the hint of the symbol frames.
   =========================================================================== }
 procedure TfrmMain.ShowSymbolFrames;
 begin
-  if (FToolFrame is TfmSymbols) and (FView <> nil) then
-    TfmSymbols(FToolFrame).ShowDirection(SymbolValue(TOOLPROP_BASE, 'sym.dir'), SymbolValue(TOOLPROP_BASE, 'sym.mirror') = '1');
-  if (FPropFrame is TfmSymbols) and (FView <> nil) then
-    TfmSymbols(FPropFrame).ShowDirection(SymbolValue(0, 'sym.dir'), SymbolValue(0, 'sym.mirror') = '1');
+  if (FToolFrame is TfmPropSymbols) and (FView <> nil) then
+    TfmPropSymbols(FToolFrame).ShowDirection(SymbolValue(TOOLPROP_BASE, 'sym.dir'), SymbolValue(TOOLPROP_BASE, 'sym.mirror') = '1');
+  if (FPropFrame is TfmPropSymbols) and (FView <> nil) then
+    TfmPropSymbols(FPropFrame).ShowDirection(SymbolValue(0, 'sym.dir'), SymbolValue(0, 'sym.mirror') = '1');
+  ShowPartFrame;
+end;
+
+{ ===========================================================================
+  TfrmMain.ShowPartFrame  (procedure)
+  Parameters:  none
+  Notes:
+    Shows the name, class and product fit of the selected part (the first of the selection) in the part frame.
+  =========================================================================== }
+procedure TfrmMain.ShowPartFrame;
+var
+  M: TDrawMethod;
+  P: TDesignFileSymbol;
+begin
+  if (FView = nil) or (not (FPropFrame is TfmPropPart)) or (FView.SelectedCount = 0) or (not (FView.SelectedObject(0) is TDrawMethod)) then
+    Exit;
+  M := TDrawMethod(FView.SelectedObject(0));
+  P := PartOf(M);
+  if P <> nil then
+    TfmPropPart(FPropFrame).ShowPart(P.PartInfo.Name, P.PartInfo.ClassName, PartFitText(M), PartFitDetail(M));
+end;
+
+{ ===========================================================================
+  TfrmMain.PartFrameInfo  (function)
+  Parameters:  none
+  Notes:
+    Return the displayed part name, fit, manufacturer and model for tests, or none when another frame is
+    active.
+  =========================================================================== }
+function TfrmMain.PartFrameInfo: String;
+begin
+  if FPropFrame is TfmPropPart then
+    with TfmPropPart(FPropFrame) do
+      Result := lbPartName.Caption + '|' + lbFit.Caption + '|' + edMfr.Text + '|' + edModel.Text
+  else
+    Result := 'none';
+end;
+
+{ ===========================================================================
+  TfrmMain.UpdateRibbonStateForScript  (procedure)
+  Parameters:  none
+  Notes:
+    Refresh action and ribbon states before a script inspects the controls.
+  =========================================================================== }
+procedure TfrmMain.UpdateRibbonStateForScript;
+begin
+  UpdateRibbonState;
+end;
+
+{ ===========================================================================
+  TfrmMain.PartChooseClick  (procedure)
+  Parameters:
+    Sender: TObject - the part frame
+  Notes:
+    The Choose... button of the part frame: the product list of the selected part (ChooseProduct); the frame is shown again with the new product.
+  =========================================================================== }
+procedure TfrmMain.PartChooseClick(Sender: TObject);
+begin
+  if FUpdatingProps then
+    Exit;
+  if ChooseProduct = 'chosen' then
+    RebuildProps;
 end;
 
 { ===========================================================================
@@ -14927,7 +17805,7 @@ end;
   Returns:
     TDrawMethod - the symbols whose parameters are listed: the one being placed (tool frame) or the selected symbols; empty, with a message, when there is none
   Notes:
-    The frame drops the list down itself (TfmSymbols.ParametersClick); this only names the symbol.
+    The frame drops the list down itself (TfmPropSymbols.ParametersClick); this only names the symbol.
   =========================================================================== }
 function TfrmMain.SymbolParameters(Sender: TObject): TMethodArray;
 var
@@ -15000,12 +17878,12 @@ begin
     Fr := FToolFrame
   else
     Fr := FPropFrame;
-  if not (Fr is TfmSymbols) then
+  if not (Fr is TfmPropSymbols) then
     Exit('noframe');
   Result := 'ok';
-  with TfmSymbols(Fr) do
+  with TfmPropSymbols(Fr) do
     if AAct = 'rotate' then
-      sbRotateSymbol.OnClick(sbRotateSymbol)
+      sbRotateSymbol.Action.Execute
     else if AAct = 'dir' then
       begin
         if (AArg = miUp.Tag) then
@@ -15046,30 +17924,28 @@ begin
     Fr := FToolFrame
   else
     Fr := FPropFrame;
-  if not (Fr is TfmSymbols) then
+  if not (Fr is TfmPropSymbols) then
     Exit('noframe');
   if AAct = 'open' then
   begin
-    if TfmSymbols(Fr).ParameterList <> nil then
-      TfmSymbols(Fr).ParameterList.ForgetClose;      { (a person waits longer than the 300 ms in which a click on the button would only have closed the list) }
-    TfmSymbols(Fr).ShowParameters;
-    L := TfmSymbols(Fr).ParameterList;
+    if TfmPropSymbols(Fr).ParameterList <> nil then
+      TfmPropSymbols(Fr).ParameterList.ForgetClose;      { (a person waits longer than the 300 ms in which a click on the button would only have closed the list) }
+    TfmPropSymbols(Fr).ShowParameters;
+    L := TfmPropSymbols(Fr).ParameterList;
     Exit(IfThen((L <> nil) and L.Visible, 'open', 'closed'));
   end;
   if AAct = 'autoclick' then
   begin
-    { a click on the left part of the parameter button: AutoCheck turns Checked over, then OnClick runs }
-    if TfmSymbols(Fr).ParameterList <> nil then
-      TfmSymbols(Fr).ParameterList.ForgetClose;
-    TfmSymbols(Fr).sbParameterList.Checked := not TfmSymbols(Fr).sbParameterList.Checked;
-    TfmSymbols(Fr).sbParameterList.OnClick(TfmSymbols(Fr).sbParameterList);
+    if TfmPropSymbols(Fr).ParameterList <> nil then
+      TfmPropSymbols(Fr).ParameterList.ForgetClose;
+    TfmPropSymbols(Fr).sbParameterList.Action.Execute;
   end;
   if (AAct = 'autoclick') or (AAct = 'autostate') then
   begin
-    L := TfmSymbols(Fr).ParameterList;
-    Exit(IfThen(TfmSymbols(Fr).AutoShow, 'on', 'off') + ' ' + IfThen((L <> nil) and L.Visible, 'open', 'closed') + ' ' + IfThen(L = nil, 'nolist', 'list'));
+    L := TfmPropSymbols(Fr).ParameterList;
+    Exit(IfThen(TfmPropSymbols(Fr).AutoShow, 'on', 'off') + ' ' + IfThen((L <> nil) and L.Visible, 'open', 'closed') + ' ' + IfThen(L = nil, 'nolist', 'list'));
   end;
-  L := TfmSymbols(Fr).ParameterList;
+  L := TfmPropSymbols(Fr).ParameterList;
   if L = nil then
     Exit('nolist');
   if AAct = 'close' then
@@ -15098,10 +17974,10 @@ begin
   begin
     { where the list is (left, top) and where the parameter buttons it can drop from are (left and bottom, screen pixels): the selection's panel, then the tool's panel }
     Result := Format('list=%d,%d', [L.Left, L.Top]);
-    Result := Result + Format(' button=%d,%d', [TfmSymbols(Fr).sbParameterList.ClientToScreen(Point(0, 0)).X, TfmSymbols(Fr).sbParameterList.ClientToScreen(Point(0, TfmSymbols(Fr).sbParameterList.Height)).Y]);
-    if FToolFrame is TfmSymbols then
-      Result := Result + Format(' toolbutton=%d,%d', [TfmSymbols(FToolFrame).sbParameterList.ClientToScreen(Point(0, 0)).X,
-        TfmSymbols(FToolFrame).sbParameterList.ClientToScreen(Point(0, TfmSymbols(FToolFrame).sbParameterList.Height)).Y]);
+    Result := Result + Format(' button=%d,%d', [TfmPropSymbols(Fr).sbParameterList.ClientToScreen(Point(0, 0)).X, TfmPropSymbols(Fr).sbParameterList.ClientToScreen(Point(0, TfmPropSymbols(Fr).sbParameterList.Height)).Y]);
+    if FToolFrame is TfmPropSymbols then
+      Result := Result + Format(' toolbutton=%d,%d', [TfmPropSymbols(FToolFrame).sbParameterList.ClientToScreen(Point(0, 0)).X,
+        TfmPropSymbols(FToolFrame).sbParameterList.ClientToScreen(Point(0, TfmPropSymbols(FToolFrame).sbParameterList.Height)).Y]);
   end
   else if AAct = 'stale' then
   begin
@@ -15131,128 +18007,55 @@ end;
 
 { ===========================================================================
   TfrmMain.BuildPartRibbon  (procedure)
+  Parameters:  none
   Notes:
-    Makes the Part page of the ribbon in code: the name of the part with the reference of its symbol (CB? until it is numbered), a picture of the symbol that shows the chosen
-    object and the object's name, the list of all the objects of the part with where each is drawn, and the Goto / Place button. Its tab shows only while a part is the one being worked
-    on (UpdatePartRibbon).
+    Puts the Part pane (the TfmPart frame) on the View ribbon after the selection's Properties panel, with a 2 pixel separator in front of it.
+    It shows the name of the part with the reference of its symbol (CB? until it is numbered), a picture of the symbol that shows the chosen object
+    and the object's name, the list of all the objects of the part with where each is drawn, and the Goto / Place button. Both are hidden until a
+    symbol of a part is selected (UpdatePartRibbon).
   =========================================================================== }
 procedure TfrmMain.BuildPartRibbon;
-var
-  Pn: TPanel;
 begin
-  FPartPicture := TSymbolPreview.Create;
-  FPartPage := TTabSheet.Create(FRibbon);
-  FPartPage.PageControl := FRibbon;
-  FPartPage.Caption := rsPartRibbon;
-  Pn := TPanel.Create(FPartPage);
-  Pn.Parent := FPartPage;
-  Pn.Align := alLeft;
-  Pn.Width := 480;
-  Pn.BevelOuter := bvNone;
-  Pn.Caption := '';
-  FPartCaption := TLabel.Create(Pn);
-  FPartCaption.Parent := Pn;
-  FPartCaption.Align := alBottom;
-  FPartCaption.Alignment := taCenter;
-  FPartCaption.Caption := rsPartRibbon;
-  FPartTitle := TLabel.Create(Pn);
-  FPartTitle.Parent := Pn;
-  FPartTitle.SetBounds(8, 4, 460, 18);
-  FPartTitle.Font.Style := [fsBold];
-  FPartTitle.AutoSize := False;
-  FPartGlyph := TPaintBox.Create(Pn);
-  FPartGlyph.Parent := Pn;
-  FPartGlyph.SetBounds(8, 26, 56, 54);
-  FPartGlyph.OnPaint := @PartGlyphPaint;
-  FPartGlyph.Hint := rsThePictureOfThe;
-  FPartGlyph.ShowHint := True;
-  FPartObjLabel := TLabel.Create(Pn);
-  FPartObjLabel.Parent := Pn;
-  FPartObjLabel.SetBounds(74, 28, 390, 18);
-  FPartObjLabel.AutoSize := False;
-  FPartObjects := TComboBox.Create(Pn);
-  FPartObjects.Parent := Pn;
-  FPartObjects.SetBounds(74, 50, 310, 28);
-  FPartObjects.Style := csDropDownList;
-  FPartObjects.OnChange := @PartObjectChange;
-  FPartObjects.Hint := rsEveryObjectOfThePart;
-  FPartObjects.ShowHint := True;
-  FPartGo := TButton.Create(Pn);
-  FPartGo.Parent := Pn;
-  FPartGo.SetBounds(392, 49, 80, 30);
-  FPartGo.Caption := rsGoto;
-  FPartGo.OnClick := @PartGoClick;
-  FPartGo.ShowHint := True;
-  FPartPage.TabVisible := False;
+  FPartSep := TPanel.Create(Self);
+  FPartSep.Caption := '';
+  FPartSep.Width := 2;
+  FPartSep.Align := alLeft;
+  FPartSep.Visible := False;
+  FPartSep.Parent := FTabView;
+  FPartFrame := TfmPart.Create(Self);
+  FPartFrame.Align := alLeft;
+  FPartFrame.Visible := False;
+  FPartFrame.Parent := FTabView;
+  FPartFrame.Connect(FRibbonContext);
 end;
 
 { ===========================================================================
-  TfrmMain.PartItemsOf  (function)
-  Parameters:
-    PL: TPartsLibrary - the parts library the part is in
-    Idx: Integer - the part's index in it
-  Returns:
-    TPartItemArray - the objects of the part (its coils, poles and contacts; the whole device first when a symbol of it is drawn) with where each is placed in the design
+  TfrmMain.PlacePartPane  (procedure)
+  Parameters:  none
+  Notes:
+    alLeft panels line up by their Left: the Properties separator and panel go after everything else on the View ribbon, then the Part
+    separator and pane after them. Done with the aligning held off, so the four land in that order whichever of them were already shown.
   =========================================================================== }
-function TfrmMain.PartItemsOf(PL: TPartsLibrary; Idx: Integer): TPartItemArray;
-var
-  Objs: TObjectRefArray;
-  Placed: TPlacedObjectArray;
-  i, k, N: Integer;
-  Where: String;
-  WholeDrawn: Boolean;
+procedure TfrmMain.PlacePartPane;
 begin
-  SetLength(Result, 0);
-  Objs := PL.PlaceableObjects(PL.Parts[Idx].ID);
-  Placed := PlacedObjectsOf(FDesign, FPartCtx.UID, FPartCtx.Ref, FPartCtx.SymbolIds);
-  WholeDrawn := FPartCtx.ObjName = '';
-  for k := 0 to High(Placed) do
-    if Placed[k].ObjectName = '' then
-      WholeDrawn := True;
-  SetLength(Result, Length(Objs) + Ord(WholeDrawn));
-  N := 0;
-  if WholeDrawn then
-  begin
-    Result[0].Name := rsWholeDevice;
-    N := 1;
-  end;
-  for i := 0 to High(Objs) do
-  begin
-    Result[N + i].ObjectID := Objs[i].ID;
-    Result[N + i].Name := Objs[i].Name;
-    Result[N + i].Kind := Objs[i].Kind;
-    if SameText(Objs[i].Kind, 'Contact') then
-      Result[N + i].Form := PL.ContactForm(Objs[i].ID);
-  end;
-  for i := 0 to High(Result) do
-  begin
-    for k := 0 to High(Placed) do
-      if SameText(Placed[k].ObjectName, Result[i].Name) or ((Result[i].ObjectID = 0) and (Placed[k].ObjectName = '')) then
-      begin
-        Result[i].Placed := True;
-        Result[i].Sheet := Placed[k].Sheet;
-        Result[i].Line := Placed[k].Line;
-        Result[i].Obj := Placed[k].Obj;
-        Break;
-      end;
-    if Result[i].Placed then
+  FTabView.DisableAlign;
+  try
+    pnlPropsSep.Left := 5000;
+    plPropsProperties.Left := 5002;
+    if FPartSep <> nil then
     begin
-      if Result[i].Line > 0 then
-        Where := Format(rsPageLine, [Result[i].Sheet + 1, Result[i].Line])
-      else
-        Where := Format(rsPageOnly, [Result[i].Sheet + 1]);
-    end
-    else
-      Where := rsUnused;
-    Result[i].Text := Result[i].Name;
-    if Result[i].Form <> '' then
-      Result[i].Text := Result[i].Text + ' (' + Result[i].Form + ')';
-    Result[i].Text := Result[i].Text + '   ' + Where;
+      FPartSep.Left := 5004;
+      FPartFrame.Left := 5006;
+    end;
+  finally
+    FTabView.EnableAlign;
   end;
 end;
+
 
 { ===========================================================================
   TfrmMain.UpdatePartRibbon  (procedure)
+  Parameters:  none
   Notes:
     Shows the part of the selected symbol in the Part page (the part's name, the reference of the symbol, which object it draws). The page is there only while a symbol of a part is
     selected (the symbol on the cursor after Place is selected too). Another document, or the part's library not open: no part, no Part tab.
@@ -15261,11 +18064,8 @@ procedure TfrmMain.UpdatePartRibbon;
 var
   M: TDrawMethod;
   Doc: TDocument;
-  PL: TPartsLibrary;
-  Idx, i, Sel, q: Integer;
-  Known: Boolean;
 begin
-  if FDestroying or (FPartPage = nil) or FPartUpdating then
+  if FDestroying or (FRibbonContext = nil) or FPartUpdating then
     Exit;
   FPartUpdating := True;
   try
@@ -15293,133 +18093,51 @@ begin
       else
         FPartCtx.Valid := False;      { the Part page is there only while a symbol of a part is selected }
     end;
-    PL := frameLibraryPanel.PartsLibrary;
-    if FPartCtx.Valid and (PL <> nil) then
-      Idx := PL.FindPart(FPartCtx.UID)
-    else
-      Idx := -1;
-    FPartPage.TabVisible := FPartCtx.Valid;
-    pbRibbonDisplay.Invalidate;
-    if not FPartCtx.Valid then
-    begin
-      SetLength(FPartItems, 0);
-      FPartObjects.Items.Clear;
-      if SameText(RibbonTabTitle, rsPartRibbon) then
-        ShowRibbonTab(IfThen(FTabBeforeProps <> '', FTabBeforeProps, 'Home'));
-      Exit;
-    end;
-    FPartTitle.Caption := FPartCtx.Name + '   ' + FPartCtx.Ref;
-    FPartObjects.Items.Clear;
-    SetLength(FPartItems, 0);
-    if Idx >= 0 then
-    begin
-      FPartItems := PartItemsOf(PL, Idx);
-      Sel := -1;
-      for i := 0 to High(FPartItems) do
-      begin
-        FPartObjects.Items.Add(FPartItems[i].Text);
-        if SameText(FPartItems[i].Name, FPartCtx.ObjName) or ((FPartCtx.ObjName = '') and (FPartItems[i].ObjectID = 0)) then
-          Sel := i;
-      end;
-      FPartObjects.ItemIndex := Sel;
-    end;
-    FPartObjects.Enabled := Idx >= 0;
-    ShowChosenPartObject;
+    if FPartCtx.Valid and (FPartFrame = nil) then
+      BuildPartRibbon;
+    if FPartFrame = nil then Exit;
+    if FPartCtx.Valid then PlacePartPane;
+    FPartSep.Visible := FPartCtx.Valid;
+    FPartFrame.Visible := FPartCtx.Valid;
+    FPartFrame.LoadPart(FPartCtx);
   finally
     FPartUpdating := False;
   end;
 end;
 
-{ ===========================================================================
-  TfrmMain.ShowChosenPartObject  (procedure)
-  Notes:
-    The picture, the name and the button of the Part page follow the object chosen in its list: Goto when it is drawn somewhere, Place when it is not ([unused]).
-  =========================================================================== }
-procedure TfrmMain.ShowChosenPartObject;
-var
-  PL: TPartsLibrary;
-  Idx: Integer;
-  Xml: String;
-  It: TPartItem;
-begin
-  PL := frameLibraryPanel.PartsLibrary;
-  if PL <> nil then
-    Idx := PL.FindPart(FPartCtx.UID)
-  else
-    Idx := -1;
-  Xml := '';
-  if (Idx < 0) or (FPartObjects.ItemIndex < 0) or (FPartObjects.ItemIndex > High(FPartItems)) then
-  begin
-    FPartObjLabel.Caption := IfThen(Idx < 0, rsPartsLibraryNotOpen, '');
-    FPartGo.Enabled := False;
-    FPartGo.Caption := rsGoto;
-    FPartPicture.Clear;
-    FPartGlyph.Invalidate;
-    Exit;
-  end;
-  It := FPartItems[FPartObjects.ItemIndex];
-  if It.ObjectID = 0 then
-    Xml := PL.SymbolXml(PL.Parts[Idx].ID)
-  else
-    Xml := PL.ObjectSymbolXml(PL.Parts[Idx].ID, It.ObjectID, It.Form);
-  FPartPicture.SetXml(Xml, FPartCtx.Name);
-  FPartGlyph.Invalidate;
-  FPartObjLabel.Caption := It.Name;
-  if It.Kind <> '' then
-    FPartObjLabel.Caption := It.Name + '  (' + It.Kind + IfThen(It.Form <> '', ', ' + It.Form, '') + ')';
-  FPartGo.Enabled := It.Placed or (Xml <> '');
-  if It.Placed then
-  begin
-    FPartGo.Caption := rsGoto;
-    FPartGo.Hint := rsShowWhereItIs;
-  end
-  else
-  begin
-    FPartGo.Caption := rsPlace;
-    FPartGo.Hint := rsPutItOnThe;
-  end;
-end;
-
-procedure TfrmMain.PartObjectChange(Sender: TObject);
-begin
-  ShowChosenPartObject;
-end;
-
-procedure TfrmMain.PartGlyphPaint(Sender: TObject);
-begin
-  FPartPicture.Paint(FPartGlyph.Canvas, Rect(0, 0, FPartGlyph.Width, FPartGlyph.Height));
-end;
 
 { ===========================================================================
   TfrmMain.PartGoClick  (procedure)
+  Parameters:
+    Sender: TObject - Shared Go To or Place action
   Notes:
-    The button of the Part page. Goto: the sheet the object is on is shown and the symbol selected and brought into sight. Place: the symbol that shows the object is put on the
-    cursor, with the reference of the part (CB? while it is not numbered) and the object in its part data, to be put down on the sheet shown now (the person may go to another page first).
+    Run the Part pane command for the current object. Placed objects are shown on their sheet and unused
+    objects enter placement mode.
   =========================================================================== }
 procedure TfrmMain.PartGoClick(Sender: TObject);
 begin
   PartRibbonPress;
 end;
 
+{ ===========================================================================
+  TfrmMain.PartRibbonPress  (function)
+  Parameters:  none
+  Notes:
+    Navigate to an existing part object or start placing the selected unused object. Return the
+    operation result for the script and ribbon caller.
+  =========================================================================== }
 function TfrmMain.PartRibbonPress: String;
 var
   PL: TPartsLibrary;
-  Idx, Pick: Integer;
-  It: TPartItem;
+  Idx: Integer;
   Xml: String;
   Info: TPartCopy;
+  It: TPartItem;
 begin
-  Result := 'none';
-  Pick := FPartObjects.ItemIndex;
-  PL := frameLibraryPanel.PartsLibrary;
-  if (PL = nil) or (Pick < 0) or (Pick > High(FPartItems)) or (FView.Sheet = nil) then
-    Exit;
-  Idx := PL.FindPart(FPartCtx.UID);
-  if Idx < 0 then
-    Exit;
-  It := FPartItems[Pick];
-  if It.Placed then
+  Result := PartObjectSource(PL, Idx, Xml, Info);
+  if Result = 'goto' then
   begin
+    It := FPartFrame.Items[FPartFrame.SelectedIndex];
     if It.Sheet <> FView.SheetIndex then
     begin
       tcSheetTabs.TabIndex := It.Sheet;
@@ -15427,8 +18145,52 @@ begin
     end;
     FView.SelectObject(It.Obj, False);
     FView.ShowObject(It.Obj);
-    Exit('goto');
+  end
+  else if Result = 'ok' then
+  begin
+    Result := BeginPlacePart(PL, Idx, Xml, FPartCtx.Ref, Info);
+    if Result = 'placed' then
+    begin
+      FView.PlaceOnce;      { (an object of the part is one symbol: after it is put down the select tool comes back) }
+      FocusView;
+    end;
   end;
+end;
+
+{ ===========================================================================
+  TfrmMain.PartObjectSource  (function)
+  Parameters:
+    out PL: TPartsLibrary - the parts library of the part
+    out Idx: Integer - the part's index in it
+    out Xml: String - the symbol that shows the chosen object
+    out Info: TPartCopy - the part data the symbol is to carry (with the object, for an object of the part)
+  Returns:
+    String - ok (all set), goto (the chosen object is drawn already), blocked (a symbol is being edited), nosymbol, refused (the compatibility warning was answered No) or none
+  Notes:
+    What Place and Place on Clipboard of the Part pane both need: the chosen object of the part, the symbol that shows it and the part data.
+  =========================================================================== }
+function TfrmMain.PartObjectSource(out PL: TPartsLibrary; out Idx: Integer; out Xml: String; out Info: TPartCopy): String;
+var
+  Pick: Integer;
+  It: TPartItem;
+begin
+  Result := 'none';
+  PL := nil;
+  Idx := -1;
+  Xml := '';
+  Info := Default(TPartCopy);
+  if (FPartFrame = nil) or (not FPartCtx.Valid) or (FView.Sheet = nil) then
+    Exit;
+  Pick := FPartFrame.SelectedIndex;
+  PL := frameLibraryPanel.PartsLibraryFor(FPartCtx.UID);
+  if (PL = nil) or (Pick < 0) or (Pick > High(FPartFrame.Items)) then
+    Exit;
+  Idx := PL.FindPart(FPartCtx.UID);
+  if Idx < 0 then
+    Exit;
+  It := FPartFrame.Items[Pick];
+  if It.Placed then
+    Exit('goto');
   if FView.Sheet.Options.EditLibrary then
     Exit('blocked');
   if It.ObjectID = 0 then
@@ -15449,35 +18211,75 @@ begin
     Info.ObjectKind := It.Kind;
     Info.ObjectForm := It.Form;
   end;
-  Result := BeginPlacePart(PL, Idx, Xml, FPartCtx.Ref, Info);
-  if Result = 'placed' then
-    FocusView;
+  Result := 'ok';
 end;
 
+{ ===========================================================================
+  TfrmMain.PartRibbonCopy / PartCopyClick  (function, procedure)
+  Returns:
+    PartRibbonCopy: String - copied, or what PartObjectSource said (goto: nothing is copied)
+  Notes:
+    Place on Clipboard (the arrow of the Part pane's Place button, the ribbon context's PartCopy action): the symbol of the chosen unused object, with the part's reference
+    and the object in its part data, goes on the clipboard as a copy would put it, so the person can go to the sheet it belongs on and paste it there. Nothing is drawn
+    now and the tool does not change.
+  =========================================================================== }
+function TfrmMain.PartRibbonCopy: String;
+var
+  PL: TPartsLibrary;
+  Idx: Integer;
+  Xml: String;
+  Info: TPartCopy;
+  M: TDrawMethod;
+begin
+  Result := PartObjectSource(PL, Idx, Xml, Info);
+  if Result <> 'ok' then
+    Exit;      // (goto, blocked, nosymbol, refused, none: nothing to copy)
+  M := MakePartMethod(PL, Idx, Xml, FPartCtx.Ref, Info);
+  if M = nil then
+    Exit('nosymbol');
+  try
+    M.UpdateLayout;
+    if FView.CopyObjectToClipboard(M) then
+    begin
+      Result := 'copied';
+      sbMainBar.Panels[0].Text := Format(rsPartObjectOnClipboard, [M.GetRef + ' ' + FPartFrame.Items[FPartFrame.SelectedIndex].Name]);
+    end
+    else
+      Result := 'none';
+  finally
+    M.Free;
+  end;
+  UpdateRibbonState;      { (Paste is possible now) }
+end;
+
+procedure TfrmMain.PartCopyClick(Sender: TObject);
+begin
+  PartRibbonCopy;
+end;
+
+{ ===========================================================================
+  TfrmMain.PartRibbonPick  (procedure)
+  Parameters:
+    Index: Integer - Zero-based index in the part object selector
+  Notes:
+    Change the selected object in the Part pane if the pane already exists.
+  =========================================================================== }
 procedure TfrmMain.PartRibbonPick(Index: Integer);
 begin
-  if (Index >= 0) and (Index < FPartObjects.Items.Count) then
-  begin
-    FPartObjects.ItemIndex := Index;
-    ShowChosenPartObject;
-  end;
+  if FPartFrame <> nil then FPartFrame.Pick(Index);
 end;
 
 { ===========================================================================
   TfrmMain.PartRibbonState  (function)
-  Returns:
-    String - what the Part page shows now, for the self-test script
+  Parameters:  none
+  Notes:
+    Return the displayed part and action state for tests. Report an inactive pane without creating it
+    when it has never been shown.
   =========================================================================== }
 function TfrmMain.PartRibbonState: String;
-var
-  i: Integer;
-  L: String;
 begin
-  L := '';
-  for i := 0 to FPartObjects.Items.Count - 1 do
-    L := L + IfThen(i > 0, '|', '') + FPartObjects.Items[i];
-  Result := 'visible=' + IntToStr(Ord(FPartPage.TabVisible)) + ' title=[' + FPartTitle.Caption + '] object=[' + FPartObjLabel.Caption + '] button=[' + FPartGo.Caption +
-    '] enabled=' + IntToStr(Ord(FPartGo.Enabled)) + ' index=' + IntToStr(FPartObjects.ItemIndex) + ' glyph=' + IntToStr(Ord(FPartPicture.HasSymbol)) + ' items=[' + L + ']';
+  if FPartFrame <> nil then Exit(FPartFrame.State);
+  Result := 'visible=0 title=[] object=[] button=[' + rsGoto + '] enabled=0 dropdown=0 index=-1 glyph=0 items=[]';
 end;
 
 { ===========================================================================
@@ -15503,6 +18305,43 @@ end;
     String - what PlacePart returned
   Notes:
     For the self-test script: chooses the row, double clicks it (PlacePart) and clicks the sheet to put the part down.
+  =========================================================================== }
+{ the self-test script: chooses the row, starts a drag from it (what the mouse does) and drops it on the sheet at the point, through the sheet's drag handlers }
+{ ===========================================================================
+  TfrmMain.DropPartRow  (function)
+  Parameters:
+    Row: Integer - Parts list row to drag
+    Xmm: Double - Horizontal sheet position in millimetres
+    Ymm: Double - Vertical sheet position in millimetres
+  Notes:
+    Simulate dragging a library row to the sheet and return the drop result.
+  =========================================================================== }
+function TfrmMain.DropPartRow(Row: Integer; Xmm, Ymm: Double): String;
+var
+  Pt: TPoint;
+  Ok: Boolean;
+begin
+  frameLibraryPanel.SelectPartRow(Row);
+  if not frameLibraryPanel.StartPartsDrag then
+    Exit('nopart');
+  Pt := FView.DesignToScreen(DPoint(Xmm * UNITS_PER_MM, Ymm * UNITS_PER_MM));
+  Ok := False;
+  ViewPartDragOver(FView, frameLibraryPanel.lvParts, Pt.X, Pt.Y, dsDragMove, Ok);
+  if not Ok then
+    Exit('refused');
+  Result := DropPart(Pt.X, Pt.Y);
+  frameLibraryPanel.PartsDragEnd(nil, FView, Pt.X, Pt.Y);
+end;
+
+{ ===========================================================================
+  TfrmMain.PlacePartRow  (function)
+  Parameters:
+    Row: Integer - Parts list row to place
+    Xmm: Double - Horizontal sheet position in millimetres
+    Ymm: Double - Vertical sheet position in millimetres
+  Notes:
+    Select a library row and start placement. If placement succeeds, click the target point and return
+    the result.
   =========================================================================== }
 function TfrmMain.PlacePartRow(Row: Integer; Xmm, Ymm: Double): String;
 begin
@@ -15551,63 +18390,27 @@ end;
   TfrmMain.UpdateRibbonFromView  (procedure)
   Parameters:  none
   Notes:
-    Shows the current sheet's settings in the details panel of the ribbon: Show rulers, the
-    number of columns, the last row letter, Border and its margin (the counts only enabled with
-    rulers on, the margin only with a border), and the Snap button. With no document open the
-    panel is empty and disabled. Setting a control here does not write back to the sheet.
+    Synchronize the ruler, border and title block actions with the active sheet and refresh the dropdown
+    fields. Clear them when no sheet is open.
   =========================================================================== }
 procedure TfrmMain.UpdateRibbonFromView;
 var
-  Dot: TFormatSettings;
   D: TDetails;
-  Have: Boolean;
+  Style: TBlockStyle;
 begin
-  Dot := DefaultFormatSettings;
-  Dot.DecimalSeparator := '.';
-  Have := (FDesign <> nil) and (FView.Sheet <> nil);
-  FUpdatingRibbon := True;       // (setting a check box in code fires its OnClick: that must not write back to the sheet)
-  try
-    sbSheetDetails.Enabled := Have;
-    FDetailsDrop.cbSheetDetailsBorder.Enabled := Have;
-    sbExtendedInfo.Enabled := Have;
-    miExtendedInfo.Enabled := Have;
-    miShowRulers.Enabled := Have;
-    FDetailsDrop.cbSheetDetailsShowRuler.Enabled := Have;
-    if not Have then
-    begin
-      sbExtendedInfo.Down := False;
-      miExtendedInfo.Checked := false;
-      miShowRulers.Checked := False;
-      sbSheetDetails.Checked := False;
-      FDetailsDrop.cbSheetDetailsShowRuler.Checked := False;
-      FDetailsDrop.cbSheetDetailsBorder.Checked := False;
-      FDetailsDrop.edSheetDetailsCols.Text := '';
-      FDetailsDrop.edSheetDetailsRows.Text := '';
-      FDetailsDrop.edSheetDetailsMargin.Text := '';
-      FDetailsDrop.edSheetDetailsCols.Enabled := False;
-      FDetailsDrop.edSheetDetailsRows.Enabled := False;
-      FDetailsDrop.edSheetDetailsMargin.Enabled := False;
-      sbViewGridSnapTo.Down := False;
-      Exit;
-    end;
+  D := nil;
+  if (FDesign <> nil) and (FView.Sheet <> nil) then
     D := FView.Sheet.Details;
-    sbViewGridSnapTo.Down := (FView.Sheet.Snap.GridSnap = 1);
-    sbSheetDetails.Checked := D.HasRulers;
-    miShowRulers.Checked := D.HasRulers;
-    FDetailsDrop.cbSheetDetailsShowRuler.Checked := D.HasRulers;
-    FDetailsDrop.edSheetDetailsCols.Text := IntToStr(D.HorizRulerSize);
-    if (D.VertRulerSize >= 1) and (D.VertRulerSize <= 26) then
-      FDetailsDrop.edSheetDetailsRows.Text := Chr(Ord('A') + D.VertRulerSize - 1)
-    else
-      FDetailsDrop.edSheetDetailsRows.Text := '';
-    FDetailsDrop.cbSheetDetailsBorder.Checked := D.ShowBorder;
-    sbExtendedInfo.Down := D.ExtendedInfo;
-    miExtendedInfo.Checked := D.ExtendedInfo;
-    FDetailsDrop.edSheetDetailsMargin.Text := FormatFloat('0.##', D.BorderMargin / UNITS_PER_MM, Dot);
-    { the counts only matter with rulers on, the margin only with a border }
-    FDetailsDrop.edSheetDetailsCols.Enabled := D.HasRulers;
-    FDetailsDrop.edSheetDetailsRows.Enabled := D.HasRulers;
-    FDetailsDrop.edSheetDetailsMargin.Enabled := D.ShowBorder;
+  FUpdatingRibbon := True;
+  try
+    TRibbonContext.CheckCommand(miShowRulers, (D <> nil) and D.HasRulers);
+    TRibbonContext.CheckCommand(miExtendedInfo, (D <> nil) and D.IsVisible);
+    { Split buttons expose Checked separately from their LCL action link. }
+    sbSheetDetails.Checked := miShowRulers.Checked;
+    sbExtendedInfo.Checked := miExtendedInfo.Checked;
+    for Style := Low(TBlockStyle) to High(TBlockStyle) do
+      TRibbonContext.CheckCommand(pmBlockStyle.Items[Ord(Style)], (D <> nil) and (D.BlockStyle = Style));
+    FDetailsDrop.RefreshFields(D);
   finally
     FUpdatingRibbon := False;
   end;
@@ -15616,12 +18419,9 @@ end;
 { ===========================================================================
   TfrmMain.DetailFor  (function)
   Parameters:
-    Sender: TObject - the control
-  Returns:
-    TSheetDetail - the setting
+    Sender: TObject - Column count, last row or border margin editor
   Notes:
-    Which setting of the details panel a control stands for (the Show rulers box, the columns,
-    rows or margin entry, or the Border box).
+    Identify the sheet detail to validate when the user finishes editing a numeric field or row letter.
   =========================================================================== }
 function TfrmMain.DetailFor(Sender: TObject): TSheetDetail;
 begin
@@ -15629,14 +18429,8 @@ begin
     Result := sdCols
   else if Sender = FDetailsDrop.edSheetDetailsRows then
     Result := sdRows
-  else if Sender = FDetailsDrop.edSheetDetailsMargin then
-    Result := sdMargin
-  else if Sender = FDetailsDrop.cbSheetDetailsBorder then
-    Result := sdBorder
-  else if Sender = sbExtendedInfo then
-    Result := sdExtended
   else
-    Result := sdRulers;
+    Result := sdMargin;
 end;
 
 { one setting of the details panel is written to the current sheet, as one undo step, by the same rules as the
@@ -15675,18 +18469,34 @@ begin
     sdBorder: FView.BeginChange(rsBorder);
     sdMargin: FView.BeginChange(rsBorderMargin);
     sdExtended: FView.BeginChange(rsExtendedInformation);
+    sdStyle: FView.BeginChange(rsDetailsBlockStyle);
+    sdLayout: FView.BeginChange(rsEditBlockLayout);
   end;
   case What of
     sdExtended:
-      if D.ExtendedInfo <> sbExtendedInfo.Down then
       begin
-        D.ExtendedInfo := sbExtendedInfo.Down;
+        D.IsVisible := not D.IsVisible;
+        DidChange := True;
+      end;
+    sdStyle:
+      if (D.BlockStyle <> FPickedStyle) or not D.IsVisible then
+      begin
+        D.BlockStyle := FPickedStyle;
+        D.IsVisible := True;                            // (choosing a style shows the block)
+        DidChange := True;
+      end;
+    sdLayout:
+      if FPickedLayout <> nil then
+      begin
+        FDesign.SetCustomLayout(FPickedLayout);          // (the layout belongs to the document, every sheet that is Custom shows it)
+        D.Layout := FDesign.CustomLayout;
+        D.BlockStyle := bsCustom;
+        D.IsVisible := True;
         DidChange := True;
       end;
     sdRulers:
-      if D.HasRulers <> sbSheetDetails.Checked then
       begin
-        D.HasRulers := sbSheetDetails.Checked;
+        D.HasRulers := not D.HasRulers;
         DidChange := True;
       end;
     sdCols:
@@ -15721,9 +18531,8 @@ begin
           sbMainBar.Panels[0].Text := rsTheLastRowMustBe;
       end;
     sdBorder:
-      if D.ShowBorder <> FDetailsDrop.cbSheetDetailsBorder.Checked then
       begin
-        D.ShowBorder := FDetailsDrop.cbSheetDetailsBorder.Checked;
+        D.ShowBorder := not D.ShowBorder;
         DidChange := True;
       end;
     sdMargin:
@@ -15800,87 +18609,13 @@ end;
     Sender: TObject - the component that raised the event
   Notes:
     Event handler: the first time the window is shown the layout kept in the registry is applied
-    (ApplyLayout). It is not done in FormCreate because the form is scaled to the screen's
+    (AppSettings.RestoreWindow). It is not done in FormCreate because the form is scaled to the screen's
     resolution after that, which would change the pixels saved.
   =========================================================================== }
 procedure TfrmMain.FormShow(Sender: TObject);
 begin
   OnShow := nil;
-  ApplyLayout;
-end;
-
-{ ===========================================================================
-  TfrmMain.RememberLayout  (procedure)
-  Parameters:  none
-  Notes:
-    Puts into ProgramSettings where the main window is (its restored place and size when it is
-    maximized or minimized, and whether it is maximized) and the places of the two splitters:
-    the width of the library panel and the height of the symbol preview in it. SaveSettings then
-    keeps them in the registry.
-  =========================================================================== }
-procedure TfrmMain.RememberLayout;
-begin
-  with ProgramSettings do
-  begin
-    WinMaximized := WindowState = wsMaximized;
-    if WindowState = wsNormal then
-    begin
-      WinLeft := Left;
-      WinTop := Top;
-      WinWidth := Width;
-      WinHeight := Height;
-    end
-    else
-    begin
-      WinLeft := RestoredLeft;
-      WinTop := RestoredTop;
-      WinWidth := RestoredWidth;
-      WinHeight := RestoredHeight;
-    end;
-    SplitLeftWidth := pnlLeft.Width;
-    SplitPreviewHeight := frameLibraryPanel.pbPreview.Height;
-  end;
-end;
-
-{ ===========================================================================
-  TfrmMain.ApplyLayout  (procedure)
-  Parameters:  none
-  Notes:
-    Puts the main window and the two splitters where they were left (ProgramSettings, read by
-    LoadSettings). The window goes where it was only when its title bar is on a screen now
-    (FitSavedWindow), otherwise it keeps the designed place and the saved size; it is maximized
-    when it was. The splitters are kept to a sensible range: the library panel 100 pixels or
-    more and 300 less than the window's width, the preview 40 pixels or more and 100 less than
-    the panel's height. Nothing is changed when no layout was saved.
-  =========================================================================== }
-procedure TfrmMain.ApplyLayout;
-var
-  Works: array of TRect;
-  Fit: TRect;
-  i: Integer;
-begin
-  with ProgramSettings do
-  begin
-    if (WinWidth > 0) and (WinHeight > 0) then
-    begin
-      SetLength(Works, Screen.MonitorCount);
-      for i := 0 to Screen.MonitorCount - 1 do
-        Works[i] := Screen.Monitors[i].WorkareaRect;
-      if FitSavedWindow(Rect(WinLeft, WinTop, WinLeft + WinWidth, WinTop + WinHeight), Works, 800, 500, Fit) then
-      begin
-        Position := poDesigned;
-        SetBounds(Fit.Left, Fit.Top, Fit.Right - Fit.Left, Fit.Bottom - Fit.Top);
-      end
-      else
-        SetBounds(Left, Top, Fit.Right - Fit.Left, Fit.Bottom - Fit.Top);
-      if WinMaximized then
-        WindowState := wsMaximized;
-    end;
-    if SplitLeftWidth > 0 then
-      pnlLeft.Width := Max(100, Min(SplitLeftWidth, Max(100, ClientWidth - 300)));
-    if SplitPreviewHeight > 0 then
-      frameLibraryPanel.pbPreview.Height := Max(40, Min(SplitPreviewHeight, Max(40, pnlLeft.Height - 100)));
-  end;
+  AppSettings.RestoreWindow(Self, pnlLeft, frameLibraryPanel.pbPreview);
 end;
 
 { ===========================================================================
@@ -15892,21 +18627,53 @@ end;
     Event handler: asks about the unsaved changes of every document before the program closes;
     the close is cancelled if the user cancels for any of them.
   =========================================================================== }
+function TfrmMain.CloseQueryForScript: Boolean;
+begin
+  { what FormCloseQuery does before it asks about the designs (the question itself is left out: it would wait for an answer) }
+  FClosingProgram := True;
+  if FTableForm <> nil then
+    FTableForm.Hide;
+  Result := True;
+end;
+
+{ ===========================================================================
+  TfrmMain.FormCloseQuery  (procedure)
+  Parameters:
+    Sender: TObject - Main window receiving the close request
+    var CanClose: Boolean - Set to false if closing is cancelled
+  Notes:
+    Finish pending edits and check whether each open document can close before allowing the application
+    to exit.
+  =========================================================================== }
 procedure TfrmMain.FormCloseQuery(Sender: TObject; var CanClose: Boolean);
 var
   i: Integer;
 begin
+  FinishPendingEdit;      { (a value just typed in a ribbon box is stored first) }
   CanClose := True;
-  for i := FDocs.Count - 1 downto 0 do
-    if not ConfirmCloseDocument(i) then
+  FClosingProgram := True;
+  { (the settings are written once at the end, not by each step: hiding the table editor, the session, the window) }
+  AppSettings.Hold;
+  try
+    if FTableForm <> nil then
+      FTableForm.Hide;
+    for i := FDocs.Count - 1 downto 0 do
+      if CanClose and not ConfirmCloseDocument(i) then
+      begin
+        CanClose := False;
+        FClosingProgram := False;
+      end;
+    if CanClose then
     begin
-      CanClose := False;
-      Exit;
+      SaveSession;                // (the program is going: remember which designs were open)
+      AppSettings.RememberWindow(Self, pnlLeft.Width, frameLibraryPanel.pbPreview.Height);     // ... where the window and its splitters are
+      AppSettings.Theme := FTheme;                                                                // ... and the theme
+      { the last save of the run (once, for all of the above): what the panels do as the window is taken down (closing their libraries) is not kept }
+      AppSettings.SaveFinal;
     end;
-  SaveSession;                // (the program is going: remember which designs were open)
-  RememberLayout;             // ... where the window and its splitters are
-  ProgramSettings.DarkMode := FTheme = themeDark;
-  SaveSettings;               // ... and the theme
+  finally
+    AppSettings.Release;      { (closing called off: what was held is saved now) }
+  end;
 end;
 
 { ===========================================================================
@@ -15958,6 +18725,273 @@ begin
   finally
     frm.Free;
   end;
+end;
+
+{ ===========================================================================
+  TfrmMain.DoCheckNets  (procedure)
+  Parameters:
+    Sender: TObject - the menu item
+  Notes:
+    D2. Special > Check Nets: opens the window that lists the nets with a pin of a placed part and no attributes.
+  =========================================================================== }
+procedure TfrmMain.DoCheckNets(Sender: TObject);
+begin
+  NetCheckRun(False);
+end;
+
+{ ===========================================================================
+  TfrmMain.NetCheckRun  (function)
+  Parameters:
+    Silent: Boolean - True for no window (the self-test script)
+  Returns:
+    Integer - how many nets are not set
+  Notes:
+    Makes the list again for the current document and fills the window with it.
+  =========================================================================== }
+function TfrmMain.NetCheckRun(Silent: Boolean; All: Boolean): Integer;
+begin
+  Result := 0;
+  if FDesign = nil then
+    Exit;
+  FNetDoc := FDocs[FCurrent];
+  FNets := ListPartNets(FDesign, not All);
+  Result := Length(FNets);
+  if Silent then
+    Exit;
+  if FNetForm = nil then
+  begin
+    FNetForm := TfrmNetCheck.Create(Self);
+    FNetForm.OnNetChosen := @NetChosen;
+    FNetForm.OnRecheck := @NetRecheck;
+    FNetForm.OnCloseRequest := @NetCloseRequest;
+  end;
+  FNetForm.Fill(FNets);
+  if not FNetForm.Visible then
+  begin
+    FNetForm.Left := Left + 217;
+    FNetForm.Top := Top + 120;
+    FNetForm.Show;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.NetSelect  (function)
+  Parameters:
+    Index: Integer - the net's place in the list
+  Returns:
+    String - 'selected=<objects> sheet=<n>' (sheet 1-based), or 'none'
+  Notes:
+    Shows the net on the drawing: the sheet that has most of it is made current and its wires, labels, power symbols and the symbols with its pins are selected.
+  =========================================================================== }
+function TfrmMain.NetSelect(Index: Integer): String;
+var
+  Ids: TNetIdArray;
+  Sheet, i, At, N: Integer;
+  Obj: TDrawingObject;
+  First: Boolean;
+begin
+  Result := 'none';
+  if (FNetDoc = nil) or (Index < 0) or (Index >= Length(FNets)) then
+    Exit;
+  At := FDocs.IndexOf(FNetDoc);
+  if At < 0 then
+    Exit;
+  if At <> FCurrent then
+    ActivateDocument(At);
+  Ids := NetObjectsOnBestSheet(FNets[Index], Sheet);
+  if Sheet < 0 then
+    Exit;
+  FView.BeginTool(vtSelect);
+  if Sheet <> FView.SheetIndex then
+  begin
+    tcSheetTabs.TabIndex := Sheet;
+    SheetTabChange(tcSheetTabs);
+  end;
+  FView.ClearSelection;
+  N := 0;
+  First := True;
+  for i := 0 to FDesign.Sheets[Sheet].Drawing.Count - 1 do
+  begin
+    Obj := FDesign.Sheets[Sheet].Drawing[i];
+    if Obj.Id = 0 then
+      Continue;
+    if IndexInIds(Ids, Obj.Id) then
+    begin
+      if First then
+        FView.CenterOnPoint(Obj.PointA);
+      First := False;
+      FView.SelectObject(Obj, True);
+      Inc(N);
+    end;
+  end;
+  FView.Invalidate;
+  Result := Format('selected=%d sheet=%d', [N, Sheet + 1]);
+end;
+
+{ ===========================================================================
+  TfrmMain.NetSetScript  (function)
+  Parameters:
+    Index: Integer - the net's place in the list
+    const Signal, Voltage, Current: String - the entries ('' leaves one not set)
+  Returns:
+    String - what NetSelect says, then ' ' + the net's name; 'none' when the number is wrong
+  Notes:
+    The window's choice without the dialog: shows the net, then records the three entries as one undo step and makes the list again.
+  =========================================================================== }
+function TfrmMain.NetSetScript(Index: Integer; const Signal, Voltage, Current: String): String;
+var
+  A: TNetAttr;
+begin
+  Result := 'none';
+  if (Index < 0) or (Index >= Length(FNets)) then
+    Exit;
+  Result := NetSelect(Index) + ' ' + FNets[Index].Name;
+  A := GetNetAttr(FDesign.NetAttrs, FNets[Index].Name);
+  A.Signal := Signal;
+  A.HasVoltage := ParseNetNumber(Voltage, A.Voltage);
+  A.HasCurrent := ParseNetNumber(Current, A.Current);
+  FView.BeginChange(rsUndoNetAttrs);
+  SetNetAttr(FDesign.NetAttrs, A);
+  FView.CommitChange(True);
+  NetCheckRun(FNetForm = nil);
+end;
+
+{ the nets of the list, one 'NET <name>|<part pins>' line each, for the self-test }
+{ ===========================================================================
+  TfrmMain.NetCheckListText  (function)
+  Parameters:  none
+  Notes:
+    Format the checked nets, pin counts and reported problems for the test script.
+  =========================================================================== }
+function TfrmMain.NetCheckListText: String;
+var
+  i, j: Integer;
+begin
+  Result := '';
+  for i := 0 to High(FNets) do
+  begin
+    Result := Result + 'NET ' + FNets[i].Name + '|' + IntToStr(FNets[i].Pins) + '|' + IfThen(Length(FNets[i].Problems) > 0, 'conflict', IfThen(FNets[i].IsSet, 'ok', 'notset')) + '|' + FNets[i].PinSignal + '|';
+    for j := 0 to High(FNets[i].Problems) do
+      Result := Result + IfThen(j > 0, '; ', '') + FNets[i].Problems[j];
+    Result := Result + LineEnding;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.NetChosen  (procedure)
+  Parameters:
+    Sender: TObject - the window
+    Index: Integer - the net chosen
+  Notes:
+    Shows the net on the drawing and asks for its data (Net Attributes dialog). OK records them as one undo step (all three empty leaves the net not set); Cancel changes nothing.
+  =========================================================================== }
+procedure TfrmMain.NetChosen(Sender: TObject; Index: Integer);
+var
+  Dlg: TfrmNetAttr;
+  A: TNetAttr;
+begin
+  if (Index < 0) or (Index >= Length(FNets)) then
+    Exit;
+  NetSelect(Index);
+  Dlg := TfrmNetAttr.CreateFor(Self, GetNetAttr(FDesign.NetAttrs, FNets[Index].Name), FNets[Index].PinLines);
+  try
+    if Dlg.ShowModal = mrOK then
+    begin
+      A := Dlg.Attr;
+      FView.BeginChange(rsUndoNetAttrs);
+      SetNetAttr(FDesign.NetAttrs, A);
+      FView.CommitChange(True);
+    end;
+  finally
+    Dlg.Free;
+  end;
+  NetCheckRun(False);
+end;
+
+{ the attributes the design keeps, one 'NETATTR <name>|<signal>|<voltage>|<current>' line each (empty for one not set), for the self-test }
+{ ===========================================================================
+  TfrmMain.NetAttrsText  (function)
+  Parameters:  none
+  Notes:
+    Return the active design's net attributes as script output, or an empty string when no design is
+    open.
+  =========================================================================== }
+function TfrmMain.NetAttrsText: String;
+var
+  i: Integer;
+  A: TNetAttr;
+begin
+  Result := '';
+  if FDesign = nil then
+    Exit;
+  for i := 0 to High(FDesign.NetAttrs) do
+  begin
+    A := FDesign.NetAttrs[i];
+    Result := Result + 'NETATTR ' + A.Name + '|' + A.Signal + '|';
+    if A.HasVoltage then
+      Result := Result + FormatNetNumber(A.Voltage);
+    Result := Result + '|';
+    if A.HasCurrent then
+      Result := Result + FormatNetNumber(A.Current);
+    Result := Result + LineEnding;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmMain.PartsEditorState  (function)
+  Parameters:  none
+  Notes:
+    Report the current parts editor page, selected part and product target, or none if the editor is
+    inactive.
+  =========================================================================== }
+function TfrmMain.PartsEditorState: String;
+var
+  Ed: TfrPartsEditor;
+begin
+  Ed := PartsEditorOfCurrent;
+  if Ed = nil then
+    Exit('none');
+  Result := 'page=' + Ed.PageName + ' part=' + Ed.SelectedPartName + ' products=' + IntToStr(Ed.CurrentProdPartID);
+end;
+
+{ the Check Nets window: 'visible=<0|1> rows=<n> first=<name>' (for the self-test) }
+{ ===========================================================================
+  TfrmMain.NetWindowState  (function)
+  Parameters:  none
+  Notes:
+    Report the net window visibility, row count and first result without opening it.
+  =========================================================================== }
+function TfrmMain.NetWindowState: String;
+begin
+  if FNetForm = nil then
+    Exit('visible=0 rows=0 first=');
+  Result := Format('visible=%d rows=%d first=%s', [Ord(FNetForm.Visible), FNetForm.ItemCount, IfThen(FNetForm.ItemCount > 0, FNetForm.ItemText(0), '')]);
+end;
+
+{ ===========================================================================
+  TfrmMain.NetRecheck  (procedure)
+  Parameters:
+    Sender: TObject - Control requesting a new check
+  Notes:
+    Run the net checks again on request from the results window.
+  =========================================================================== }
+procedure TfrmMain.NetRecheck(Sender: TObject);
+begin
+  NetCheckRun(False);
+end;
+
+{ ===========================================================================
+  TfrmMain.NetCloseRequest  (procedure)
+  Parameters:
+    Sender: TObject - Window or control requesting closure
+  Notes:
+    Hide the net results window and release its association with the current document.
+  =========================================================================== }
+procedure TfrmMain.NetCloseRequest(Sender: TObject);
+begin
+  if FNetForm <> nil then
+    FNetForm.Hide;
+  FNetDoc := nil;
 end;
 
 end.

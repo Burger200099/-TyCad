@@ -10,13 +10,13 @@ unit Ffieldedit;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Fbase, UPartsDb;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, FDlgBase, UPartsDb;
 
 type
 
   { TfrmFieldEdit }
 
-  TfrmFieldEdit = class(TfrmBase)
+  TfrmFieldEdit = class(TfrmDialogBase)
     cbType: TComboBox;
     chRequired: TCheckBox;
     edDescription: TEdit;

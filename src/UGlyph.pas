@@ -22,6 +22,9 @@ function RenderSymbolGlyph(const Xml, AName: String; Size: Integer): String;
   Returns the number of sizes stored. }
 function RegenerateGlyphs(Lib: TPartsLibrary; PartID: Int64): Integer;
 
+{ Makes the glyphs of every part that has a symbol and no glyph yet (parts made by Add Starter Parts, by a script or by an older program have none). Returns how many parts got glyphs. }
+function MakeMissingGlyphs(Lib: TPartsLibrary): Integer;
+
 implementation
 
 { ===========================================================================
@@ -151,6 +154,17 @@ begin
   for i := 0 to High(Sizes) do
     Lib.SetGlyph(PartID, Sizes[i], Pngs[i]);
   Result := Length(Sizes);
+end;
+
+function MakeMissingGlyphs(Lib: TPartsLibrary): Integer;
+var
+  i: Integer;
+begin
+  Result := 0;
+  for i := 0 to Lib.PartCount - 1 do
+    if (Length(Lib.GlyphSizeList(Lib.Parts[i].ID)) = 0) and (Lib.SymbolXml(Lib.Parts[i].ID) <> '') then
+      if RegenerateGlyphs(Lib, Lib.Parts[i].ID) > 0 then
+        Inc(Result);
 end;
 
 end.

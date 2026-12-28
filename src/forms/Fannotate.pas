@@ -17,13 +17,13 @@ unit Fannotate;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Fbase, UAnnotate, USettings, consts;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, FDlgBase, UAnnotate, UAppSettings, consts;
 
 type
 
   { TfrmAnnotate }
 
-  TfrmAnnotate = class(TfrmBase)
+  TfrmAnnotate = class(TfrmDialogBase)
     btnPainter: TButton;
     cbAllSheets: TCheckBox;
     edMatch: TEdit;
@@ -161,12 +161,12 @@ begin
     edStart.Text := IntToStr(S.StartVal);
     rbAdd.Checked := S.Action = aaAdd;
     rbRemove.Checked := S.Action = aaRemove;
-    rbAll.Checked := ProgramSettings.AnnotateType = 0;
-    rbUnnum.Checked := ProgramSettings.AnnotateType = 1;
-    rbMatch.Checked := ProgramSettings.AnnotateType = 2;
+    rbAll.Checked := AppSettings.AnnotateType = 0;
+    rbUnnum.Checked := AppSettings.AnnotateType = 1;
+    rbMatch.Checked := AppSettings.AnnotateType = 2;
     rbDefault.Checked := S.Value = asDefault;
     rbStart.Checked := S.Value = asSpecified;
-    cbAllSheets.Checked := ProgramSettings.AnnotateAllSheets;
+    cbAllSheets.Checked := AppSettings.AnnotateAllSheets;
   finally
     FStarting := False;
   end;
@@ -211,8 +211,8 @@ end;
   =========================================================================== }
 procedure TfrmAnnotate.KeepInSettings;
 begin
-  ProgramSettings.AnnotateType := Ord(GetSetup.Reference);
-  ProgramSettings.AnnotateAllSheets := cbAllSheets.Checked;
+  AppSettings.AnnotateType := Ord(GetSetup.Reference);
+  AppSettings.AnnotateAllSheets := cbAllSheets.Checked;
 end;
 
 end.

@@ -1,39 +1,39 @@
 inherited frmPrint: TfrmPrint
-  Left = 1244
-  Height = 568
-  Top = 454
-  Width = 600
+  Left = 1152
+  Height = 622
+  Top = 218
+  Width = 650
   BorderIcons = [biSystemMenu]
   BorderStyle = bsSingle
   Caption = 'Print'
-  ClientHeight = 568
-  ClientWidth = 600
+  ClientHeight = 622
+  ClientWidth = 650
   Position = poOwnerFormCenter
   OnActivate = FormActivate
   OnCreate = FormCreate
   inherited pnlButtons: TPanel
     Height = 46
-    Top = 522
-    Width = 600
+    Top = 576
+    Width = 650
     ClientHeight = 42
-    ClientWidth = 596
-    TabOrder = 4
+    ClientWidth = 646
+    TabOrder = 5
     inherited btnOK: TButton
-      Left = 396
+      Left = 446
       Height = 26
       Top = 6
       Width = 82
       TabOrder = 0
     end
     inherited btnCancel: TButton
-      Left = 493
+      Left = 543
       Height = 26
       Top = 6
       Width = 82
       TabOrder = 1
     end
     inherited btnApply: TButton
-      Left = 297
+      Left = 347
       Height = 26
       Top = 6
       Width = 82
@@ -43,10 +43,10 @@ inherited frmPrint: TfrmPrint
     Left = 13
     Height = 106
     Top = 6
-    Width = 579
+    Width = 619
     Caption = 'Printer'
     ClientHeight = 86
-    ClientWidth = 575
+    ClientWidth = 615
     ParentFont = False
     TabOrder = 0
     object lbRange: TLabel
@@ -69,7 +69,7 @@ inherited frmPrint: TfrmPrint
       Height = 29
       Hint = 'The printer to print on'
       Top = 9
-      Width = 229
+      Width = 265
       Font.Height = -16
       ItemHeight = 21
       ParentFont = False
@@ -78,7 +78,7 @@ inherited frmPrint: TfrmPrint
       OnChange = PrinterListChange
     end
     object btnPrinterSetup: TButton
-      Left = 307
+      Left = 340
       Height = 31
       Hint = 'Change the settings of the printer'
       Top = 8
@@ -173,11 +173,11 @@ inherited frmPrint: TfrmPrint
   end
   object gbOptions: TGroupBox[4]
     Left = 13
-    Height = 160
+    Height = 232
     Top = 320
     Width = 288
     Caption = 'Options'
-    ClientHeight = 140
+    ClientHeight = 212
     ClientWidth = 284
     TabOrder = 3
     object cbBW: TCheckBox
@@ -207,12 +207,22 @@ inherited frmPrint: TfrmPrint
       TabOrder = 1
       OnClick = cbFitClick
     end
+    object cbCenter: TCheckBox
+      Left = 13
+      Height = 19
+      Hint = 'Put the sheet in the middle of the page instead of printing it from the corner (when it is smaller than the page)'
+      Top = 91
+      Width = 96
+      Caption = 'Center to page'
+      TabOrder = 5
+      OnClick = cbCenterClick
+    end
     object cbNoSymText: TCheckBox
       Left = 13
       Height = 19
       Hint = 'Leave the symbol text objects (the designer''s notes) off the printout'
-      Top = 62
-      Width = 200
+      Top = 116
+      Width = 146
       Caption = 'Do not print symbol text'
       TabOrder = 3
       OnClick = cbNoSymTextClick
@@ -221,8 +231,8 @@ inherited frmPrint: TfrmPrint
       Left = 13
       Height = 19
       Hint = 'Leave the text of the symbols'' properties (reference, name, values) off the printout'
-      Top = 82
-      Width = 250
+      Top = 141
+      Width = 180
       Caption = 'Do not print symbol properties'
       TabOrder = 4
       OnClick = cbNoSymFieldsClick
@@ -230,7 +240,7 @@ inherited frmPrint: TfrmPrint
     object lbPages: TLabel
       Left = 13
       Height = 33
-      Top = 104
+      Top = 163
       Width = 235
       AutoSize = False
       Caption = 'lbPages'
@@ -246,24 +256,46 @@ inherited frmPrint: TfrmPrint
       Text = '100'
       OnChange = OptionChanged
     end
+    object chCopies: TCheckBox
+      Left = 13
+      Height = 19
+      Hint = 'Print more than one copy of the pages'
+      Top = 66
+      Width = 83
+      Caption = 'Print &copies:'
+      TabOrder = 6
+      OnClick = CopiesChanged
+    end
+    object edCopies: TEdit
+      Left = 104
+      Height = 23
+      Hint = 'How many copies to print (1 to 999)'
+      Top = 64
+      Width = 56
+      Enabled = False
+      NumbersOnly = True
+      TabOrder = 7
+      Text = '1'
+      OnChange = CopiesChanged
+    end
   end
   object gbPreview: TGroupBox[5]
     Left = 312
     Height = 392
     Top = 120
-    Width = 280
+    Width = 320
     ClientHeight = 372
-    ClientWidth = 276
-    TabOrder = 5
+    ClientWidth = 316
+    TabOrder = 4
     object plPreview: TPanel
       Left = 8
       Height = 312
       Top = 0
-      Width = 260
+      Width = 304
       BevelInner = bvLowered
       BevelOuter = bvLowered
       ClientHeight = 312
-      ClientWidth = 260
+      ClientWidth = 304
       Color = clActiveBorder
       ParentBackground = False
       ParentColor = False
@@ -272,7 +304,8 @@ inherited frmPrint: TfrmPrint
         Left = 8
         Height = 292
         Top = 8
-        Width = 242
+        Width = 286
+        OnClick = pbFastPreviewClick
         OnPaint = FastPreviewPaint
       end
     end

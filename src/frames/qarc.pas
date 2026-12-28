@@ -24,11 +24,6 @@ type
     seWidth: TSpinEdit;
     procedure DrawWireTypeItems(Control: TWinControl; Index: Integer;
       ARect: TRect; State: TOwnerDrawState);
-    procedure FrameClick(Sender: TObject);
-  private
-
-  public
-
   end;
 
 implementation
@@ -36,26 +31,14 @@ implementation
 {$R *.lfm}
 
 { ===========================================================================
-  TfmArc.FrameClick  (procedure)
-  Parameters:
-    Sender: TObject - the component that raised the event
-  Notes:
-    TfmArc
-  =========================================================================== }
-procedure TfmArc.FrameClick(Sender: TObject);
-begin
-
-end;
-
-{ ===========================================================================
   TfmArc.DrawWireTypeItems  (procedure)
   Parameters:
-    Control: TWinControl
-    Index: Integer - zero-based index
-    ARect: TRect
-    State: TOwnerDrawState
+    Control: TWinControl - Line style combo box
+    Index: Integer - Style image index
+    ARect: TRect - Bounds of the list item
+    State: TOwnerDrawState - Drawing flags including selection state
   Notes:
-    TODO: describe.
+    Draw a line style sample in the arc style list using the appropriate selection colors.
   =========================================================================== }
 procedure TfmArc.DrawWireTypeItems(Control: TWinControl; Index: Integer;
   ARect: TRect; State: TOwnerDrawState);

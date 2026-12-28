@@ -8,7 +8,7 @@
     sbAllowResize    whether the symbol may be resized                    sym.canscale
     sbParameterList  split button: its left part switches "show the list of the symbol's parameters whenever a symbol is selected" on and off (Checked, AutoShow);
                      its arrow drops the list down once (TfrmSymbolPropList)
-  The buttons that stay down and the edit are bound to the properties by QPropFrame; the direction, the mirror and the list are told to the main window through the events below.
+  The property binder supplies the editors. Each frame owns its rotation, mirror and parameter actions.
 
   Licence: LGPL 2.1 or later, as the rest of this port. }
 unit qsymbols;
@@ -19,16 +19,17 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Menus, Buttons, StdCtrls, QPropbase, CSplitButton,
-  Fsharedctls, UDrawingObjects, FSymDDD;
+  ActnList, URibbonContext, Fsharedctls, UDrawingObjects, FSymDDD;
 
 type
   TSymbolGetEvent = function(Sender: TObject): TMethodArray of object;
   TSymbolChangeEvent = procedure(Sender: TObject; ABefore: Boolean) of object;
-  TSymbolDirEvent = procedure(Sender: TObject; ADir: Integer) of object;      // 0 up, 1 right, 2 down, 3 left (the order of the menu)
+  TSymbolValue = function(ATag: Integer; const AName: String): String of object;
+  TSymbolCommit = procedure(ATag: Integer; const AName, AValue: String) of object;
 
-  { TfmSymbols }
+  { TfmPropSymbols }
 
-  TfmSymbols = class(TfmPropertyBase)
+  TfmPropSymbols = class(TfmPropertyBase)
     edRef: TEdit;
     edSymbolText: TEdit;
     miMirror: TMenuItem;
@@ -43,7 +44,6 @@ type
     sbShowRef: TSpeedButton;
     sbShowPowerPins: TSpeedButton;
     sbParameterList: TSplitButton;
-    procedure FrameClick(Sender: TObject);
     procedure sbRotateSymbolClick(Sender: TObject);
     procedure ListBefore(Sender: TObject);
     procedure ListAfter(Sender: TObject);
@@ -53,15 +53,17 @@ type
     procedure DropParameters(AAnchor: TControl);
     procedure AutoShowClick(Sender: TObject);
   private
-    FOnRotate: TNotifyEvent;
-    FOnPickDirection: TSymbolDirEvent;
-    FOnMirror: TNotifyEvent;
+    FTagBase: Integer;
+    FRead: TSymbolValue;
+    FCommit: TSymbolCommit;
     FOnGetSymbol: TSymbolGetEvent;
     FOnParameterChange: TSymbolChangeEvent;
     FOnAutoShowChange: TNotifyEvent;
     FList: TfrmSymbolPropList;      // the parameter list dropped down by sbParameterList (made when first needed)
   public
     procedure AfterCreate; override;
+    procedure Connect(Context: TRibbonContext; TagBase: Integer; ReadValue: TSymbolValue;
+      Commit: TSymbolCommit);
     { drops the list of the parameters down (when it is not open, and there is a symbol to list) }
     procedure ShowParameters(AAnchor: TControl = nil);
     { whether the list is shown by itself when a symbol is selected: the checked state of the parameter button }
@@ -70,30 +72,34 @@ type
     property AutoShow: Boolean read GetAutoShow write SetAutoShow;
     { the parameter button was switched on or off by a click (the owner keeps the state for the next frame) }
     property OnAutoShowChange: TNotifyEvent read FOnAutoShowChange write FOnAutoShowChange;
-    { shows the symbol's direction in the menu and the hint of the rotate button (ADir: 0 up, 1 down, 2 left, 3 right as TinyCAD numbers them; AMirror) }
+    { Show the current direction and mirror state in the menu and button hint. }
     procedure ShowDirection(const ADirName: String; AMirror: Boolean);
-    { a click on the rotate button: the owner turns the symbol to the next direction }
-    property OnRotate: TNotifyEvent read FOnRotate write FOnRotate;
-    { a direction chosen in the menu (0 up, 1 right, 2 down, 3 left) }
-    property OnPickDirection: TSymbolDirEvent read FOnPickDirection write FOnPickDirection;
-    property OnMirror: TNotifyEvent read FOnMirror write FOnMirror;
     { the symbol whose parameters the list shows (the one being placed or the one selected); nil when there is none (the owner says why) }
     property OnGetSymbol: TSymbolGetEvent read FOnGetSymbol write FOnGetSymbol;
     { a parameter is about to change (ABefore) or has changed: the owner makes it an undo step }
     property OnParameterChange: TSymbolChangeEvent read FOnParameterChange write FOnParameterChange;
     { the drop-down list of the symbol's parameters (nil until it was first opened) }
     property ParameterList: TfrmSymbolPropList read FList;
+    procedure ControlsHidden(const AHidden: array of TControl); override;
   end;
 
 implementation
 
 
-uses UStrings;
+uses UStrings, UProps, consts;
 
 {$R *.lfm}
 
-{ TfmSymbols }
+{ TfmPropSymbols }
 
+{ ===========================================================================
+  MirrorWords  (function)
+  Parameters:
+    AMirror: Boolean - True when the symbol is mirrored
+  Notes:
+    Return the translated mirror indicator for the rotation hint, or an empty string for an unmirrored
+    symbol.
+  =========================================================================== }
 function MirrorWords(AMirror: Boolean): String;
 begin
   if AMirror then
@@ -103,12 +109,12 @@ begin
 end;
 
 { ===========================================================================
-  TfmSymbols.AfterCreate  (procedure)
+  TfmPropSymbols.AfterCreate  (procedure)
   Parameters:  none
   Notes:
     Gives the buttons the shared pictures (and shows their hints), attaches the menu items and the parameter list button to the frame's events (they have no handlers in the designer, so the form file stays as it was drawn).
   =========================================================================== }
-procedure TfmSymbols.AfterCreate;
+procedure TfmPropSymbols.AfterCreate;
 var
   i: Integer;
 begin
@@ -123,82 +129,119 @@ begin
     if (Components[i] is TControl) and (TControl(Components[i]).Hint <> '') then
       TControl(Components[i]).ShowHint := True;
   end;
-  miUp.Tag := 0;
-  miRight.Tag := 1;
-  miDown.Tag := 2;
-  miLeft.Tag := 3;
-  miUp.OnClick := @MenuDirectionClick;
-  miRight.OnClick := @MenuDirectionClick;
-  miDown.OnClick := @MenuDirectionClick;
-  miLeft.OnClick := @MenuDirectionClick;
-  miMirror.OnClick := @MenuMirrorClick;
-//  sbParameterList.OnClick := @ParametersClick;
-//  sbParameterList.OnDropDownClick := @ParametersClick;
 end;
 
 { ===========================================================================
-  TfmSymbols.FrameClick  (procedure)
+  TfmPropSymbols.Connect  (procedure)
   Parameters:
-    Sender: TObject
+    Context: TRibbonContext - Window context that registers the frame actions
+    TagBase: Integer - Property tag base identifying the tool or selection
+    ReadValue: TSymbolValue - Reads a named property from that target
+    Commit: TSymbolCommit - Applies a named property to that target
   Notes:
-    Nothing to do (kept: the designer's form file names it).
+    Bind rotation, direction, mirror and parameter actions to this frame. Keep the placement tool and
+    selection on separate property targets.
   =========================================================================== }
-procedure TfmSymbols.FrameClick(Sender: TObject);
+procedure TfmPropSymbols.Connect(Context: TRibbonContext; TagBase: Integer;
+  ReadValue: TSymbolValue; Commit: TSymbolCommit);
+
+  { ===========================================================================
+    TfmPropSymbols.Connect.BindItem  (procedure)
+    Parameters:
+      Item: TMenuItem - Menu item to connect
+      Direction: Integer - Clockwise direction index, ignored for Mirror
+      Handler: TNotifyEvent - Callback that applies the choice
+    Notes:
+      Create a frame-owned menu action. Direction choices use radio marks and Mirror remains an
+      independent toggle.
+    =========================================================================== }
+  procedure BindItem(Item: TMenuItem; Direction: Integer; Handler: TNotifyEvent);
+  var
+    A: TAction;
+  begin
+    Item.Tag := Direction;
+    Item.RadioItem := Item <> miMirror;
+    A := Context.NewFrameAction(Self, Item, Handler);
+    A.Caption := Item.Caption;
+    A.Hint := Item.Hint;
+    Item.Action := A;
+  end;
+
 begin
+  FTagBase := TagBase;
+  FRead := ReadValue;
+  FCommit := Commit;
+  Context.BindFrameButton(Self, sbRotateSymbol, @sbRotateSymbolClick);
+  Context.BindFrameButton(Self, sbParameterList, @AutoShowClick);
+  BindItem(miUp, 0, @MenuDirectionClick);
+  BindItem(miRight, 1, @MenuDirectionClick);
+  BindItem(miDown, 2, @MenuDirectionClick);
+  BindItem(miLeft, 3, @MenuDirectionClick);
+  BindItem(miMirror, 0, @MenuMirrorClick);
 end;
 
 { ===========================================================================
-  TfmSymbols.sbRotateSymbolClick  (procedure)
+  TfmPropSymbols.sbRotateSymbolClick  (procedure)
   Parameters:
-    Sender: TObject
+    Sender: TObject - Rotate action
   Notes:
-    A click on the rotate button turns the symbol on to the next direction: Up, Right, Down, Left (the owner does it, as it knows what the frame is editing).
+    Read the current symbol direction and advance one quarter turn clockwise, wrapping from Left to Up.
   =========================================================================== }
-procedure TfmSymbols.sbRotateSymbolClick(Sender: TObject);
+procedure TfmPropSymbols.sbRotateSymbolClick(Sender: TObject);
+var
+  Next: Integer;
 begin
-  if Assigned(FOnRotate) then
-    FOnRotate(Self);
+  Next := (ChoiceIndex(PropDirRotation, FRead(FTagBase, 'sym.dir')) + 1) mod ChoiceCount(PropDirRotation);
+  FCommit(FTagBase, 'sym.dir', ChoiceText(PropDirRotation, Next));
 end;
 
 { ===========================================================================
-  TfmSymbols.MenuDirectionClick  (procedure)
+  TfmPropSymbols.MenuDirectionClick  (procedure)
   Parameters:
-    Sender: TObject - the menu item (its Tag is the direction)
-  =========================================================================== }
-procedure TfmSymbols.MenuDirectionClick(Sender: TObject);
-begin
-  if Assigned(FOnPickDirection) then
-    FOnPickDirection(Self, (Sender as TMenuItem).Tag);
-end;
-
-{ ===========================================================================
-  TfmSymbols.MenuMirrorClick  (procedure)
-  Parameters:
-    Sender: TObject
+    Sender: TObject - Action whose tag identifies the clockwise direction
   Notes:
-    The Mirror item turns the mirroring over (the owner knows the state).
+    Translate the direction index into its property value and apply it to the tool or selection.
   =========================================================================== }
-procedure TfmSymbols.MenuMirrorClick(Sender: TObject);
+procedure TfmPropSymbols.MenuDirectionClick(Sender: TObject);
 begin
-  if Assigned(FOnMirror) then
-    FOnMirror(Self);
+  FCommit(FTagBase, 'sym.dir', ChoiceText(PropDirRotation, TComponent(Sender).Tag));
 end;
 
 { ===========================================================================
-  TfmSymbols.ParametersClick  (procedure)
+  TfmPropSymbols.MenuMirrorClick  (procedure)
+  Parameters:
+    Sender: TObject - Mirror action
+  Notes:
+    Invert the current mirror property on the symbol being placed or the selected symbols.
+  =========================================================================== }
+procedure TfmPropSymbols.MenuMirrorClick(Sender: TObject);
+begin
+  FCommit(FTagBase, 'sym.mirror', IntToStr(Ord(FRead(FTagBase, 'sym.mirror') <> '1')));
+end;
+
+{ ===========================================================================
+  TfmPropSymbols.ParametersClick  (procedure)
   Parameters:
     Sender: TObject
   Notes:
     Drops the parameter list (TfrmSymbolPropList) down below the button, for the symbols the owner names (OnGetSymbol: the selected ones, or the one being placed); a click while it is open closes it. The list is made here the
     first time, and its changes are passed on through OnParameterChange.
   =========================================================================== }
-procedure TfmSymbols.ParametersClick(Sender: TObject);
+procedure TfmPropSymbols.ParametersClick(Sender: TObject);
 begin
   DropParameters(sbParameterList);
 end;
 
 { the list drops from AAnchor (a button that is on the screen) }
-procedure TfmSymbols.DropParameters(AAnchor: TControl);
+{ ===========================================================================
+  TfmPropSymbols.DropParameters  (procedure)
+  Parameters:
+    AAnchor: TControl - Visible control below which to position the dropdown
+  Notes:
+    Open or close the parameter list at the supplied anchor. Create the list only when there are symbols
+    to display.
+  =========================================================================== }
+procedure TfmPropSymbols.DropParameters(AAnchor: TControl);
 var
   M: TMethodArray;
 begin
@@ -225,11 +268,14 @@ begin
 end;
 
 { ===========================================================================
-  TfmSymbols.ShowParameters  (procedure)
+  TfmPropSymbols.ShowParameters  (procedure)
+  Parameters:
+    AAnchor: TControl - Optional visible control under which the dropdown should open
   Notes:
-    Drops the parameter list down below the button unless it is open already or was closed a moment ago; nothing when there is no symbol to list.
+    Show the parameter list unless it is already open or has just closed. Use the frame's parameter
+    button when no other anchor is supplied.
   =========================================================================== }
-procedure TfmSymbols.ShowParameters(AAnchor: TControl);
+procedure TfmPropSymbols.ShowParameters(AAnchor: TControl);
 begin
   if (FList <> nil) and FList.Visible then
     Exit;
@@ -238,25 +284,40 @@ begin
   DropParameters(AAnchor);
 end;
 
-function TfmSymbols.GetAutoShow: Boolean;
+{ ===========================================================================
+  TfmPropSymbols.GetAutoShow  (function)
+  Parameters:  none
+  Notes:
+    Return whether selecting a symbol should open its parameter list automatically.
+  =========================================================================== }
+function TfmPropSymbols.GetAutoShow: Boolean;
 begin
   Result := sbParameterList.Checked;
 end;
 
-procedure TfmSymbols.SetAutoShow(AValue: Boolean);
+{ ===========================================================================
+  TfmPropSymbols.SetAutoShow  (procedure)
+  Parameters:
+    AValue: Boolean - True to enable automatic display
+  Notes:
+    Keep the parameter action and split button in sync without opening the list.
+  =========================================================================== }
+procedure TfmPropSymbols.SetAutoShow(AValue: Boolean);
 begin
+  TCustomAction(sbParameterList.Action).Checked := AValue;
   sbParameterList.Checked := AValue;
 end;
 
 { ===========================================================================
-  TfmSymbols.AutoShowClick  (procedure)
+  TfmPropSymbols.AutoShowClick  (procedure)
   Parameters:
-    Sender: TObject - the parameter button (it has turned Checked over already: AutoCheck)
+    Sender: TObject - the parameter action
   Notes:
     The left part of the parameter button: on, the list opens now and with every symbol selected from now on; off, the list closes and stays closed until the arrow is used.
   =========================================================================== }
-procedure TfmSymbols.AutoShowClick(Sender: TObject);
+procedure TfmPropSymbols.AutoShowClick(Sender: TObject);
 begin
+  AutoShow := not AutoShow;
   if Assigned(FOnAutoShowChange) then
     FOnAutoShowChange(Self);
   if sbParameterList.Checked then
@@ -265,39 +326,66 @@ begin
     FList.Close;
 end;
 
-procedure TfmSymbols.ListBefore(Sender: TObject);
+{ ===========================================================================
+  TfmPropSymbols.ListBefore  (procedure)
+  Parameters:
+    Sender: TObject - Parameter list starting the edit
+  Notes:
+    Notify the owner before a parameter edit so it can capture the undo state.
+  =========================================================================== }
+procedure TfmPropSymbols.ListBefore(Sender: TObject);
 begin
   if Assigned(FOnParameterChange) then
     FOnParameterChange(Self, True);
 end;
 
-procedure TfmSymbols.ListAfter(Sender: TObject);
+{ ===========================================================================
+  TfmPropSymbols.ListAfter  (procedure)
+  Parameters:
+    Sender: TObject - Parameter list that completed the edit
+  Notes:
+    Notify the owner after a parameter edit so it can finish the change and refresh the view.
+  =========================================================================== }
+procedure TfmPropSymbols.ListAfter(Sender: TObject);
 begin
   if Assigned(FOnParameterChange) then
     FOnParameterChange(Self, False);
 end;
 
 { ===========================================================================
-  TfmSymbols.ShowDirection  (procedure)
+  TfmPropSymbols.ShowDirection  (procedure)
   Parameters:
     const ADirName: String - Up, Down, Left or Right ('' when a mixed selection has no one direction)
     AMirror: Boolean - the symbol is mirrored
   Notes:
     Ticks the direction in the menu (as radio items), the Mirror item, and tells the direction in the hint of the rotate button.
   =========================================================================== }
-procedure TfmSymbols.ShowDirection(const ADirName: String; AMirror: Boolean);
+procedure TfmPropSymbols.ShowDirection(const ADirName: String; AMirror: Boolean);
 begin
-  miUp.RadioItem := True; miRight.RadioItem := True; miDown.RadioItem := True; miLeft.RadioItem := True;
-  miUp.Checked := ADirName = 'Up';
-  miRight.Checked := ADirName = 'Right';
-  miDown.Checked := ADirName = 'Down';
-  miLeft.Checked := ADirName = 'Left';
-  miMirror.Checked := AMirror;
-  miMirror.Caption := rsMirror2;
-  sbRotateSymbol.Hint := rsRotateSymbolUpRightDown;
+  TRibbonContext.CheckCommand(miUp, ADirName = 'Up');
+  TRibbonContext.CheckCommand(miRight, ADirName = 'Right');
+  TRibbonContext.CheckCommand(miDown, ADirName = 'Down');
+  TRibbonContext.CheckCommand(miLeft, ADirName = 'Left');
+  TRibbonContext.CheckCommand(miMirror, AMirror);
+  TCustomAction(miMirror.Action).Caption := rsMirror2;
+  TCustomAction(sbRotateSymbol.Action).Hint := rsRotateSymbolUpRightDown;
   if ADirName <> '' then
-    sbRotateSymbol.Hint := Format(rsNow, [sbRotateSymbol.Hint, ADirName, MirrorWords(AMirror)]);
+    TCustomAction(sbRotateSymbol.Action).Hint := Format(rsNow, [rsRotateSymbolUpRightDown, ADirName, MirrorWords(AMirror)]);
   sbRotateSymbol.ShowHint := True;
+end;
+
+{ ===========================================================================
+  TfmPropSymbols.ControlsHidden  (procedure)
+  Parameters:
+    const AHidden: array of TControl - Controls omitted for this selection
+  Notes:
+    Narrow the pane to the reference field when the symbol text editor is hidden.
+  =========================================================================== }
+procedure TfmPropSymbols.ControlsHidden(const AHidden: array of TControl);
+begin
+  inherited;
+  if not edSymbolText.Visible then
+    Self.Width := edRef.Left + edRef.Width + Scale96toForm(8);
 end;
 
 end.

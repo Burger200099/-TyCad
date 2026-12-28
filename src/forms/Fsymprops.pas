@@ -13,7 +13,7 @@ unit Fsymprops;
 interface
 
 uses
-  Classes, SysUtils, Math, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, ComCtrls, Grids, Fbase, ULibrary, USymbols, USymEdit;
+  Classes, SysUtils, Math, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, ComCtrls, Grids, FDlgBase, ULibrary, USymbols, USymEdit;
 
 const
   SPICE_MODEL = '$$SPICE';
@@ -28,7 +28,7 @@ type
 
   { TfrmSymbolProps }
 
-  TfrmSymbolProps = class(TfrmBase)
+  TfrmSymbolProps = class(TfrmDialogBase)
     btnAddField: TButton;
     btnAddName: TButton;
     btnDeleteField: TButton;

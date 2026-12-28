@@ -13,29 +13,45 @@ unit Fercopts;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Fbase, UErc, USettings, consts;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
+  CheckLst, FDlgBase, UErc, UAppSettings, consts;
+
+const
+
+    //DesignErrors
+  deDupRef     = 0;
+  deUnConnect  = 1;
+  deNoConnect  = 2;
+  deUnassigned = 3;
+  //DesignWarnings
+  dwPower       = 0;
+  dwOutputPower = 1;
+  dwOutput      = 2;
+  dwNoOutput    = 3;
+  dwUnConnected = 4;
+  dwMultiple    = 5;
+  dwNonCase     = 6;
 
 type
 
   { TfrmErcOptions }
 
-  TfrmErcOptions = class(TfrmBase)
-    cbDupRef: TCheckBox;
-    cbNoConnect: TCheckBox;
-    cbNonCase: TCheckBox;
-    cbNoOutput: TCheckBox;
-    cbMultiple: TCheckBox;
-    cbOutput: TCheckBox;
-    cbOutputPwr: TCheckBox;
-    cbPower: TCheckBox;
-    cbUnassigned: TCheckBox;
-    cbUnConnect: TCheckBox;
-    cbUnConnected: TCheckBox;
+  TfrmErcOptions = class(TfrmDialogBase)
+    clbWarnings: TCheckListBox;
+    clbErrors: TCheckListBox;
     gbErrors: TGroupBox;
     gbWarnings: TGroupBox;
+    gbParts: TGroupBox;
+    cbPartCheck: TCheckBox;
+    cbOversized: TCheckBox;
+    cbbUnresolved: TComboBox;
+    lbUnresolved: TLabel;
     procedure FormCreate(Sender: TObject);
+    procedure gbWarningsClick(Sender: TObject);
   private
     procedure ErcActivate(Sender: TObject);
+    procedure PartCheckClick(Sender: TObject);
+    procedure UpdatePartControls;
   public
     { start with the choices kept in the program settings }
     procedure LoadFromSettings;
@@ -66,6 +82,20 @@ procedure TfrmErcOptions.FormCreate(Sender: TObject);
 begin
   OnActivate := @ErcActivate;
   btnOK.Caption := rsCheck;
+  cbPartCheck.OnClick := @PartCheckClick;
+  gbParts.Caption := rsPartsFromALibrary;
+  cbPartCheck.Caption := rsCheckChosenProducts;
+  lbUnresolved.Caption := rsNoProductChosen;
+  cbOversized.Caption := rsReportOversized;
+  cbbUnresolved.Items.Clear;
+  cbbUnresolved.Items.Add(rsNotReported);
+  cbbUnresolved.Items.Add(rsWarningWord);
+  cbbUnresolved.Items.Add(rsErrorWord);
+end;
+
+procedure TfrmErcOptions.gbWarningsClick(Sender: TObject);
+begin
+
 end;
 
 { ===========================================================================
@@ -87,20 +117,23 @@ end;
     const O: TErcOptions - the checks to show as on
   Notes:
     CDlgERCBox::OnInitDialog: copies the choices into the check boxes.
+      DesignErrors = (deDupRef, deUnConnect, deNoConnect, deUnassigned);
+      DesignWarnings = (dwPower, dwOutputPower, dwOutput, dwUnConnected, dwMultiple, dwNonCase);
+
   =========================================================================== }
 procedure TfrmErcOptions.SetOptions(const O: TErcOptions);
 begin
-  cbDupRef.Checked := O.DupRef;
-  cbUnConnect.Checked := O.UnConnect;
-  cbNoConnect.Checked := O.NoConnect;
-  cbPower.Checked := O.Power;
-  cbOutputPwr.Checked := O.OutputPwr;
-  cbOutput.Checked := O.Output;
-  cbNoOutput.Checked := O.NoOutput;
-  cbUnConnected.Checked := O.UnConnected;
-  cbMultiple.Checked := O.MultipleNetNames;
-  cbNonCase.Checked := O.NonCaseDistinctNetNames;
-  cbUnassigned.Checked := O.UnAssignedRefDes;
+  clbErrors.Checked[deDupRef] := o.DupRef;
+  clbErrors.Checked[deUnConnect] := O.UnConnect;
+  clbErrors.Checked[deNoConnect] := O.NoConnect;
+  clbWarnings.Checked[dwPower] := O.Power;
+  clbWarnings.Checked[dwOutputPower] := O.OutputPwr;
+  clbWarnings.Checked[dwOutput] := O.Output;
+  clbWarnings.Checked[dwNoOutput] := O.NoOutput;
+  clbWarnings.Checked[dwUnConnected] := O.UnConnected;
+  clbWarnings.Checked[dwMultiple] := O.MultipleNetNames;
+  clbWarnings.Checked[dwNonCase] := O.NonCaseDistinctNetNames;
+  clbErrors.Checked[deUnassigned] := O.UnAssignedRefDes;
 end;
 
 { ===========================================================================
@@ -113,17 +146,17 @@ end;
   =========================================================================== }
 function TfrmErcOptions.Options: TErcOptions;
 begin
-  Result.DupRef := cbDupRef.Checked;
-  Result.UnConnect := cbUnConnect.Checked;
-  Result.NoConnect := cbNoConnect.Checked;
-  Result.Power := cbPower.Checked;
-  Result.OutputPwr := cbOutputPwr.Checked;
-  Result.Output := cbOutput.Checked;
-  Result.NoOutput := cbNoOutput.Checked;
-  Result.UnConnected := cbUnConnected.Checked;
-  Result.MultipleNetNames := cbMultiple.Checked;
-  Result.NonCaseDistinctNetNames := cbNonCase.Checked;
-  Result.UnAssignedRefDes := cbUnassigned.Checked;
+  Result.DupRef := clbErrors.Checked[deDupRef];
+  Result.UnConnect := clbErrors.Checked[deUnConnect];
+  Result.NoConnect := clbErrors.Checked[deNoConnect];
+  Result.Power := clbWarnings.Checked[dwPower];
+  Result.OutputPwr := clbWarnings.Checked[dwOutputPower];
+  Result.Output := clbWarnings.Checked[dwOutput];
+  Result.NoOutput := clbWarnings.Checked[dwNoOutput];
+  result.UnConnected := clbWarnings.Checked[dwUnConnected];
+  Result.MultipleNetNames := clbWarnings.Checked[dwMultiple];
+  Result.NonCaseDistinctNetNames := clbWarnings.Checked[dwNonCase];
+  Result.UnAssignedRefDes :=  clbErrors.Checked[deUnassigned];
 end;
 
 { ===========================================================================
@@ -135,7 +168,11 @@ end;
   =========================================================================== }
 procedure TfrmErcOptions.LoadFromSettings;
 begin
-  SetOptions(ErcOptionsFromWord(Word(ProgramSettings.ErcWord)));
+  SetOptions(ErcOptionsFromWord(Word(AppSettings.ErcWord)));
+  cbPartCheck.Checked := AppSettings.PartCheck;
+  cbbUnresolved.ItemIndex := AppSettings.PartCheckUnresolved;
+  cbOversized.Checked := AppSettings.PartCheckOversized;
+  UpdatePartControls;
 end;
 
 { ===========================================================================
@@ -146,7 +183,28 @@ end;
   =========================================================================== }
 procedure TfrmErcOptions.KeepInSettings;
 begin
-  ProgramSettings.ErcWord := ErcOptionsToWord(Options);
+  AppSettings.ErcWord := ErcOptionsToWord(Options);
+  AppSettings.PartCheck := cbPartCheck.Checked;
+  if cbbUnresolved.ItemIndex >= 0 then
+    AppSettings.PartCheckUnresolved := cbbUnresolved.ItemIndex;
+  AppSettings.PartCheckOversized := cbOversized.Checked;
+end;
+
+{ ===========================================================================
+  TfrmErcOptions.UpdatePartControls  (procedure)
+  Notes:
+    The two choices about the parts are dimmed while the parts check is off.
+  =========================================================================== }
+procedure TfrmErcOptions.UpdatePartControls;
+begin
+  lbUnresolved.Enabled := cbPartCheck.Checked;
+  cbbUnresolved.Enabled := cbPartCheck.Checked;
+  cbOversized.Enabled := cbPartCheck.Checked;
+end;
+
+procedure TfrmErcOptions.PartCheckClick(Sender: TObject);
+begin
+  UpdatePartControls;
 end;
 
 end.

@@ -33,8 +33,14 @@ type
     xLadder = 150,   // not in TinyCAD: the schematic version's ladder rails (tag LADDER)
     xMeasure = 151,  // A-to-B ruler (tag MEASURE)
     xCloud = 152,    // revision-cloud rectangle (tag CLOUD)
+    xTable = 156,    // a table of text cells, edited in a spreadsheet-like window (tag TABLE)
+    xArrow = 155,    // a line with an arrow head at B (tag ARROW; a TDrawLine)
     xRungGrid = 154, // the sheet's rung number grid: the hidden spreadsheet whose first column holds the rung numbers (tag RUNGS)
     xRefText = 153,  // text linked to another object, e.g. its ladder line number (tag XREF)
+    xEnclCover = 157, // an enclosure cover with its penetrations (tag ENCLCOVER, UEnclosure)
+    xSubpanel = 158,  // J64: an enclosure's subpanel, the plate inside (tag SUBPANEL, USubpanel)
+    xDinRail = 159,   // J64: a length of DIN rail on a panel layout (tag DINRAIL, USubpanel)
+    xTermStrip = 160, // J67: terminal blocks on a DIN rail (tag TBSTRIP, UTermStrip)
     xNULL = 255
   );
 

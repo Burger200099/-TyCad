@@ -16,13 +16,13 @@ unit FDropDownBase;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, LCLType, Types;
+  Classes, SysUtils, Forms, Controls, Graphics, LCLType, Types, FTyBase;
 
 type
 
   { TfrmDropDownBase }
 
-  TfrmDropDownBase = class(TForm)
+  TfrmDropDownBase = class(TfrmBase)
   private
     FClosedAt: QWord;               // when it was last hidden (GetTickCount64)
     FKeepOpen: Integer;             // above 0: do not close when the form is deactivated

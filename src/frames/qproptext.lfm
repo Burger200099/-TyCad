@@ -28,13 +28,14 @@ inherited fmPropText: TfmPropText
     ClientHeight = 99
     ClientWidth = 270
     TabOrder = 1
-    object edText: TEdit
+    object edText: TMemo
       Left = 5
-      Height = 23
-      Top = 8
+      Height = 28
+      Top = 4
       Width = 259
+      ScrollBars = ssAutoVertical
       TabOrder = 0
-      Text = 'edText'
+      WantTabs = True
     end
     object lbDirection: TLabel
       Left = 5
@@ -61,7 +62,6 @@ inherited fmPropText: TfmPropText
       Style = csOwnerDrawFixed
       TabOrder = 1
       Text = 'Right'
-      OnChange = cbTextDirectionChange
       OnDrawItem = cbTextDirectionDrawItem
     end
     object lbType: TLabel
@@ -164,7 +164,6 @@ inherited fmPropText: TfmPropText
       Images = frmSharedControls.ilFontGlyphs
       ImageIndex = 2
       ImageWidth = 24
-      OnClick = sbBoldClick
     end
     object sbItalic: TSpeedButton
       Left = 112

@@ -15,7 +15,7 @@ unit Fpreview;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Math, LCLType, UDesign, UPrint, UPrintRun;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Math, LCLType, UDesign, UPrint, UPrintRun, FTyBase;
 
 const
   PREVIEW_ZOOM_STEPS = 3;            // Zoom In goes this many steps above the whole page
@@ -25,7 +25,7 @@ type
 
   { TfrmPreview }
 
-  TfrmPreview = class(TForm)
+  TfrmPreview = class(TfrmBase)
     btnClose: TButton;
     btnNext: TButton;
     btnPrev: TButton;
@@ -278,7 +278,7 @@ begin
     Result.Canvas.Brush.Color := clWhite;
     Result.Canvas.Brush.Style := bsSolid;
     Result.Canvas.FillRect(0, 0, W, H);
-    RenderPrintPage(FDesign, FActive, FLayout, FSink.Device, PageNo, Result.Canvas, W, H, FOpt.BlackWhite, FFactor, FOpt.NoSymbolText, FOpt.NoSymbolFields);
+    RenderPrintPage(FDesign, FActive, FLayout, FSink.Device, PageNo, Result.Canvas, W, H, FOpt.BlackWhite, FFactor, FOpt.NoSymbolText, FOpt.NoSymbolFields, FOpt.Center);
     FCache[PageNo] := Result;
   end;
   Result := FCache[PageNo];

@@ -13,6 +13,11 @@ object frmExportImage: TfrmExportImage
   OnCreate = FormCreate
   Position = poOwnerFormCenter
   LCLVersion = '3.0.0.3'
+  inherited pnlButtons: TPanel
+    inherited btnOK: TButton
+      Default = True
+    end
+  end
   object lblWhat: TLabel
     Left = 16
     Height = 20

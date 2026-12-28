@@ -11,9 +11,9 @@ uses
 
 type
 
-  { TfmMeasure }
+  { TfmPropMeasure }
 
-  TfmMeasure = class(TfmPropertyBase)
+  TfmPropMeasure = class(TfmPropertyBase)
     cbFont: TFontNameCombo;
     cbLineColor: TColorButton;
     cbFontSize: TComboBox;
@@ -42,12 +42,12 @@ implementation
 {$R *.lfm}
 
 { ===========================================================================
-  TfmMeasure.AfterCreate  (procedure)
+  TfmPropMeasure.AfterCreate  (procedure)
   Parameters:  none
   Notes:
     TODO: describe.
   =========================================================================== }
-procedure TfmMeasure.AfterCreate;
+procedure TfmPropMeasure.AfterCreate;
 begin
   lbCaption.Visible := false;
 end;

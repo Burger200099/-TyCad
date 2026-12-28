@@ -11,7 +11,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, QPropFrame,
-  QPropWire, QPropText, QPropWireLabel, QPropNote, QRectCircle, QPolygon, QArc, QBus, QCloudNote, QPowerSym, QMeasure, QLadder, QRungs, qsymbols, QPin;      // the frames; a new one is added here
+  QPropWire, QPropText, QPropWireLabel, QPropNote, QRectCircle, QPolygon, QArc, QBus, QCloudNote, QPowerSym, QMeasure, QPropTable, QLadder, QRungs, qsymbols, QPin, QPropPart, QStencil, QDRProp, QRefText;      // the frames; a new one is added here
 
 procedure RegisterAllPropFrames;
 
@@ -39,30 +39,40 @@ const
   PowerLinks: array[0..2] of String = ('cbTextDirection=power.type', 'edText=text', 'sbOrientation=dir');
   MeasureLinks: array[0..8] of String = ('cbFont=font.face', 'cbFontSize=font.height', 'sbBold=font.bold', 'sbItalic=font.italic', 'cbFontColor=font.color', 'cbLineColor=line.color',
     'seLineWidth=line.width', 'cbUnits=measure.unit', 'cbGrads=measure.ticks');
-  LadderLinks: array[0..8] of String = ('cbFont=font.face', 'cbFontSize=font.height', 'sbBold=font.bold', 'sbItalic=font.italic', 'cbFontColor=font.color', 'cbLineColor=line.color',
-    'seLineWidth=line.width', 'edLeft=ladder.left', 'edRight=ladder.right');
+  StencilLinks: array[0..1] of String = ('tbTransparency=stencil.transparency:lbTransparency', 'chLocked=stencil.locked');
+  RefTextLinks: array[0..8] of String = ('cbFont=font.face', 'cbFontSize=font.height', 'sbBold=font.bold', 'sbItalic=font.italic', 'cbFontColor=font.color',
+    'cbMode=xref.mode:lbMode', 'seTarget=xref.target:lbTarget', 'edPrefix=xref.prefix:lbPrefix', 'edSuffix=xref.suffix:lbSuffix');
+  DinRailLinks: array[0..3] of String = ('cbProfile=dinrail.profile:lbProfile', 'fseLength=dinrail.length:lbLength', 'chVertical=dinrail.vertical', 'chSlotted=dinrail.slotted');
+  LadderLinks: array[0..9] of String = ('cbFont=font.face', 'cbFontSize=font.height', 'sbBold=font.bold', 'sbItalic=font.italic', 'cbFontColor=font.color', 'cbLineColor=line.color',
+    'seLineWidth=line.width', 'edLeft=ladder.left', 'edRight=ladder.right', 'cbBottomBusText=ladder.bottom');
   RungLinks: array[0..10] of String = ('cbFont=font.face', 'cbFontSize=font.height', 'sbBold=font.bold', 'sbItalic=font.italic', 'cbFontColor=font.color', 'seRows=rungs.rows',
     'seStart=rungs.start', 'fseMargin=rungs.margin', 'cbPages=rungs.pages', 'cbContinue=rungs.continue', 'cbShowHeight=rungs.showheight'); 
   SymbolLinks: array[0..6] of String = ('edRef=sym.ref', 'edSymbolText=symtext.text', 'sbShowRef=sym.showref', 'sbShowPowerPins=sym.showpower', 'sbAllowResize=sym.canscale', 'sbRotateSymbol=', 'sbParameterList=');
+  PartLinks: array[0..9] of String = ('edMfr=sym.mfr:lbMfr', 'edModel=sym.model:lbModel', 'edRef=sym.ref', 'edSymbolText=symtext.text', 'sbShowRef=sym.showref', 'sbShowPowerPins=sym.showpower', 'sbAllowResize=sym.canscale', 'sbRotateSymbol=', 'sbParameterList=', 'btnChooseProduct=');
 begin
   RegisterPropFrame('wire', TfmPropRibbonWire, WireLinks);
-  RegisterPropFrame('bus', TfmBus, BusLinks);
+  RegisterPropFrame('bus', TfmPropBus, BusLinks);
   RegisterPropFrame('line', TfmPropRibbonWire, WireLinks);
-  RegisterPropFrame('rect', TfmRectCircle, RectLinks);
-  RegisterPropFrame('circle', TfmRectCircle, RectLinks);
-  RegisterPropFrame('polygon', TfmPolygon, PolyLinks);
+  RegisterPropFrame('rect', TfmPropRectCircle, RectLinks);
+  RegisterPropFrame('circle', TfmPropRectCircle, RectLinks);
+  RegisterPropFrame('polygon', TfmPropPolygon, PolyLinks);
   RegisterPropFrame('arc', TfmArc, ArcLinks);
-  RegisterPropFrame('cloud', TfmCloudRect, CloudLinks);
+  RegisterPropFrame('cloud', TfmPropCloudRect, CloudLinks);
   RegisterPropFrame('text', TfmPropText, TextLinks);
   RegisterPropFrame('label', TfmPropWireLabel, TextLinks);
+  RegisterPropFrame('table', TfmPropTable, TextLinks);
   RegisterPropFrame('note', TfmPropNote, NoteLinks);
-  RegisterPropFrame('power', TfmPower, PowerLinks);
-  RegisterPropFrame('measure', TfmMeasure, MeasureLinks);
-  RegisterPropFrame('ladder', TfmLadder, LadderLinks);
-  RegisterPropFrame('runggrid', TfmRungs, RungLinks);
-  RegisterPropFrame('method', TfmSymbols, SymbolLinks);
-  RegisterPropFrame('symboltext', TfmSymbols, SymbolLinks);
-  RegisterPropFrame('pin', TfmPin);      // (its editors are all named after their properties)
+  RegisterPropFrame('power', TfmPropPower, PowerLinks);
+  RegisterPropFrame('measure', TfmPropMeasure, MeasureLinks);
+  RegisterPropFrame('stencil', TfmPropStencil, StencilLinks);
+  RegisterPropFrame('dinrail', TfmPropDinRail, DinRailLinks);
+  RegisterPropFrame('reftext', TfmPropRefText, RefTextLinks);
+  RegisterPropFrame('ladder', TfmPropLadder, LadderLinks);
+  RegisterPropFrame('runggrid', TfmPropRungs, RungLinks);
+  RegisterPropFrame('method', TfmPropSymbols, SymbolLinks);
+  RegisterPropFrame('symboltext', TfmPropSymbols, SymbolLinks);
+  RegisterPropFrame('part', TfmPropPart, PartLinks);
+  RegisterPropFrame('pin', TfmPropPin);      // (its editors are all named after their properties)
 end;
 
 end.

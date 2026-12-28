@@ -23,11 +23,57 @@ uses
   Classes, SysUtils, Types, ctypes, sqlite3dyn, ULibrary, UPartData, UPartsSchema;
 
 const
-  PARTS_SCHEMA_CURRENT = 2;      // the schema version this program knows (docs/parts_upgrade.py CURRENT: keep both in step)
+  PARTS_SCHEMA_CURRENT = 5;      // the schema version this program knows (docs/parts_upgrade.py CURRENT: keep both in step)
   { PARTS_SCHEMA_STEPS[v - 1] is the SQL that takes a file from version v to v + 1 (docs/parts_upgrade.py STEPS) }
-  PARTS_SCHEMA_STEPS: array[0..0] of String = (
-    'ALTER TABLE Symbol ADD COLUMN ShowsObject INTEGER REFERENCES PartObject(ObjectID)'
+  PARTS_SCHEMA_STEPS: array[0..3] of String = (
+    'ALTER TABLE Symbol ADD COLUMN ShowsObject INTEGER REFERENCES PartObject(ObjectID)',
+    { (J57: a model may use another model's file: one copy kept for several products) }
+    'ALTER TABLE Model3D ADD COLUMN DataOf INTEGER REFERENCES Model3D(ModelID)',
+    { (J63: two more purposes of a symbol, for enclosures: cabinet (the door, what panel was for them) and subpanel. SQLite cannot change a CHECK, so the
+      table's text in the schema is changed and the schema read again ({SV+1}: the schema version the file has, plus one); then an enclosure's panel
+      symbols become cabinet) }
+    'PRAGMA writable_schema=ON;' +
+    'UPDATE sqlite_master SET sql = replace(sql, ''''''panel'''',''''block'''')'', ''''''panel'''',''''block'''',''''cabinet'''',''''subpanel'''')'') WHERE type = ''table'' AND name = ''Symbol'';' +
+    'PRAGMA writable_schema=OFF;' +
+    'PRAGMA schema_version={SV+1};' +
+    'UPDATE Symbol SET Purpose = ''cabinet'' WHERE Purpose = ''panel'' AND PartID IN (WITH RECURSIVE e(id) AS (SELECT ClassID FROM PartClass WHERE Name = ''Enclosure'' ' +
+    'UNION SELECT c.ClassID FROM PartClass c JOIN e ON c.ParentID = e.id) SELECT PartID FROM Part WHERE ClassID IN e)',
+    { (J70: mounting types and form factors, filled; a product's mountings and form factor; a product that plugs into another, a relay into its base;
+      a footprint drawn fitted on a base. docs/parts_upgrade.py STEP_MOUNTING is the same text) }
+    'CREATE TABLE MountingType (   MountingID INTEGER PRIMARY KEY, Code TEXT NOT NULL UNIQUE, Name TEXT NOT NULL, Rail TEXT, Typical TEXT, SortOrder INTEGER NOT NULL DEFAULT 0);' +
+    'CREATE TABLE FormFactor (   FormFactorID INTEGER PRIMARY KEY, Code TEXT NOT NULL UNIQUE, Name TEXT NOT NULL, Typical TEXT, SortOrder INTEGER NOT NULL DEFAULT 0);' +
+    'CREATE TABLE ProductMounting (   ProductID INTEGER NOT NULL REFERENCES Product(ProductID) ON DELETE CASCADE, MountingID INTEGER NOT NULL REFERENCES MountingType(MountingID),   PRIMARY KEY (ProductID, MountingID));' +
+    'CREATE TABLE ProductMount (   ProductID INTEGER NOT NULL REFERENCES Product(ProductID) ON DELETE CASCADE, BaseID INTEGER NOT NULL REFERENCES Product(ProductID) ON DELETE CASCADE,   Qty INTEGER NOT NULL DEFAULT 1, Note TEXT, PRIMARY KEY (ProductID, BaseID));' +
+    'ALTER TABLE Product ADD COLUMN FormFactorID INTEGER REFERENCES FormFactor(FormFactorID);' +
+    'ALTER TABLE Outline2D ADD COLUMN MountProductID INTEGER REFERENCES Product(ProductID);' +
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''din35'',''DIN rail – 35 mm'',''din35'',''Relays, terminal blocks, breakers'',10);' +
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''din15'',''DIN rail – 15 mm'',''din15'',''Miniature terminal blocks'',20);' +
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''panel'',''Panel mount'',NULL,''VFDs, power supplies, contactors'',30);' +
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''flush'',''Flush mount'',NULL,''Meters, HMIs'',40);' +
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''throughpanel'',''Through-panel mount'',NULL,''Pushbuttons, selector switches'',50);' +
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''flange'',''Flange mount'',NULL,''Disconnect switches'',60);' +
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''surface'',''Surface mount'',NULL,''Enclosures, electrical devices'',70);' +
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''plugon'',''Stab-in / plug-on'',NULL,''Panelboard breakers'',80);' +
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''boltin'',''Bolt-in'',NULL,''Panelboard breakers'',90);' +
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''busbar'',''Busbar mount'',NULL,''Distribution components, fuse holders'',100);' +
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''socket'',''Socket mount'',NULL,''Ice cube relays, timers'',110);' +
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''rack'',''Rack mount'',NULL,''Industrial computers, network equipment'',120);' +
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''drawout'',''Draw-out'',NULL,''Power circuit breakers'',130);' +
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''pcb'',''PCB mount'',NULL,''Electronic components'',140);' +
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''free'',''Free-hanging'',NULL,NULL,150);' +
+    'INSERT INTO FormFactor(Code,Name,Typical,SortOrder) VALUES (''moldedcase'',''Molded case'',''MCCBs, disconnects'',10);' +
+    'INSERT INTO FormFactor(Code,Name,Typical,SortOrder) VALUES (''modular'',''Modular'',''Miniature breakers, DIN rail devices'',20);' +
+    'INSERT INTO FormFactor(Code,Name,Typical,SortOrder) VALUES (''icecube'',''Ice cube / miniature plug-in'',''General-purpose relays'',30);' +
+    'INSERT INTO FormFactor(Code,Name,Typical,SortOrder) VALUES (''slimline'',''Slimline'',''Interface relays, signal conditioners'',40);' +
+    'INSERT INTO FormFactor(Code,Name,Typical,SortOrder) VALUES (''octal'',''Octal / circular'',''Relays and timers'',50);' +
+    'INSERT INTO FormFactor(Code,Name,Typical,SortOrder) VALUES (''openframe'',''Open frame'',''Relays, transformers, power supplies'',60);' +
+    'INSERT INTO FormFactor(Code,Name,Typical,SortOrder) VALUES (''enclosed'',''Enclosed'',''Power supplies, transformers'',70);' +
+    'INSERT INTO FormFactor(Code,Name,Typical,SortOrder) VALUES (''potted'',''Encapsulated / potted'',''Power supplies, transformers, electronics'',80);' +
+    'CREATE INDEX IF NOT EXISTS ix_ProductMounting_Mounting ON ProductMounting(MountingID)'
   );
+  { J63: the purposes a symbol may have: of an enclosure part (its class is Enclosure or below it), and of every other part }
+  ENCLOSURE_PURPOSES: array[0..1] of String = ('cabinet', 'subpanel');
+  PART_PURPOSES: array[0..3] of String = ('schematic', 'oneline', 'panel', 'block');
 
 type
   EPartsError = class(Exception);
@@ -107,6 +153,16 @@ type
   TStringRow = array of String;
   TStringRows = array of TStringRow;
 
+  { B13: what MergeFrom found: the things taken over (counts) and the things left alone, each with the reason }
+  TMergeConflict = record
+    Area, Item, Reason: String;
+  end;
+  TMergeConflictArray = array of TMergeConflict;
+  TMergeResult = record
+    ClassesAdded, KindsAdded, FieldsAdded, PartsAdded, PartsSame, ProductsAdded, ProductsSame, TerminalsSkipped: Integer;
+    Conflicts: TMergeConflictArray;
+  end;
+
   TSymbolRow = record
     ID: Int64;
     Standard, Purpose, Name: String;
@@ -123,13 +179,92 @@ type
   TFieldInfoArray = array of TFieldInfo;
   TQuantityInfoArray = array of TQuantityInfo;
   TObjectRefArray = array of TObjectRef;
+
+  { an object of a part drawn by a symbol of a given standard and purpose (TPartsLibrary.ShowsInUse) }
+  TShowsUse = record
+    Standard, Purpose: String;
+    ObjectID: Int64;
+  end;
+  TShowsUseArray = array of TShowsUse;
+
+  { a pin of a symbol that is about to be placed: its number and name and where it is on the symbol }
+  TSymPin = record
+    Number, Name: String;
+    X, Y: Double;
+  end;
+  TSymPinArray = array of TSymPin;
   TKindInfoArray = array of TKindInfo;
   TPartRatingArray = array of TPartRating;
   TProductInfoArray = array of TProductInfo;
 
+  { a footprint of a product (B9b): the drawing is TinyCAD symbol XML at 5 units to the millimetre, its top left at 0, 0; Width and Height are the size in millimetres }
+  TOutlineInfo = record
+    OutlineID, ProductID: Int64;
+    Name, Units: String;
+    Width, Height: Double;
+    TerminalCount: Integer;
+    MountProductID: Int64;        // J70: 0 the product alone; else it drawn fitted on that base
+  end;
+
+  { J70: a mounting type or a form factor (MountingType, FormFactor); Rail: the DIN rail a mounting type clips on ('din35', 'din15'), else '' }
+  TMountingInfo = record
+    ID: Int64;
+    Code, Name, Rail, Typical: String;
+  end;
+  TMountingInfoArray = array of TMountingInfo;
+
+  { J70: a base a product plugs into (ProductMount) }
+  TProductBaseInfo = record
+    BaseID: Int64;
+    Manufacturer, MPN, Description: String;
+    Qty: Integer;
+  end;
+  TProductBaseInfoArray = array of TProductBaseInfo;
+  TOutlineInfoArray = array of TOutlineInfo;
+  { where a terminal (an object of the part) is on the footprint, in the units of its drawing }
+  TOutlineTerminal = record
+    ObjectID: Int64;
+    X, Y: Double;
+  end;
+  TOutlineTerminalArray = array of TOutlineTerminal;
+  { a 3D model of a product (B9d): the file kept in the library (Embedded, Data) or only its name (a link to a file kept elsewhere); Width, Height and
+    Depth in millimetres (the model's X, Y, Z); Units the file's own units }
+  TModelInfo = record
+    ModelID, ProductID: Int64;
+    Format, Units, FileName, Mounting, OriginNote: String;
+    Width, Height, Depth: Double;
+    Embedded: Boolean;
+    DataSize: Int64;
+    { J57: LinkedTo the model whose file this one uses (0: its own); LinkedName that model's product (Manufacturer MPN); UsedBy how many other models
+      use this one's file; ProductName this model's own product (AllModels) }
+    LinkedTo: Int64;
+    LinkedName, ProductName: String;
+    UsedBy: Integer;
+  end;
+  TModelInfoArray = array of TModelInfo;
+  { where a terminal is on a 3D model (B9d2): mm in the model's axes, and the direction it faces (wires come in along it) }
+  TModelTerminal = record
+    ObjectID: Int64;
+    X, Y, Z, NX, NY, NZ: Double;
+  end;
+  TModelTerminalArray = array of TModelTerminal;
+
+  { one step of the undo list of a library: a copy of the whole file (VACUUM INTO) from before the edit, and what the edit was }
+  TUndoEntry = record
+    FileName, Name: String;
+  end;
+
   TPartsLibrary = class
   private
     FDb: Psqlite3;
+    FReadOnly: Boolean;
+    FLockedName: String;
+    FUndo, FRedo: array of TUndoEntry;     // B11: the copies to go back to (newest last) and to go forward to
+    FPendingFile, FPendingName: String;     // the copy taken before the edit in progress, and the edit's name (from its first statement)
+    FNextUndoName: String;
+    FUndoOff: Boolean;
+    FUndoProblem: String;
+    FUndoSeq: Integer;
     FBatch: Integer;             // > 0 while an import runs: its edits share one transaction (BeginTx / CommitTx / RollbackTx do nothing then)
     FFileName: String;
     FSchemaVersion: Integer;
@@ -143,7 +278,16 @@ type
     procedure Mutate(const Steps: array of String);
     function RevisionAfter(PartIndex: Integer): String;
     function NextRevision(const Rev: String): String;
-    procedure CheckSymbolInfo(const AStandard, APurpose: String);
+    procedure CheckSymbolInfo(PartID: Int64; const AStandard, APurpose: String);
+    procedure OpenAs(const AFileName: String; AEdit: Boolean);
+    procedure RequireEdit;
+    procedure BeginUndo;
+    procedure EndUndo(Keep: Boolean);
+    function TakeSnapshot: String;
+    procedure RestoreFrom(const AFile: String);
+    procedure DropUndoFiles(var AList: array of TUndoEntry);
+    procedure TrimUndo;
+    procedure NoteStatement(const SQL: String);
     procedure BeginTx;
     procedure CommitTx;
     procedure RollbackTx;
@@ -162,10 +306,30 @@ type
     function GetClass(Index: Integer): TPartClassInfo;
   public
     destructor Destroy; override;
+    { opens the file for reading only (the default: the library panel, placing parts, checks) }
     procedure Open(const AFileName: String);
+    { opens it for editing: takes the edit lock (<file>.lock) and raises EPartsError when another program is editing the file }
+    procedure OpenForEdit(const AFileName: String);
+    property ReadOnly: Boolean read FReadOnly;
+    { copies the file next to itself as <file>.<yyyymmdd-hhnnss>.bak before a bulk edit (the newest 5 are kept); returns the copy's name, '' when it could not be made }
+    function BackupBeforeBulk: String;
     procedure Close;
     { reads the library details, classes and parts from the file again (it was changed through another connection) }
     procedure Reload;
+    { --- B11: undo of the edits made through this object (in this session) --- }
+    function CanUndo: Boolean;
+    function CanRedo: Boolean;
+    function UndoName: String;              // what Undo would take back ('' when nothing)
+    function RedoName: String;
+    procedure Undo;
+    procedure Redo;
+    procedure ClearUndo;
+    { the name the next edit gets in the Undo list, instead of the one made from its first statement; used once }
+    property NextUndoName: String read FNextUndoName write FNextUndoName;
+    { '' when undo works; else why it does not (SQLite older than 3.27 has no VACUUM INTO, the file is too large) }
+    property UndoProblem: String read FUndoProblem;
+    { B14/B13: the rows of a SELECT (every column as text, NULL as ''); for reports and checks, never for changing the file }
+    function QueryRows(const SQL: String): TStringRows;
     function PartCount: Integer;
     function ClassCount: Integer;
     function FindPart(const UID: String): Integer;
@@ -183,6 +347,8 @@ type
     { the quantities that can be rated (name, its one unit, how a product is judged) and the child objects of a part a requirement can apply to }
     function Quantities: TQuantityInfoArray;
     function PartObjects(PartID: Int64): TObjectRefArray;
+    { the terminals of a part: its objects of kind Terminal or a kind made from it, in the order of PartObjects (B9c2: placed on footprints) }
+    function TerminalObjects(PartID: Int64): TObjectRefArray;
     function ObjectKinds(PartID: Int64): TKindInfoArray;
     function KindIDOfName(const AName: String): Int64;
     function ObjectSubtreeCount(ObjectID: Int64): Integer;
@@ -193,6 +359,11 @@ type
     { --- bulk products: CSV text with a header row; columns Manufacturer, MPN (required), Series, Class, Status, Description, Part, Preferred, Quantity, Unit, Condition, AppliesTo, Min,
         Typ, Max in any order; all or nothing --- }
     function ImportProductsCsv(const Text: String): TProductImportResult;
+    { B13: takes the parts and products of another parts file that this one does not have (matched by UID) into this one: new classes, kinds, fields and quantities by name, new parts
+      with everything that belongs to them, new products with theirs. Nothing here is ever overwritten: a part or product with the same UID but other content, a name already taken,
+      a class that differs are listed in Conflicts and left out. All or nothing; Apply = False does the merge and takes it back again (a preview with the exact counts). A backup is
+      made first and the merge is one step of Undo. Raises EPartsError (file unchanged) when the other file cannot be merged }
+    function MergeFrom(const AFile: String; Apply: Boolean): TMergeResult;
     function ExportProductsCsv: String;
     { reads everything again (another connection changed the file) }
     procedure Reread;
@@ -200,7 +371,11 @@ type
     { the objects of a part a symbol can draw: every Coil, Pole and Contact (or a kind below one of them), in the order of PartObjects }
     function FunctionObjects(PartID: Int64): TObjectRefArray;
     { FunctionObjects without the ones another symbol of the part (not ExceptSymbolID) already shows: what a symbol can still be given to show }
-    function UnshownObjects(PartID, ExceptSymbolID: Int64): TObjectRefArray;
+    function UnshownObjects(PartID, ExceptSymbolID: Int64; const AStandard: String = ''; const APurpose: String = ''): TObjectRefArray;
+    { the objects the part's other symbols show, each with the symbol's standard and purpose (for the Shows list of the Symbol Properties dialog) }
+    function ShowsInUse(PartID, ExceptSymbolID: Int64): TShowsUseArray;
+    { the drawing standard of the part's default symbol ('' when the part has none) }
+    function DefaultStandard(PartID: Int64): String;
     { the Form value (NO, NC ...) of a contact object; '' when it has none }
     function ContactForm(ObjectID: Int64): String;
     { a virtual object has no symbol and is not offered anywhere to be drawn: a contact or a pole whose Form is 'virtual' }
@@ -227,18 +402,34 @@ type
     function AddSwitchContact(PartID, PoleID: Int64; const AForm, ADelay: String; ADelaySecs: Double): Int64;
     { sets a contact's designator, Form, Delay and delay time in one revision step; a time needs a delay (on-delay / off-delay), none clears it }
     procedure SetSwitchContact(ObjectID: Int64; const ADesignator, AForm, ADelay: String; ADelaySecs: Double);
+    { moves an object (with everything below it) into another parent (0 = directly in the part), before BeforeID (0 = after the parent's last object); one revision step }
+    procedure MoveSwitchObject(ObjectID, NewParentID, BeforeID: Int64);
     { the drawing of a schematic symbol of the part that shows a contact, preferring one whose contact has this Form; '' when the part has none }
     function ContactSymbolXml(PartID: Int64; const Form: String): String;
+    function ContactSymbolXmlOf(PartID: Int64; const Form, AStandard: String): String;
     { the drawing of the schematic symbol of the part that shows this object (a contact with no symbol of its own gets the contact symbol of its Form); '' when there is none }
     function ObjectSymbolXml(PartID, ObjectID: Int64; const Form: String): String;
     { SymbolID draws ObjectID (0 = the whole device); refused unless the object is one of FunctionObjects of the symbol's part. The part's Revision goes up }
     procedure SetSymbolShows(SymbolID, ObjectID: Int64);
     function SymbolDrawing(SymbolID: Int64): String;
     function SymbolPartID(SymbolID: Int64): Int64;
+    { J63: the part's class is Enclosure or below it; the purposes its symbols may have (cabinet, subpanel for an enclosure; else schematic, oneline,
+      panel, block) }
+    function IsEnclosurePartID(PartID: Int64): Boolean;
+    function SymbolPurposes(PartID: Int64): TStringDynArray;
     function AddSymbol(PartID: Int64; const AStandard, APurpose, AName, ABlob: String): Int64;
+    { says which child object of the part a pin of the symbol is (at X, Y of the symbol); raises EPartsError for a symbol or object that is not there or not of the same part }
+    procedure AddSymbolPin(SymbolID, ObjectID: Int64; X, Y: Double; ADirection: Integer);
     procedure UpdateSymbolDrawing(SymbolID: Int64; const ABlob: String);
     procedure UpdateSymbolInfo(SymbolID: Int64; const AStandard, APurpose, AName: String);
     procedure SetDefaultSymbol(PartID, SymbolID: Int64);
+    { Parts > Change Default Standard: every part whose first schematic symbol of that drawing standard (in the order of SymbolRows) is not its default gets it as its
+      default; a part with no schematic symbol of that standard is left as it is. One change (one undo step) for the whole library. Returns how many parts changed; Missing is
+      how many parts have no schematic symbol of that standard. }
+    { several edits as one: one transaction and one undo step named AName (EndGroup(False) takes them all back); groups do not nest }
+    procedure BeginGroup(const AName: String);
+    procedure EndGroup(Keep: Boolean);
+    function ApplyDefaultStandard(const AStandard: String; out Missing: Integer; out ChangedIDs: TInt64Array): Integer;
     procedure DeleteSymbol(SymbolID: Int64);
     { --- the values of fields: of the part (its class's fields) and of its child objects (their kinds' fields) --- }
     function FieldValues(PartID: Int64): TValueRowArray;
@@ -249,13 +440,69 @@ type
     procedure SetSuggestion(PartID, ProductID: Int64; State: Integer);
     { manufacturer + model number are unique (any case); the class must not be abstract; every change raises the product's Revision and stamps Modified. Raise EPartsError when refused }
     function AddProduct(ClassID: Int64; const AManufacturer, AMPN, ASeries, ADescription, AStatus: String): Int64;
+    { a new product with these details and copies of the source's ratings, footprints, 3D models, documents, approvals and options }
+    function DuplicateProduct(SourceID, ClassID: Int64; const AManufacturer, AMPN, ASeries, ADescription, AStatus: String): Int64;
     procedure UpdateProduct(ProductID, ClassID: Int64; const AManufacturer, AMPN, ASeries, ADescription, AStatus: String);
     procedure DeleteProduct(ProductID: Int64);
+    { ---- footprints (B9b): Outline2D, one or more per product; the drawing is TinyCAD symbol XML ---- }
+    function Outlines(ProductID: Int64): TOutlineInfoArray;
+    function OutlineDrawing(OutlineID: Int64): String;
+    function AddOutline(ProductID: Int64; const AName, ADrawing: String; AWidthMm, AHeightMm: Double): Int64;
+    procedure UpdateOutline(OutlineID: Int64; const AName, ADrawing: String; AWidthMm, AHeightMm: Double);
+    procedure DeleteOutline(OutlineID: Int64);
+    function OutlineTerminals(OutlineID: Int64): TOutlineTerminalArray;
+    procedure SetOutlineTerminal(OutlineID, ObjectID: Int64; X, Y: Double);
+    procedure ClearOutlineTerminal(OutlineID, ObjectID: Int64);
+    { J70: the base a footprint shows the product fitted on (0: the product alone) }
+    procedure SetOutlineMount(OutlineID, BaseID: Int64);
+    { ---- J70: mounting types and form factors of products; bases products plug into ---- }
+    function MountingTypes: TMountingInfoArray;
+    function FormFactors: TMountingInfoArray;
+    { the mounting types of a product (MountingType IDs) and setting them (all at once: one undo step) }
+    function ProductMountings(ProductID: Int64): TInt64DynArray;
+    procedure SetProductMountings(ProductID: Int64; const AIDs: array of Int64);
+    { the form factor of a product (0 none) }
+    function ProductFormFactor(ProductID: Int64): Int64;
+    procedure SetProductFormFactor(ProductID, AFormFactorID: Int64);
+    { the bases a product plugs into, and adding (or changing the quantity of) and removing one }
+    function ProductBases(ProductID: Int64): TProductBaseInfoArray;
+    procedure SetProductBase(ProductID, BaseID: Int64; AQty: Integer);
+    procedure DeleteProductBase(ProductID, BaseID: Int64);
+    { ---- B9d: 3D models of a product (Model3D) ---- }
+    { the product's models, oldest first }
+    function Models(ProductID: Int64): TModelInfoArray;
+    { a model added: AData the file's bytes ('' a link: only AFileName is kept); returns its ModelID }
+    function AddModel(ProductID: Int64; const AFormat, AUnits, AFileName, AData: String; AWidth, AHeight, ADepth: Double; const AMounting, AOriginNote: String): Int64;
+    { what is said of a model (not its file) }
+    procedure UpdateModel(ModelID: Int64; const AFormat, AUnits: String; AWidth, AHeight, ADepth: Double; const AMounting, AOriginNote: String);
+    { another file for the model (embedded or a link, as for AddModel); its size stays unless the caller changes it }
+    procedure ReplaceModelFile(ModelID: Int64; const AFileName, AData: String);
+    { the embedded file's bytes ('' for a link to a file outside); a model linked to another gives that one's }
+    function ModelData(ModelID: Int64): String;
+    procedure DeleteModel(ModelID: Int64);
+    { J57: the models of the whole library but those of one product (0: all), by product, with ProductName }
+    function AllModels(ExceptProductID: Int64): TModelInfoArray;
+    { J57: a model of the product from another model of the library: ALink uses its file (one copy kept for both), else a copy of the file; what is said of
+      it and its terminal places come along. Returns the new ModelID }
+    function AddModelFrom(ProductID, SourceModelID: Int64; ALink: Boolean): Int64;
+    { B9d2: the terminals placed on a model }
+    function ModelTerminals(ModelID: Int64): TModelTerminalArray;
+    procedure SetModelTerminal(ModelID, ObjectID: Int64; X, Y, Z, NX, NY, NZ: Double);
+    procedure ClearModelTerminal(ModelID, ObjectID: Int64);
     { ratings of a product: AAppliesTo '' = the whole product, an object's name, or 'kind:Contact'; the value rules are those of AddRating }
     function AddProductRating(ProductID: Int64; const AAppliesTo, AQuantity, AUnit, ACondition: String; HasMin, HasTyp, HasMax: Boolean; AMin, ATyp, AMax: Double): Int64;
     procedure UpdateProductRating(RatingID: Int64; const AAppliesTo, AQuantity, AUnit, ACondition: String; HasMin, HasTyp, HasMax: Boolean; AMin, ATyp, AMax: Double);
     procedure DeleteProductRating(RatingID: Int64);
     function PartCopyOf(PartIndex: Integer): TPartCopy;
+    { D2b: for each pin of a symbol of the part (Xml is the symbol drawing as SymbolXml gives it) the library object it is - by the SymbolPin row at its position, else by the object's
+      designator, else by its name - and the attributes of that object: the Signal, Direction and Function values, the voltage and the current from its ratings (the object's own,
+      else those of the objects above it, else the part's), the channel it belongs to. A pin that is no object of the part still gets an entry, with only its number and name. }
+    { C1: the IDs of the parts a text is found in beyond their own name, class and description: the manufacturer, model number or series of a product suggested for the part (or of a
+      product of the part's class), and the tags of the part; the text is compared ignoring case }
+    function PartIDsWithText(const Text: String): TInt64Array;
+    { C2: how many products are suggested for the part (PartProduct rows) }
+    function SuggestedProductCount(PartID: Int64): Integer;
+    function BindPins(PartID: Int64; const Xml: String; const Pins: TSymPinArray): TPartPinArray;
     { --- editing (each call is one transaction; the part list is read again afterwards, so the indexes of Parts can change) --- }
     { requirements of a part: ObjectID 0 = the whole part. AUnit '' takes the quantity's unit; any other must be it. At least one of min / typ / max, and min <= typ <= max.
       The part's Revision goes up by one and Modified is stamped, as for any change of the part. Raise EPartsError when refused (nothing changes) }
@@ -289,6 +536,9 @@ type
     function FieldValueCount(FieldID: Int64): Integer;
     { a new class under a parent (0 = a root); returns its ClassID }
     function AddClass(const AName: String; AParentID: Int64; AAbstract: Boolean; const ADescription: String): Int64;
+    { the enclosure classes (Enclosure, SafetyLabel, the kind CoverHardware and their fields: PARTS_ENCLOSURE_SQL), the pieces that are not there yet,
+      as one change; True when something was added (False: they were all there) }
+    function AddEnclosureClasses: Boolean;
     { name, parent (moves the class with its subclasses), abstract flag and description }
     procedure UpdateClass(AClassID: Int64; const AName: String; AParentID: Int64; AAbstract: Boolean; const ADescription: String);
     { refused while the class has subclasses, parts, products or rules that name it }
@@ -315,6 +565,20 @@ function UpgradePartsFile(const Path: String; Current: Integer; const Steps: arr
 { makes a new, empty parts file at Path (which must not exist): the schema of this program's version, the starting classes, fields, child kinds and rating
   quantities, FormatInfo, LibraryInfo with a new GUID and no parts or products. Raises EPartsError (and leaves no file) when it cannot. }
 procedure CreatePartsFile(const Path, LibName, Description, Author: String);
+
+{ Reads the pictures (PartGlyph) of a parts file through a connection of its own, so a background thread can do it while the library object is used by the program's main thread.
+  One reader per thread; it opens the file read only. Create raises EPartsError when the file cannot be opened. }
+type
+  TGlyphReader = class
+  private
+    FDb: Psqlite3;
+    FSt: Psqlite3_stmt;
+  public
+    constructor Create(const AFileName: String);
+    destructor Destroy; override;
+    { the PNG bytes of the part's picture nearest to Wanted pixels (the larger at equal distance), '' when it has none; ActualSize is the size found }
+    function Png(PartID: Int64; Wanted: Integer; out ActualSize: Integer): String;
+  end;
 
 implementation
 
@@ -351,13 +615,21 @@ end;
   Notes:
     Opens an existing file (never creates one) and raises EPartsError with SQLite's message when it cannot.
   =========================================================================== }
-function OpenDb(const Path: String): Psqlite3;
+function OpenDb(const Path: String; AReadOnly: Boolean = False): Psqlite3;
+var
+  Flags: Integer;
 begin
   Result := nil;
+  if AReadOnly then
+    Flags := SQLITE_OPEN_READONLY
+  else
+    Flags := SQLITE_OPEN_READWRITE;
   EnsureSqlite;
   if not FileExists(Path) then
     raise EPartsError.Create(Format(rsThePartsFileDoesNot, [Path]));
-  if sqlite3_open_v2(PChar(Path), @Result, SQLITE_OPEN_READWRITE, nil) <> SQLITE_OK then
+  if sqlite3_open_v2(PChar(Path), @Result, Flags, nil) = SQLITE_OK then
+    sqlite3_busy_timeout(Result, 3000)      { (a file in use by another program is waited for a little, then reported as busy) }
+  else
   begin
     sqlite3_close(Result);
     raise EPartsError.Create(Format(rsCannotOpenThePartsFile, [Path]));
@@ -403,12 +675,36 @@ var
 begin
   St := nil;
   if sqlite3_prepare_v2(Db, 'select Format, SchemaVersion from FormatInfo', -1, @St, nil) <> SQLITE_OK then
+  begin
+    if Pos('locked', String(sqlite3_errmsg(Db))) > 0 then
+      raise EPartsError.Create(rsPartsFileBusy);
     raise EPartsError.Create(rsThisIsNotATyCAD);
+  end;
   try
     if (sqlite3_step(St) <> SQLITE_ROW) or (ColText(St, 0) <> 'TyCAD-Parts') then
       raise EPartsError.Create(rsThisIsNotATyCAD);
     Version := sqlite3_column_int(St, 0 + 1);
   finally
+    sqlite3_finalize(St);
+  end;
+end;
+
+{ ===========================================================================
+  DbSchemaVersion  (function)
+  Parameters:
+    Db: Psqlite3 - an open file
+  Returns:
+    Integer - PRAGMA schema_version (SQLite's count of schema changes; an upgrade step that changes the schema's text sets it one higher, {SV+1})
+  =========================================================================== }
+function DbSchemaVersion(Db: Psqlite3): Integer;
+var
+  St: Psqlite3_stmt;
+begin
+  Result := 0;
+  if sqlite3_prepare_v2(Db, 'PRAGMA schema_version', -1, @St, nil) = SQLITE_OK then
+  begin
+    if sqlite3_step(St) = SQLITE_ROW then
+      Result := sqlite3_column_int(St, 0);
     sqlite3_finalize(St);
   end;
 end;
@@ -430,6 +726,7 @@ function UpgradePartsFile(const Path: String; Current: Integer; const Steps: arr
 var
   Db: Psqlite3;
   V, K: Integer;
+  Stp: String;
   Src, Dst: TFileStream;
 begin
   Db := OpenDb(Path);
@@ -463,7 +760,10 @@ begin
     begin
       DbExec(Db, 'BEGIN');
       try
-        DbExec(Db, Steps[K - 1]);
+        Stp := Steps[K - 1];
+        if Pos('{SV+1}', Stp) > 0 then
+          Stp := StringReplace(Stp, '{SV+1}', IntToStr(DbSchemaVersion(Db) + 1), [rfReplaceAll]);
+        DbExec(Db, Stp);
         DbExec(Db, Format('update FormatInfo set SchemaVersion=%d', [K + 1]));
         DbExec(Db, Format('insert into SchemaHistory values (%d,%d,datetime(''now''),''TyCAD'','''')', [K, K + 1]));
         DbExec(Db, Format('PRAGMA user_version=%d', [K + 1]));
@@ -510,7 +810,11 @@ function TPartsLibrary.Prepare(const SQL: String): Psqlite3_stmt;
 begin
   Result := nil;
   if sqlite3_prepare_v2(FDb, PChar(SQL), -1, @Result, nil) <> SQLITE_OK then
+  begin
+    if Pos('locked', String(sqlite3_errmsg(FDb))) > 0 then
+      raise EPartsError.Create(rsPartsFileBusy);
     raise EPartsError.Create(rsCannotReadThePartsFile + String(sqlite3_errmsg(FDb)));
+  end;
 end;
 
 { ===========================================================================
@@ -522,7 +826,81 @@ end;
   =========================================================================== }
 procedure TPartsLibrary.Exec(const SQL: String);
 begin
+  if FPendingFile <> '' then
+    NoteStatement(SQL);
   DbExec(FDb, SQL);
+end;
+
+{ ===========================================================================
+  The edit lock (B10).  A file opened for editing has a lock file <file>.lock whose stream stays open, exclusive, for as long as the file is open for editing in this program;
+  the operating system lets go of it when the program ends, so a crash leaves no stale lock. A second program that wants to edit the same file is refused. Inside this program
+  several connections may edit one file (the library editor, Make Part from Symbol, the symbol editor): the lock is counted.
+  =========================================================================== }
+type
+  TEditLock = class
+    Name: String;
+    Stream: TFileStream;
+    Count: Integer;
+  end;
+
+var
+  EditLocks: TList;
+
+function FindEditLock(const AName: String): TEditLock;
+var
+  i: Integer;
+begin
+  Result := nil;
+  if EditLocks = nil then
+    Exit;
+  for i := 0 to EditLocks.Count - 1 do
+    if SameFileName(TEditLock(EditLocks[i]).Name, AName) then
+      Exit(TEditLock(EditLocks[i]));
+end;
+
+procedure AcquireEditLock(const AFileName: String);
+var
+  L: TEditLock;
+  S: TFileStream;
+  Info: String;
+begin
+  if EditLocks = nil then
+    EditLocks := TList.Create;
+  L := FindEditLock(AFileName);
+  if L <> nil then
+  begin
+    Inc(L.Count);
+    Exit;
+  end;
+  try
+    S := TFileStream.Create(AFileName + '.lock', fmCreate or fmShareExclusive);
+  except
+    on E: Exception do
+      raise EPartsError.Create(Format(rsPartsFileInUse, [ExtractFileName(AFileName)]));
+  end;
+  Info := IntToStr(GetProcessID) + LineEnding;
+  S.WriteBuffer(Info[1], Length(Info));
+  L := TEditLock.Create;
+  L.Name := AFileName;
+  L.Stream := S;
+  L.Count := 1;
+  EditLocks.Add(L);
+end;
+
+procedure ReleaseEditLock(const AFileName: String);
+var
+  L: TEditLock;
+begin
+  L := FindEditLock(AFileName);
+  if L = nil then
+    Exit;
+  Dec(L.Count);
+  if L.Count > 0 then
+    Exit;
+  EditLocks.Remove(L);
+  L.Stream.Free;
+  DeleteFile(AFileName + '.lock');
+  L.Free;
 end;
 
 { ===========================================================================
@@ -535,12 +913,35 @@ end;
   =========================================================================== }
 procedure TPartsLibrary.Open(const AFileName: String);
 begin
+  OpenAs(AFileName, False);
+end;
+
+procedure TPartsLibrary.OpenForEdit(const AFileName: String);
+begin
+  OpenAs(AFileName, True);
+end;
+
+procedure TPartsLibrary.OpenAs(const AFileName: String; AEdit: Boolean);
+var
+  i: Integer;
+begin
   Close;
-  FSchemaVersion := UpgradePartsFile(AFileName, PARTS_SCHEMA_CURRENT, PARTS_SCHEMA_STEPS);
-  FDb := OpenDb(AFileName);
-  FFileName := AFileName;
+  if AEdit then
+  begin
+    AcquireEditLock(AFileName);
+    FLockedName := AFileName;      { (Close lets it go again, whatever goes wrong below) }
+  end;
   try
+    FSchemaVersion := UpgradePartsFile(AFileName, PARTS_SCHEMA_CURRENT, PARTS_SCHEMA_STEPS);
+    FDb := OpenDb(AFileName, not AEdit);
+    FFileName := AFileName;
+    FReadOnly := not AEdit;
     Exec('PRAGMA foreign_keys=ON');
+    { the indexes are not part of the format: a file made before they were added gets them when it is opened for editing (without them the fit views take many seconds on a large library) }
+    if AEdit then
+      for i := Low(PARTS_SCHEMA_SQL) to High(PARTS_SCHEMA_SQL) do
+        if Pos('CREATE INDEX IF NOT EXISTS', PARTS_SCHEMA_SQL[i]) = 1 then
+          Exec(PARTS_SCHEMA_SQL[i]);
     LoadAll;
   except
     Close;
@@ -556,6 +957,13 @@ end;
   =========================================================================== }
 procedure TPartsLibrary.Close;
 begin
+  ClearUndo;
+  if FLockedName <> '' then
+    ReleaseEditLock(FLockedName);
+  FLockedName := '';
+  FReadOnly := True;
+  FUndoOff := False;
+  FUndoProblem := '';
   if FDb <> nil then
     sqlite3_close(FDb);
   FDb := nil;
@@ -717,6 +1125,52 @@ begin
 end;
 
 { ===========================================================================
+  TGlyphReader  (class)
+  Notes:
+    The same question as TPartsLibrary.GlyphPng, asked on a separate read only connection (SQLite lets each thread have its own).
+  =========================================================================== }
+constructor TGlyphReader.Create(const AFileName: String);
+begin
+  inherited Create;
+  FDb := OpenDb(AFileName, True);
+  if sqlite3_prepare_v2(FDb, 'select Size, Png from PartGlyph where PartID=? order by abs(Size - ?), Size desc limit 1', -1, @FSt, nil) <> SQLITE_OK then
+  begin
+    sqlite3_close(FDb);
+    FDb := nil;
+    raise EPartsError.Create(Format(rsCannotOpenThePartsFile, [AFileName]));
+  end;
+end;
+
+destructor TGlyphReader.Destroy;
+begin
+  if FSt <> nil then
+    sqlite3_finalize(FSt);
+  if FDb <> nil then
+    sqlite3_close(FDb);
+  inherited Destroy;
+end;
+
+function TGlyphReader.Png(PartID: Int64; Wanted: Integer; out ActualSize: Integer): String;
+var
+  P: Pointer;
+begin
+  Result := '';
+  ActualSize := 0;
+  sqlite3_reset(FSt);
+  sqlite3_bind_int64(FSt, 1, PartID);
+  sqlite3_bind_int(FSt, 2, Wanted);
+  if sqlite3_step(FSt) = SQLITE_ROW then
+  begin
+    ActualSize := sqlite3_column_int(FSt, 0);
+    P := sqlite3_column_blob(FSt, 1);
+    SetLength(Result, sqlite3_column_bytes(FSt, 1));
+    if Length(Result) > 0 then
+      Move(P^, Result[1], Length(Result));
+  end;
+  sqlite3_reset(FSt);
+end;
+
+{ ===========================================================================
   TPartsLibrary.SetGlyph / ClearGlyphs / GlyphSizeList  (procedures / function)
   Parameters:
     PartID: Int64 - the part; Size: Integer - the side of the square picture in pixels; const Png: String - the PNG file's bytes
@@ -802,6 +1256,254 @@ begin
 end;
 
 { ===========================================================================
+  TPartsLibrary.PartIDsWithText  (function)
+  Parameters:
+    const Text: String - the text to find
+  Returns:
+    TInt64Array - the PartIDs
+  =========================================================================== }
+function TPartsLibrary.PartIDsWithText(const Text: String): TInt64Array;
+var
+  St: Psqlite3_stmt;
+  Pat: String;
+begin
+  SetLength(Result, 0);
+  if Trim(Text) = '' then
+    Exit;
+  Pat := '%' + StringReplace(StringReplace(StringReplace(Trim(Text), '\', '\\', [rfReplaceAll]), '%', '\%', [rfReplaceAll]), '_', '\_', [rfReplaceAll]) + '%';
+  St := Prepare('select distinct PartID from (' +
+    'select pp.PartID as PartID from PartProduct pp join Product p on p.ProductID = pp.ProductID where p.MPN like ?1 escape ''\'' or p.Manufacturer like ?1 escape ''\'' or coalesce(p.Series, '''') like ?1 escape ''\'' ' +
+    'union select PartID from PartTag where Tag like ?1 escape ''\'')');
+  try
+    sqlite3_bind_text(St, 1, PChar(Pat), Length(Pat), sqlite3_destructor_type(-1));
+    while sqlite3_step(St) = SQLITE_ROW do
+    begin
+      SetLength(Result, Length(Result) + 1);
+      Result[High(Result)] := sqlite3_column_int64(St, 0);
+    end;
+  finally
+    sqlite3_finalize(St);
+  end;
+end;
+
+function TPartsLibrary.SuggestedProductCount(PartID: Int64): Integer;
+begin
+  Result := QueryInt('select count(*) from PartProduct where PartID = ' + IntToStr(PartID));
+end;
+
+{ ===========================================================================
+  TPartsLibrary.BindPins  (function)
+  Parameters:
+    PartID: Int64 - the part
+    const Xml: String - the drawing of the part's symbol that is being placed
+    const Pins: TSymPinArray - its pins
+  Returns:
+    TPartPinArray - one entry for each pin, in the order given
+  Notes:
+    D2b. See the declaration. The Signal / Direction / Function values are taken from the nearest object going up from the bound one (a terminal takes its channel's Signal); a rating
+    counts as a voltage when its quantity has "voltage" in its name and as a current when it has "current" (a mA unit is turned into amperes); the value is the Max, else the Typ,
+    else the Min.
+  =========================================================================== }
+function TPartsLibrary.BindPins(PartID: Int64; const Xml: String; const Pins: TSymPinArray): TPartPinArray;
+type
+  TObjRow = record
+    ID, Parent: Int64;
+    Name, Desig, Kind, Signal, Direction, Func: String;
+    HasV, HasI: Boolean;
+    V, I: Double;
+    HasPos: Boolean;
+    X, Y: Double;
+  end;
+var
+  O: array of TObjRow;
+  St: Psqlite3_stmt;
+  i, k, n: Integer;
+  Id: Int64;
+  Q, Fld, Txt, Un: String;
+  Val: Double;
+  HasVal: Boolean;
+  PartV, PartI: Double;
+  PartHasV, PartHasI: Boolean;
+
+  function Find(AID: Int64): Integer;
+  var
+    j: Integer;
+  begin
+    for j := 0 to High(O) do
+      if O[j].ID = AID then
+        Exit(j);
+    Result := -1;
+  end;
+
+  function Up(Idx: Integer): Integer;       // the parent's row, -1 at the top
+  begin
+    if Idx < 0 then
+      Exit(-1);
+    Result := Find(O[Idx].Parent);
+  end;
+
+  procedure Resolve(Idx: Integer; var R: TPartPin);
+  var
+    c, g: Integer;
+  begin
+    c := Idx;
+    g := 0;
+    while (c >= 0) and (g < 20) do
+    begin
+      if (R.Signal = '') and (O[c].Signal <> '') then R.Signal := O[c].Signal;
+      if (R.Direction = '') and (O[c].Direction <> '') then R.Direction := O[c].Direction;
+      if (R.Func = '') and (O[c].Func <> '') then R.Func := O[c].Func;
+      if (R.Channel = '') and SameText(O[c].Kind, 'Channel') then R.Channel := O[c].Name;
+      if (not R.HasVoltage) and O[c].HasV then begin R.HasVoltage := True; R.Voltage := O[c].V; end;
+      if (not R.HasCurrent) and O[c].HasI then begin R.HasCurrent := True; R.Current := O[c].I; end;
+      c := Up(c);
+      Inc(g);
+    end;
+    if (not R.HasVoltage) and PartHasV then begin R.HasVoltage := True; R.Voltage := PartV; end;
+    if (not R.HasCurrent) and PartHasI then begin R.HasCurrent := True; R.Current := PartI; end;
+  end;
+
+  function Bound(const P: TSymPin): Integer;
+  var
+    j: Integer;
+  begin
+    for j := 0 to High(O) do
+      if O[j].HasPos and (Abs(O[j].X - P.X) < 0.5) and (Abs(O[j].Y - P.Y) < 0.5) then
+        Exit(j);
+    if P.Number <> '' then
+      for j := 0 to High(O) do
+        if (O[j].Desig <> '') and SameText(O[j].Desig, P.Number) then
+          Exit(j);
+    for j := 0 to High(O) do
+      if ((P.Number <> '') and SameText(O[j].Name, P.Number)) or ((P.Name <> '') and SameText(O[j].Name, P.Name)) then
+        Exit(j);
+    Result := -1;
+  end;
+
+begin
+  SetLength(Result, Length(Pins));
+  SetLength(O, 0);
+  PartHasV := False; PartHasI := False; PartV := 0; PartI := 0;
+  { the objects }
+  St := Prepare('select o.ObjectID, coalesce(o.ParentObjectID, 0), o.Name, coalesce(o.Designator, ''''), k.Name from PartObject o join ObjectKind k on k.KindID = o.KindID where o.PartID = ?');
+  try
+    sqlite3_bind_int64(St, 1, PartID);
+    while sqlite3_step(St) = SQLITE_ROW do
+    begin
+      n := Length(O);
+      SetLength(O, n + 1);
+      O[n].ID := sqlite3_column_int64(St, 0);
+      O[n].Parent := sqlite3_column_int64(St, 1);
+      O[n].Name := ColText(St, 2);
+      O[n].Desig := ColText(St, 3);
+      O[n].Kind := ColText(St, 4);
+      O[n].Signal := ''; O[n].Direction := ''; O[n].Func := '';
+      O[n].HasV := False; O[n].HasI := False; O[n].HasPos := False;
+      O[n].V := 0; O[n].I := 0; O[n].X := 0; O[n].Y := 0;
+    end;
+  finally
+    sqlite3_finalize(St);
+  end;
+  { the values }
+  St := Prepare('select v.ObjectID, f.Name, coalesce(v.ValueText, '''') from ObjectValue v join PartObject o on o.ObjectID = v.ObjectID join KindFieldDef f on f.FieldID = v.FieldID ' +
+    'where o.PartID = ? and f.Name in (''Signal'', ''Direction'', ''Function'')');
+  try
+    sqlite3_bind_int64(St, 1, PartID);
+    while sqlite3_step(St) = SQLITE_ROW do
+    begin
+      k := Find(sqlite3_column_int64(St, 0));
+      if k < 0 then
+        Continue;
+      Fld := ColText(St, 1);
+      Txt := ColText(St, 2);
+      if Fld = 'Signal' then O[k].Signal := Txt
+      else if Fld = 'Direction' then O[k].Direction := Txt
+      else O[k].Func := Txt;
+    end;
+  finally
+    sqlite3_finalize(St);
+  end;
+  { the ratings of the part itself (no product): by object, and for the part as a whole }
+  St := Prepare('select coalesce(r.ObjectID, 0), r.Quantity, r.Min, r.Typ, r.Max, coalesce(r.Unit, q.Unit, '''') from Rating r left join RatingQuantity q on q.Name = r.Quantity ' +
+    'where r.PartID = ? and r.ProductID is null');
+  try
+    sqlite3_bind_int64(St, 1, PartID);
+    while sqlite3_step(St) = SQLITE_ROW do
+    begin
+      Id := sqlite3_column_int64(St, 0);
+      Q := LowerCase(ColText(St, 1));
+      HasVal := True;
+      if sqlite3_column_type(St, 4) <> SQLITE_NULL then Val := sqlite3_column_double(St, 4)
+      else if sqlite3_column_type(St, 3) <> SQLITE_NULL then Val := sqlite3_column_double(St, 3)
+      else if sqlite3_column_type(St, 2) <> SQLITE_NULL then Val := sqlite3_column_double(St, 2)
+      else begin HasVal := False; Val := 0; end;
+      if not HasVal then
+        Continue;
+      Un := ColText(St, 5);
+      if SameText(Un, 'mA') then
+        Val := Val / 1000;
+      k := -1;
+      if Id <> 0 then
+        k := Find(Id);
+      if Pos('voltage', Q) > 0 then
+      begin
+        if k >= 0 then
+        begin
+          if not O[k].HasV then begin O[k].HasV := True; O[k].V := Val; end;
+        end
+        else if (Id = 0) and not PartHasV then begin PartHasV := True; PartV := Val; end;
+      end
+      else if Pos('current', Q) > 0 then
+      begin
+        if k >= 0 then
+        begin
+          if not O[k].HasI then begin O[k].HasI := True; O[k].I := Val; end;
+        end
+        else if (Id = 0) and not PartHasI then begin PartHasI := True; PartI := Val; end;
+      end;
+    end;
+  finally
+    sqlite3_finalize(St);
+  end;
+  { where the symbol's pins are bound to objects }
+  St := Prepare('select ObjectID, X, Y from SymbolPin where SymbolID = (select SymbolID from Symbol where PartID = ? and Drawing = ? limit 1)');
+  try
+    sqlite3_bind_int64(St, 1, PartID);
+    if Length(Xml) > 0 then
+      sqlite3_bind_blob(St, 2, @Xml[1], Length(Xml), sqlite3_destructor_type(-1))
+    else
+      sqlite3_bind_null(St, 2);
+    while sqlite3_step(St) = SQLITE_ROW do
+    begin
+      k := Find(sqlite3_column_int64(St, 0));
+      if k < 0 then
+        Continue;
+      O[k].HasPos := True;
+      O[k].X := sqlite3_column_double(St, 1);
+      O[k].Y := sqlite3_column_double(St, 2);
+    end;
+  finally
+    sqlite3_finalize(St);
+  end;
+  for i := 0 to High(Pins) do
+  begin
+    Result[i].Pin := Pins[i].Number;
+    if Result[i].Pin = '' then
+      Result[i].Pin := Pins[i].Name;
+    Result[i].PinName := Pins[i].Name;
+    Result[i].ObjectName := ''; Result[i].ObjectKind := ''; Result[i].Channel := '';
+    Result[i].Func := ''; Result[i].Direction := ''; Result[i].Signal := '';
+    Result[i].HasVoltage := False; Result[i].HasCurrent := False; Result[i].Voltage := 0; Result[i].Current := 0;
+    k := Bound(Pins[i]);
+    if k < 0 then
+      Continue;
+    Result[i].ObjectName := O[k].Name;
+    Result[i].ObjectKind := O[k].Kind;
+    Resolve(k, Result[i]);
+  end;
+end;
+
+{ ===========================================================================
   TPartsLibrary.ObjectSymbolXml  (function)
   Parameters:
     PartID, ObjectID: Int64 - the part and one of its coil / pole / contact objects
@@ -818,7 +1520,9 @@ var
   P: Pointer;
 begin
   Result := '';
-  St := Prepare('select Drawing from Symbol where PartID = ? and Purpose = ''schematic'' and ShowsObject = ? order by SymbolID limit 1');
+  { the symbol of the default's drawing standard first (a coil may have an IEC and an ANSI symbol), else the first }
+  St := Prepare('select Drawing from Symbol s where PartID = ? and Purpose = ''schematic'' and ShowsObject = ? order by (upper(coalesce(s.Standard, '''')) = upper(coalesce((select d.Standard ' +
+    'from Symbol d join Part p on p.BaseDefault = d.SymbolID where p.PartID = s.PartID), ''''))) desc, SymbolID limit 1');
   try
     sqlite3_bind_int64(St, 1, PartID);
     sqlite3_bind_int64(St, 2, ObjectID);
@@ -959,6 +1663,7 @@ begin
   Result.LibraryUID := FLibraryUID;
   Result.Name := FParts[PartIndex].Name;
   Result.ClassName := FParts[PartIndex].ClassName;
+  Result.Revision := FParts[PartIndex].Revision;
   SetLength(Result.Needs, 0);
   St := Prepare('select r.Quantity, r.Unit, coalesce(r.Condition, ''''), coalesce(o.Name, ''''), q.Sense, r.Min, r.Typ, r.Max, ' +
                 'coalesce((select group_concat(k.Name, '','') from KindAncestors ka join ObjectKind k on k.KindID = ka.AncestorID where ka.KindID = o.KindID), '''') ' +
@@ -1140,7 +1845,9 @@ begin
       if Pos('UNIQUE constraint failed: Part.ClassID, Part.Name', Msg) > 0 then
         Msg := rsTheClassAlreadyHasA
       else if Pos('readonly', Msg) > 0 then
-        Msg := rsThePartsFileCannotBe;
+        Msg := rsThePartsFileCannotBe
+      else if Pos('locked', Msg) > 0 then
+        Msg := rsPartsFileBusy;
       raise EPartsError.Create(Msg);
     end;
   end;
@@ -1210,6 +1917,43 @@ begin
 end;
 
 { ===========================================================================
+  TPartsLibrary.TerminalObjects  (function)
+  Parameters:
+    PartID: Int64 - the part
+  Returns:
+    TObjectRefArray - its objects whose kind is Terminal or below it (PartObjects' order)
+  =========================================================================== }
+function TPartsLibrary.TerminalObjects(PartID: Int64): TObjectRefArray;
+var
+  All: TObjectRefArray;
+  Kinds: TStringList;
+  St: Psqlite3_stmt;
+  i, N: Integer;
+begin
+  SetLength(Result, 0);
+  All := PartObjects(PartID);
+  Kinds := TStringList.Create;
+  try
+    St := Prepare('with recursive k(i) as (select KindID from ObjectKind where Name = ''Terminal'' union all select o.KindID from ObjectKind o join k on o.ParentID = k.i) select i from k');
+    try
+      while sqlite3_step(St) = SQLITE_ROW do
+        Kinds.Add(IntToStr(sqlite3_column_int64(St, 0)));
+    finally
+      sqlite3_finalize(St);
+    end;
+    for i := 0 to High(All) do
+      if Kinds.IndexOf(IntToStr(All[i].KindID)) >= 0 then
+      begin
+        N := Length(Result);
+        SetLength(Result, N + 1);
+        Result[N] := All[i];
+      end;
+  finally
+    Kinds.Free;
+  end;
+end;
+
+{ ===========================================================================
   TPartsLibrary.RevisionAfter  (function)
   Parameters:
     PartIndex: Integer - index in Parts
@@ -1254,6 +1998,35 @@ begin
   try
     if sqlite3_step(St) = SQLITE_ROW then
       Result := ColText(St, 0);
+  finally
+    sqlite3_finalize(St);
+  end;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.QueryRows  (function)
+  Parameters:
+    const SQL: String - a SELECT (or PRAGMA) statement
+  Returns:
+    TStringRows - its rows, each column as text ('' for NULL)
+  =========================================================================== }
+function TPartsLibrary.QueryRows(const SQL: String): TStringRows;
+var
+  St: Psqlite3_stmt;
+  N, c, Cols: Integer;
+begin
+  SetLength(Result, 0);
+  St := Prepare(SQL);
+  try
+    Cols := sqlite3_column_count(St);
+    while sqlite3_step(St) = SQLITE_ROW do
+    begin
+      N := Length(Result);
+      SetLength(Result, N + 1);
+      SetLength(Result[N], Cols);
+      for c := 0 to Cols - 1 do
+        Result[N][c] := ColText(St, c);
+    end;
   finally
     sqlite3_finalize(St);
   end;
@@ -1800,6 +2573,127 @@ begin
 end;
 
 { ===========================================================================
+  TPartsLibrary.DuplicateProduct  (function)
+  Parameters:
+    SourceID: Int64 - the product copied
+    ClassID: Int64; const AManufacturer, AMPN, ASeries, ADescription, AStatus: String - the new product's details (as for AddProduct: the manufacturer and
+    model number together must be new)
+  Returns:
+    Int64 - the new ProductID
+  Notes:
+    A new product (its own GUID, revision 1, Modified stamped) with copies of what the source has: its ratings, footprints (with their terminal places),
+    3D models (with theirs), documents, approvals and options. Not copied: the parts it is suggested for, the offers of suppliers, substitutes and what it
+    replaces (those are about the one model number). One undo step; refused as AddProduct is (EPartsError, nothing changes).
+  =========================================================================== }
+function TPartsLibrary.DuplicateProduct(SourceID, ClassID: Int64; const AManufacturer, AMPN, ASeries, ADescription, AStatus: String): Int64;
+var
+  S, N: String;
+  Olds: array of Int64;
+  St: Psqlite3_stmt;
+  NewRow: Int64;
+
+  { the columns of a table but the ones left out, comma separated }
+  function ColsOf(const ATable: String; const Skip: array of String): String;
+  var
+    Q: Psqlite3_stmt;
+    C: String;
+    k: Integer;
+    Keep: Boolean;
+  begin
+    Result := '';
+    Q := Prepare('pragma table_info(' + ATable + ')');
+    try
+      while sqlite3_step(Q) = SQLITE_ROW do
+      begin
+        C := ColText(Q, 1);
+        Keep := True;
+        for k := 0 to High(Skip) do
+          if SameText(C, Skip[k]) then
+            Keep := False;
+        if Keep then
+        begin
+          if Result <> '' then
+            Result := Result + ', ';
+          Result := Result + C;
+        end;
+      end;
+    finally
+      sqlite3_finalize(Q);
+    end;
+  end;
+
+  { the rows of a table that belong to the source, copied to the new product (their own key column, if any, made new) }
+  procedure CopyRows(const ATable, AKey: String);
+  var
+    Cols: String;
+  begin
+    if AKey = '' then
+      Cols := ColsOf(ATable, ['ProductID'])
+    else
+      Cols := ColsOf(ATable, ['ProductID', AKey]);
+    Exec('INSERT INTO ' + ATable + '(ProductID, ' + Cols + ') SELECT ' + N + ', ' + Cols + ' FROM ' + ATable + ' WHERE ProductID = ' + S);
+  end;
+
+  { the rows of a table with children (a footprint and its terminal places, a model and its): each row copied, then its children to the copy }
+  procedure CopyWithChildren(const ATable, AKey, AChild: String);
+  var
+    Cols, ChildCols: String;
+    i: Integer;
+  begin
+    Cols := ColsOf(ATable, ['ProductID', AKey]);
+    ChildCols := ColsOf(AChild, [AKey]);
+    SetLength(Olds, 0);
+    St := Prepare('select ' + AKey + ' from ' + ATable + ' where ProductID = ' + S + ' order by ' + AKey);
+    try
+      while sqlite3_step(St) = SQLITE_ROW do
+      begin
+        SetLength(Olds, Length(Olds) + 1);
+        Olds[High(Olds)] := sqlite3_column_int64(St, 0);
+      end;
+    finally
+      sqlite3_finalize(St);
+    end;
+    for i := 0 to High(Olds) do
+    begin
+      Exec('INSERT INTO ' + ATable + '(ProductID, ' + Cols + ') SELECT ' + N + ', ' + Cols + ' FROM ' + ATable + ' WHERE ' + AKey + ' = ' + IntToStr(Olds[i]));
+      NewRow := sqlite3_last_insert_rowid(FDb);
+      Exec('INSERT INTO ' + AChild + '(' + AKey + ', ' + ChildCols + ') SELECT ' + IntToStr(NewRow) + ', ' + ChildCols + ' FROM ' + AChild + ' WHERE ' + AKey + ' = ' +
+        IntToStr(Olds[i]));
+    end;
+  end;
+
+begin
+  if QueryInt('select count(*) from Product where ProductID = ' + IntToStr(SourceID)) = 0 then
+    raise EPartsError.Create(rsTheProductIsNotIn);
+  CheckProduct(0, ClassID, AManufacturer, AMPN, AStatus);
+  S := IntToStr(SourceID);
+  BeginTx;
+  try
+    Exec('INSERT INTO Product(UID, ClassID, Manufacturer, MPN, Series, Description, Status, Revision, Modified) VALUES (' + SqlQ(NewGuidText) + ', ' + IntToStr(ClassID) + ', ' +
+      SqlQ(Trim(AManufacturer)) + ', ' + SqlQ(Trim(AMPN)) + ', ' + SqlQ(Trim(ASeries)) + ', ' + SqlQ(ADescription) + ', ' + SqlQ(AStatus) + ', ''1'', datetime(''now''))');
+    Result := sqlite3_last_insert_rowid(FDb);
+    N := IntToStr(Result);
+    CopyRows('Rating', 'RatingID');
+    CopyWithChildren('Outline2D', 'OutlineID', 'OutlineTerminal');
+    CopyWithChildren('Model3D', 'ModelID', 'ModelTerminal');
+    CopyRows('Document', 'DocID');
+    CopyRows('Approval', '');
+    CopyRows('ProductOption', 'OptionID');
+    CopyRows('ProductMounting', '');      // (J70: its mountings, form factor and bases)
+    CopyRows('ProductMount', '');
+    Exec('UPDATE Product SET FormFactorID = (SELECT FormFactorID FROM Product WHERE ProductID = ' + S + ') WHERE ProductID = ' + N);
+    Touch;
+    CommitTx;
+  except
+    on E: Exception do
+    begin
+      RollbackTx;
+      raise EPartsError.Create(E.Message);
+    end;
+  end;
+end;
+
+{ ===========================================================================
   TPartsLibrary.UpdateProduct  (procedure)
   Parameters:
     ProductID: Int64 - the product; the other parameters as for AddProduct
@@ -1827,12 +2721,833 @@ end;
 procedure TPartsLibrary.DeleteProduct(ProductID: Int64);
 var
   Q: String;
+  Ms: TModelInfoArray;
+  Steps: TStringDynArray;
+  k, N: Integer;
+  H: Int64;
 begin
   if QueryInt('select count(*) from Product where ProductID = ' + IntToStr(ProductID)) = 0 then
     raise EPartsError.Create(rsTheProductIsNotIn);
   Q := IntToStr(ProductID);
-  Mutate(['UPDATE Product SET ReplacedBy = NULL WHERE ReplacedBy = ' + Q, 'DELETE FROM Substitute WHERE ProductID = ' + Q + ' OR SubstituteID = ' + Q,
-    'DELETE FROM Product WHERE ProductID = ' + Q]);
+  { (J57: a model of another product that uses the file of one of this product's models takes the file first; all in one undo step) }
+  Ms := Models(ProductID);
+  SetLength(Steps, 0);
+  for k := 0 to High(Ms) do
+  begin
+    H := QueryInt('select coalesce(min(ModelID), 0) from Model3D where DataOf = ' + IntToStr(Ms[k].ModelID) + ' and ProductID <> ' + Q);
+    if H <> 0 then
+    begin
+      N := Length(Steps);
+      SetLength(Steps, N + 2);
+      Steps[N] := 'UPDATE Model3D SET DataOf = ' + IntToStr(H) + ' WHERE DataOf = ' + IntToStr(Ms[k].ModelID) + ' AND ModelID <> ' + IntToStr(H);
+      Steps[N + 1] := 'UPDATE Model3D SET Data = (select Data from Model3D where ModelID = ' + IntToStr(Ms[k].ModelID) + '), DataOf = NULL WHERE ModelID = ' + IntToStr(H);
+    end;
+  end;
+  N := Length(Steps);
+  SetLength(Steps, N + 3);
+  Steps[N] := 'UPDATE Product SET ReplacedBy = NULL WHERE ReplacedBy = ' + Q;
+  Steps[N + 1] := 'DELETE FROM Substitute WHERE ProductID = ' + Q + ' OR SubstituteID = ' + Q;
+  Steps[N + 2] := 'DELETE FROM Product WHERE ProductID = ' + Q;
+  { (J70: its mountings, and the products that plug into it or that it plugs into lose that; a footprint drawn on it as a base becomes one of the product alone) }
+  SetLength(Steps, N + 6);
+  Steps[N + 5] := Steps[N + 2];
+  Steps[N + 2] := 'DELETE FROM ProductMounting WHERE ProductID = ' + Q;
+  Steps[N + 3] := 'DELETE FROM ProductMount WHERE ProductID = ' + Q + ' OR BaseID = ' + Q;
+  Steps[N + 4] := 'UPDATE Outline2D SET MountProductID = NULL WHERE MountProductID = ' + Q;
+  Mutate(Steps);
+end;
+
+{ ===========================================================================
+  TPartsLibrary.Outlines  (function)
+  Parameters:
+    ProductID: Int64 - the product
+  Returns:
+    TOutlineInfoArray - its footprints (oldest first), without the drawings
+  =========================================================================== }
+function TPartsLibrary.Outlines(ProductID: Int64): TOutlineInfoArray;
+var
+  St: Psqlite3_stmt;
+  N: Integer;
+begin
+  SetLength(Result, 0);
+  if FDb = nil then
+    Exit;
+  St := Prepare('select u.OutlineID, u.ProductID, coalesce(u.Name, ''''), u.Units, coalesce(u.Width, 0), coalesce(u.Height, 0), ' +
+    '(select count(*) from OutlineTerminal t where t.OutlineID = u.OutlineID), coalesce(u.MountProductID, 0) from Outline2D u where u.ProductID = ? order by u.OutlineID');
+  try
+    sqlite3_bind_int64(St, 1, ProductID);
+    while sqlite3_step(St) = SQLITE_ROW do
+    begin
+      N := Length(Result);
+      SetLength(Result, N + 1);
+      Result[N].OutlineID := sqlite3_column_int64(St, 0);
+      Result[N].ProductID := sqlite3_column_int64(St, 1);
+      Result[N].Name := ColText(St, 2);
+      Result[N].Units := ColText(St, 3);
+      Result[N].Width := sqlite3_column_double(St, 4);
+      Result[N].Height := sqlite3_column_double(St, 5);
+      Result[N].TerminalCount := sqlite3_column_int(St, 6);
+      Result[N].MountProductID := sqlite3_column_int64(St, 7);
+    end;
+  finally
+    sqlite3_finalize(St);
+  end;
+end;
+
+{ the drawing (symbol XML) of a footprint; '' for one that is not there }
+function TPartsLibrary.OutlineDrawing(OutlineID: Int64): String;
+var
+  St: Psqlite3_stmt;
+  Len: Integer;
+begin
+  Result := '';
+  if FDb = nil then
+    Exit;
+  St := Prepare('select Drawing from Outline2D where OutlineID = ?');
+  try
+    sqlite3_bind_int64(St, 1, OutlineID);
+    if sqlite3_step(St) = SQLITE_ROW then
+    begin
+      Len := sqlite3_column_bytes(St, 0);
+      if Len > 0 then
+      begin
+        SetLength(Result, Len);
+        Move(sqlite3_column_blob(St, 0)^, Result[1], Len);
+      end;
+    end;
+  finally
+    sqlite3_finalize(St);
+  end;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.AddOutline  (function)
+  Parameters:
+    ProductID: Int64 - the product
+    const AName, ADrawing: String - the footprint's name (e.g. 'Front') and its drawing (TinyCAD symbol XML)
+    AWidthMm, AHeightMm: Double - its size in millimetres
+  Returns:
+    Int64 - the new OutlineID
+  Notes:
+    Raises EPartsError (nothing changes) when the product is not there, the drawing is empty or a size is negative.
+  =========================================================================== }
+function TPartsLibrary.AddOutline(ProductID: Int64; const AName, ADrawing: String; AWidthMm, AHeightMm: Double): Int64;
+var
+  FS: TFormatSettings;
+begin
+  if QueryInt('select count(*) from Product where ProductID = ' + IntToStr(ProductID)) = 0 then
+    raise EPartsError.Create(rsTheProductIsNotIn);
+  if ADrawing = '' then
+    raise EPartsError.Create(rsTheFootprintHasNoDrawing);
+  if (AWidthMm < 0) or (AHeightMm < 0) then
+    raise EPartsError.Create(rsTheFootprintSizeIsNot);
+  FS := DefaultFormatSettings;
+  FS.DecimalSeparator := '.';
+  BeginTx;
+  try
+    RunWithBlob('INSERT INTO Outline2D(ProductID, Name, Drawing, Width, Height, Units) VALUES (' + IntToStr(ProductID) + ', ' + SqlQ(Trim(AName)) + ', ?, ' +
+      FloatToStr(AWidthMm, FS) + ', ' + FloatToStr(AHeightMm, FS) + ', ''mm'')', ADrawing);
+    Result := sqlite3_last_insert_rowid(FDb);
+    Exec('UPDATE Product SET Modified = datetime(''now'') WHERE ProductID = ' + IntToStr(ProductID));
+    Touch;
+    CommitTx;
+  except
+    on E: Exception do
+    begin
+      RollbackTx;
+      raise EPartsError.Create(E.Message);
+    end;
+  end;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.UpdateOutline  (procedure)
+  Parameters:
+    OutlineID: Int64 - the footprint
+    const AName, ADrawing: String; AWidthMm, AHeightMm: Double - as for AddOutline
+  Notes:
+    Replaces the name, drawing and size. The terminal places stay (they are in the units of the drawing, so a new drawing of another size may need them moved).
+  =========================================================================== }
+procedure TPartsLibrary.UpdateOutline(OutlineID: Int64; const AName, ADrawing: String; AWidthMm, AHeightMm: Double);
+var
+  FS: TFormatSettings;
+  PID: Int64;
+begin
+  PID := QueryInt('select coalesce(ProductID, 0) from Outline2D where OutlineID = ' + IntToStr(OutlineID));
+  if PID = 0 then
+    raise EPartsError.Create(rsTheFootprintIsNotIn);
+  if ADrawing = '' then
+    raise EPartsError.Create(rsTheFootprintHasNoDrawing);
+  if (AWidthMm < 0) or (AHeightMm < 0) then
+    raise EPartsError.Create(rsTheFootprintSizeIsNot);
+  FS := DefaultFormatSettings;
+  FS.DecimalSeparator := '.';
+  BeginTx;
+  try
+    RunWithBlob('UPDATE Outline2D SET Name = ' + SqlQ(Trim(AName)) + ', Width = ' + FloatToStr(AWidthMm, FS) + ', Height = ' + FloatToStr(AHeightMm, FS) + ', Drawing = ? WHERE OutlineID = ' + IntToStr(OutlineID), ADrawing);
+    Exec('UPDATE Product SET Modified = datetime(''now'') WHERE ProductID = ' + IntToStr(PID));
+    Touch;
+    CommitTx;
+  except
+    on E: Exception do
+    begin
+      RollbackTx;
+      raise EPartsError.Create(E.Message);
+    end;
+  end;
+end;
+
+{ removes a footprint and the places of its terminals }
+procedure TPartsLibrary.DeleteOutline(OutlineID: Int64);
+var
+  PID: Int64;
+begin
+  PID := QueryInt('select coalesce(ProductID, 0) from Outline2D where OutlineID = ' + IntToStr(OutlineID));
+  if PID = 0 then
+    raise EPartsError.Create(rsTheFootprintIsNotIn);
+  Mutate(['DELETE FROM OutlineTerminal WHERE OutlineID = ' + IntToStr(OutlineID), 'DELETE FROM Outline2D WHERE OutlineID = ' + IntToStr(OutlineID),
+    'UPDATE Product SET Modified = datetime(''now'') WHERE ProductID = ' + IntToStr(PID)]);
+end;
+
+{ ===========================================================================
+  TPartsLibrary.SetOutlineMount  (procedure)
+  Parameters:
+    OutlineID: Int64 - a footprint
+    BaseID: Int64 - the base it shows its product fitted on, or 0 for the product alone
+  Notes:
+    J70. The base should be one the product plugs into (ProductBases); one undo step.
+  =========================================================================== }
+procedure TPartsLibrary.SetOutlineMount(OutlineID, BaseID: Int64);
+var
+  PID: Int64;
+  B: String;
+begin
+  PID := QueryInt('select coalesce(ProductID, 0) from Outline2D where OutlineID = ' + IntToStr(OutlineID));
+  if PID = 0 then
+    raise EPartsError.Create(rsTheFootprintIsNotIn);
+  if BaseID = 0 then
+    B := 'NULL'
+  else
+    B := IntToStr(BaseID);
+  Mutate(['UPDATE Outline2D SET MountProductID = ' + B + ' WHERE OutlineID = ' + IntToStr(OutlineID),
+    'UPDATE Product SET Modified = datetime(''now'') WHERE ProductID = ' + IntToStr(PID)]);
+end;
+
+{ ===========================================================================
+  TPartsLibrary.MountingTypes / FormFactors  (functions)
+  Returns:
+    TMountingInfoArray - the mounting types (with their rails) or the form factors of the file, in their order (none in a file older than version 5)
+  =========================================================================== }
+function TPartsLibrary.MountingTypes: TMountingInfoArray;
+var
+  St: Psqlite3_stmt;
+  N: Integer;
+begin
+  SetLength(Result, 0);
+  if (FDb <> nil) and (QueryInt('select count(*) from sqlite_master where type = ''table'' and name = ''MountingType''') > 0) then
+  begin
+    St := Prepare('select MountingID, Code, Name, coalesce(Rail, ''''), coalesce(Typical, '''') from MountingType order by SortOrder, MountingID');
+    try
+      while sqlite3_step(St) = SQLITE_ROW do
+      begin
+        N := Length(Result);
+        SetLength(Result, N + 1);
+        Result[N].ID := sqlite3_column_int64(St, 0);
+        Result[N].Code := ColText(St, 1);
+        Result[N].Name := ColText(St, 2);
+        Result[N].Rail := ColText(St, 3);
+        Result[N].Typical := ColText(St, 4);
+      end;
+    finally
+      sqlite3_finalize(St);
+    end;
+  end;
+end;
+
+function TPartsLibrary.FormFactors: TMountingInfoArray;
+var
+  St: Psqlite3_stmt;
+  N: Integer;
+begin
+  SetLength(Result, 0);
+  if (FDb <> nil) and (QueryInt('select count(*) from sqlite_master where type = ''table'' and name = ''FormFactor''') > 0) then
+  begin
+    St := Prepare('select FormFactorID, Code, Name, coalesce(Typical, '''') from FormFactor order by SortOrder, FormFactorID');
+    try
+      while sqlite3_step(St) = SQLITE_ROW do
+      begin
+        N := Length(Result);
+        SetLength(Result, N + 1);
+        Result[N].ID := sqlite3_column_int64(St, 0);
+        Result[N].Code := ColText(St, 1);
+        Result[N].Name := ColText(St, 2);
+        Result[N].Typical := ColText(St, 3);
+      end;
+    finally
+      sqlite3_finalize(St);
+    end;
+  end;
+end;
+
+function TPartsLibrary.ProductMountings(ProductID: Int64): TInt64DynArray;
+var
+  St: Psqlite3_stmt;
+begin
+  SetLength(Result, 0);
+  if (FDb <> nil) and (FSchemaVersion >= 5) then
+  begin
+    St := Prepare('select m.MountingID from ProductMounting m join MountingType t on t.MountingID = m.MountingID where m.ProductID = ? order by t.SortOrder, t.MountingID');
+    try
+      sqlite3_bind_int64(St, 1, ProductID);
+      while sqlite3_step(St) = SQLITE_ROW do
+      begin
+        SetLength(Result, Length(Result) + 1);
+        Result[High(Result)] := sqlite3_column_int64(St, 0);
+      end;
+    finally
+      sqlite3_finalize(St);
+    end;
+  end;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.SetProductMountings  (procedure)
+  Parameters:
+    ProductID: Int64 - the product
+    const AIDs: array of Int64 - its mounting types (MountingType IDs; none clears them)
+  Notes:
+    J70. All of them at once, one undo step; the product's Revision goes up and Modified is stamped.
+  =========================================================================== }
+procedure TPartsLibrary.SetProductMountings(ProductID: Int64; const AIDs: array of Int64);
+var
+  Steps: TStringDynArray;
+  i: Integer;
+  Q: String;
+begin
+  if QueryInt('select count(*) from Product where ProductID = ' + IntToStr(ProductID)) = 0 then
+    raise EPartsError.Create(rsTheProductIsNotIn);
+  Q := IntToStr(ProductID);
+  SetLength(Steps, Length(AIDs) + 2);
+  Steps[0] := 'DELETE FROM ProductMounting WHERE ProductID = ' + Q;
+  for i := 0 to High(AIDs) do
+    Steps[i + 1] := 'INSERT OR IGNORE INTO ProductMounting(ProductID, MountingID) VALUES (' + Q + ', ' + IntToStr(AIDs[i]) + ')';
+  Steps[High(Steps)] := 'UPDATE Product SET Revision = ' + SqlQ(NextRevision(QueryText('select coalesce(Revision, '''') from Product where ProductID = ' + Q))) +
+    ', Modified = datetime(''now'') WHERE ProductID = ' + Q;
+  Mutate(Steps);
+end;
+
+function TPartsLibrary.ProductFormFactor(ProductID: Int64): Int64;
+begin
+  Result := 0;
+  if (FDb <> nil) and (FSchemaVersion >= 5) then
+    Result := QueryInt('select coalesce(FormFactorID, 0) from Product where ProductID = ' + IntToStr(ProductID));
+end;
+
+procedure TPartsLibrary.SetProductFormFactor(ProductID, AFormFactorID: Int64);
+var
+  Q, F: String;
+begin
+  if QueryInt('select count(*) from Product where ProductID = ' + IntToStr(ProductID)) = 0 then
+    raise EPartsError.Create(rsTheProductIsNotIn);
+  Q := IntToStr(ProductID);
+  if AFormFactorID = 0 then
+    F := 'NULL'
+  else
+    F := IntToStr(AFormFactorID);
+  Mutate(['UPDATE Product SET FormFactorID = ' + F + ', Revision = ' + SqlQ(NextRevision(QueryText('select coalesce(Revision, '''') from Product where ProductID = ' + Q))) +
+    ', Modified = datetime(''now'') WHERE ProductID = ' + Q]);
+end;
+
+function TPartsLibrary.ProductBases(ProductID: Int64): TProductBaseInfoArray;
+var
+  St: Psqlite3_stmt;
+  N: Integer;
+begin
+  SetLength(Result, 0);
+  if (FDb <> nil) and (FSchemaVersion >= 5) then
+  begin
+    St := Prepare('select m.BaseID, p.Manufacturer, p.MPN, coalesce(p.Description, ''''), m.Qty from ProductMount m join Product p on p.ProductID = m.BaseID ' +
+      'where m.ProductID = ? order by p.MPN');
+    try
+      sqlite3_bind_int64(St, 1, ProductID);
+      while sqlite3_step(St) = SQLITE_ROW do
+      begin
+        N := Length(Result);
+        SetLength(Result, N + 1);
+        Result[N].BaseID := sqlite3_column_int64(St, 0);
+        Result[N].Manufacturer := ColText(St, 1);
+        Result[N].MPN := ColText(St, 2);
+        Result[N].Description := ColText(St, 3);
+        Result[N].Qty := sqlite3_column_int(St, 4);
+      end;
+    finally
+      sqlite3_finalize(St);
+    end;
+  end;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.SetProductBase / DeleteProductBase  (procedures)
+  Parameters:
+    ProductID, BaseID: Int64 - the product (a relay) and the base it plugs into (another product, not itself)
+    AQty: Integer - how many bases (at least 1)
+  Notes:
+    J70. One undo step each; removing a base makes the product's footprints drawn on it ones of the product alone.
+  =========================================================================== }
+procedure TPartsLibrary.SetProductBase(ProductID, BaseID: Int64; AQty: Integer);
+var
+  Q: String;
+  Qty: Integer;
+begin
+  Qty := AQty;
+  if Qty < 1 then
+    Qty := 1;
+  if (QueryInt('select count(*) from Product where ProductID = ' + IntToStr(ProductID)) = 0) or
+    (QueryInt('select count(*) from Product where ProductID = ' + IntToStr(BaseID)) = 0) then
+    raise EPartsError.Create(rsTheProductIsNotIn);
+  if BaseID = ProductID then
+    raise EPartsError.Create(rsBaseIsTheProduct);
+  Q := IntToStr(ProductID);
+  Mutate(['INSERT INTO ProductMount(ProductID, BaseID, Qty) VALUES (' + Q + ', ' + IntToStr(BaseID) + ', ' + IntToStr(Qty) + ') ' +
+    'ON CONFLICT(ProductID, BaseID) DO UPDATE SET Qty = excluded.Qty',
+    'UPDATE Product SET Revision = ' + SqlQ(NextRevision(QueryText('select coalesce(Revision, '''') from Product where ProductID = ' + Q))) +
+    ', Modified = datetime(''now'') WHERE ProductID = ' + Q]);
+end;
+
+procedure TPartsLibrary.DeleteProductBase(ProductID, BaseID: Int64);
+var
+  Q: String;
+begin
+  Q := IntToStr(ProductID);
+  Mutate(['DELETE FROM ProductMount WHERE ProductID = ' + Q + ' AND BaseID = ' + IntToStr(BaseID),
+    'UPDATE Outline2D SET MountProductID = NULL WHERE ProductID = ' + Q + ' AND MountProductID = ' + IntToStr(BaseID),
+    'UPDATE Product SET Revision = ' + SqlQ(NextRevision(QueryText('select coalesce(Revision, '''') from Product where ProductID = ' + Q))) +
+    ', Modified = datetime(''now'') WHERE ProductID = ' + Q]);
+end;
+
+function TPartsLibrary.OutlineTerminals(OutlineID: Int64): TOutlineTerminalArray;
+var
+  St: Psqlite3_stmt;
+  N: Integer;
+begin
+  SetLength(Result, 0);
+  if FDb = nil then
+    Exit;
+  St := Prepare('select ObjectID, X, Y from OutlineTerminal where OutlineID = ? order by ObjectID');
+  try
+    sqlite3_bind_int64(St, 1, OutlineID);
+    while sqlite3_step(St) = SQLITE_ROW do
+    begin
+      N := Length(Result);
+      SetLength(Result, N + 1);
+      Result[N].ObjectID := sqlite3_column_int64(St, 0);
+      Result[N].X := sqlite3_column_double(St, 1);
+      Result[N].Y := sqlite3_column_double(St, 2);
+    end;
+  finally
+    sqlite3_finalize(St);
+  end;
+end;
+
+{ puts a terminal (an object of a part) on the footprint, or moves it; raises EPartsError when the footprint or the object is not there }
+procedure TPartsLibrary.SetOutlineTerminal(OutlineID, ObjectID: Int64; X, Y: Double);
+var
+  FS: TFormatSettings;
+begin
+  if QueryInt('select count(*) from Outline2D where OutlineID = ' + IntToStr(OutlineID)) = 0 then
+    raise EPartsError.Create(rsTheFootprintIsNotIn);
+  if QueryInt('select count(*) from PartObject where ObjectID = ' + IntToStr(ObjectID)) = 0 then
+    raise EPartsError.Create(rsTheObjectIsNotIn);
+  FS := DefaultFormatSettings;
+  FS.DecimalSeparator := '.';
+  Mutate(['INSERT OR REPLACE INTO OutlineTerminal(OutlineID, ObjectID, X, Y) VALUES (' + IntToStr(OutlineID) + ', ' + IntToStr(ObjectID) + ', ' + FloatToStr(X, FS) + ', ' + FloatToStr(Y, FS) + ')']);
+end;
+
+procedure TPartsLibrary.ClearOutlineTerminal(OutlineID, ObjectID: Int64);
+begin
+  Mutate(['DELETE FROM OutlineTerminal WHERE OutlineID = ' + IntToStr(OutlineID) + ' AND ObjectID = ' + IntToStr(ObjectID)]);
+end;
+
+const
+  { J57: the columns of a model as ReadModelRow reads them: a model linked to another (DataOf) is kept in the library and has that one's size; LinkedName
+    the product of the model it uses; UsedBy how many models use this one's file }
+  MODEL_SELECT = 'select m.ModelID, m.ProductID, coalesce(m.Format, ''''), coalesce(m.Units, ''''), coalesce(m.FileName, ''''), coalesce(m.Mounting, ''''), ' +
+    'coalesce(m.OriginNote, ''''), coalesce(m.Width, 0), coalesce(m.Height, 0), coalesce(m.Depth, 0), (m.Data is not null) or (m.DataOf is not null), ' +
+    'coalesce(length(m.Data), (select length(s.Data) from Model3D s where s.ModelID = m.DataOf), 0), coalesce(m.DataOf, 0), ' +
+    'coalesce((select trim(p.Manufacturer || '' '' || p.MPN) from Model3D s join Product p on p.ProductID = s.ProductID where s.ModelID = m.DataOf), ''''), ' +
+    '(select count(*) from Model3D u where u.DataOf = m.ModelID), ' +
+    'coalesce((select trim(p.Manufacturer || '' '' || p.MPN) from Product p where p.ProductID = m.ProductID), '''') from Model3D m ';
+
+{ ===========================================================================
+  ReadModelRow  (procedure)
+  Parameters:
+    St: Psqlite3_stmt - a row of MODEL_SELECT; var M: TModelInfo - filled from it
+  =========================================================================== }
+procedure ReadModelRow(St: Psqlite3_stmt; var M: TModelInfo);
+
+  function Col(i: Integer): String;
+  var
+    P: PChar;
+  begin
+    P := PChar(sqlite3_column_text(St, i));
+    if P = nil then
+      Result := ''
+    else
+      Result := String(P);
+  end;
+
+begin
+  M.ModelID := sqlite3_column_int64(St, 0);
+  M.ProductID := sqlite3_column_int64(St, 1);
+  M.Format := Col(2);
+  M.Units := Col(3);
+  M.FileName := Col(4);
+  M.Mounting := Col(5);
+  M.OriginNote := Col(6);
+  M.Width := sqlite3_column_double(St, 7);
+  M.Height := sqlite3_column_double(St, 8);
+  M.Depth := sqlite3_column_double(St, 9);
+  M.Embedded := sqlite3_column_int(St, 10) <> 0;
+  M.DataSize := sqlite3_column_int64(St, 11);
+  M.LinkedTo := sqlite3_column_int64(St, 12);
+  M.LinkedName := Col(13);
+  M.UsedBy := sqlite3_column_int(St, 14);
+  M.ProductName := Col(15);
+end;
+
+{ ===========================================================================
+  TPartsLibrary.Models  (function)
+  Parameters:
+    ProductID: Int64 - the product
+  Returns:
+    TModelInfoArray - its 3D models (B9d), by ModelID; DataSize is the embedded file's size (0 for a link)
+  =========================================================================== }
+function TPartsLibrary.Models(ProductID: Int64): TModelInfoArray;
+var
+  St: Psqlite3_stmt;
+  N: Integer;
+begin
+  SetLength(Result, 0);
+  St := Prepare(MODEL_SELECT + 'where m.ProductID = ? order by m.ModelID');
+  try
+    sqlite3_bind_int64(St, 1, ProductID);
+    while sqlite3_step(St) = SQLITE_ROW do
+    begin
+      N := Length(Result);
+      SetLength(Result, N + 1);
+      ReadModelRow(St, Result[N]);
+    end;
+  finally
+    sqlite3_finalize(St);
+  end;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.AllModels  (function)
+  Parameters:
+    ExceptProductID: Int64 - a product whose models are left out (0: none)
+  Returns:
+    TModelInfoArray - the models of the library, by manufacturer, model number and file, with ProductName (J57: Link to / Copy of an existing model)
+  =========================================================================== }
+function TPartsLibrary.AllModels(ExceptProductID: Int64): TModelInfoArray;
+var
+  St: Psqlite3_stmt;
+  N: Integer;
+begin
+  SetLength(Result, 0);
+  if FDb = nil then
+    Exit;     // (no library)
+  St := Prepare(MODEL_SELECT + 'join Product q on q.ProductID = m.ProductID where m.ProductID <> ? order by q.Manufacturer, q.MPN, m.FileName');
+  try
+    sqlite3_bind_int64(St, 1, ExceptProductID);
+    while sqlite3_step(St) = SQLITE_ROW do
+    begin
+      N := Length(Result);
+      SetLength(Result, N + 1);
+      ReadModelRow(St, Result[N]);
+    end;
+  finally
+    sqlite3_finalize(St);
+  end;
+end;
+
+
+{ ===========================================================================
+  TPartsLibrary.AddModel  (function)
+  Parameters:
+    ProductID: Int64 - the product
+    const AFormat, AUnits, AFileName, AData: String - the kind (STEP, WRL ...), the file's units, its name and its bytes ('' keeps only the name: a link)
+    AWidth, AHeight, ADepth: Double - the size in millimetres (0 not known)
+    const AMounting, AOriginNote: String - how it is mounted (DIN rail, panel ...) and where its origin is
+  Returns:
+    Int64 - the new ModelID
+  Notes:
+    Refused: a product not in the library, no file name, a negative size. One undo step; the product's Modified is set.
+  =========================================================================== }
+function TPartsLibrary.AddModel(ProductID: Int64; const AFormat, AUnits, AFileName, AData: String; AWidth, AHeight, ADepth: Double; const AMounting, AOriginNote: String): Int64;
+var
+  FS: TFormatSettings;
+  Sql, DataSql: String;
+begin
+  if QueryInt('select count(*) from Product where ProductID = ' + IntToStr(ProductID)) = 0 then
+    raise EPartsError.Create(rsTheProductIsNotIn);
+  if Trim(AFileName) = '' then
+    raise EPartsError.Create(rsTheModelHasNoFile);
+  if (AWidth < 0) or (AHeight < 0) or (ADepth < 0) then
+    raise EPartsError.Create(rsTheModelSizeIsNot);
+  FS := DefaultFormatSettings;
+  FS.DecimalSeparator := '.';
+  if AData = '' then
+    DataSql := 'NULL'
+  else
+    DataSql := '?';
+  BeginTx;
+  try
+    Sql := 'INSERT INTO Model3D(ProductID, Format, Units, FileName, Data, Width, Height, Depth, Mounting, OriginNote) VALUES (' + IntToStr(ProductID) + ', ' +
+      SqlQ(AFormat) + ', ' + SqlQ(AUnits) + ', ' + SqlQ(AFileName) + ', ' + DataSql + ', ' + FloatToStr(AWidth, FS) + ', ' + FloatToStr(AHeight, FS) + ', ' +
+      FloatToStr(ADepth, FS) + ', ' + SqlQ(AMounting) + ', ' + SqlQ(AOriginNote) + ')';
+    if AData = '' then
+      Exec(Sql)
+    else
+      RunWithBlob(Sql, AData);
+    Result := sqlite3_last_insert_rowid(FDb);
+    Exec('UPDATE Product SET Modified = datetime(''now'') WHERE ProductID = ' + IntToStr(ProductID));
+    Touch;
+    CommitTx;
+  except
+    on E: Exception do
+    begin
+      RollbackTx;
+      raise EPartsError.Create(E.Message);
+    end;
+  end;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.UpdateModel  (procedure)
+  Parameters:
+    ModelID: Int64 - the model; the rest as for AddModel
+  =========================================================================== }
+procedure TPartsLibrary.UpdateModel(ModelID: Int64; const AFormat, AUnits: String; AWidth, AHeight, ADepth: Double; const AMounting, AOriginNote: String);
+var
+  FS: TFormatSettings;
+  PID: String;
+begin
+  if QueryInt('select count(*) from Model3D where ModelID = ' + IntToStr(ModelID)) = 0 then
+    raise EPartsError.Create(rsTheModelIsNotIn);
+  if (AWidth < 0) or (AHeight < 0) or (ADepth < 0) then
+    raise EPartsError.Create(rsTheModelSizeIsNot);
+  FS := DefaultFormatSettings;
+  FS.DecimalSeparator := '.';
+  PID := IntToStr(QueryInt('select ProductID from Model3D where ModelID = ' + IntToStr(ModelID)));
+  Mutate(['UPDATE Model3D SET Format = ' + SqlQ(AFormat) + ', Units = ' + SqlQ(AUnits) + ', Width = ' + FloatToStr(AWidth, FS) + ', Height = ' + FloatToStr(AHeight, FS) +
+    ', Depth = ' + FloatToStr(ADepth, FS) + ', Mounting = ' + SqlQ(AMounting) + ', OriginNote = ' + SqlQ(AOriginNote) + ' WHERE ModelID = ' + IntToStr(ModelID),
+    'UPDATE Product SET Modified = datetime(''now'') WHERE ProductID = ' + PID]);
+end;
+
+{ ===========================================================================
+  TPartsLibrary.ReplaceModelFile  (procedure)
+  Parameters:
+    ModelID: Int64 - the model; const AFileName, AData: String - the new file (AData '' a link)
+  =========================================================================== }
+procedure TPartsLibrary.ReplaceModelFile(ModelID: Int64; const AFileName, AData: String);
+var
+  Sql, DataSql: String;
+begin
+  if QueryInt('select count(*) from Model3D where ModelID = ' + IntToStr(ModelID)) = 0 then
+    raise EPartsError.Create(rsTheModelIsNotIn);
+  if Trim(AFileName) = '' then
+    raise EPartsError.Create(rsTheModelHasNoFile);
+  if AData = '' then
+    DataSql := 'NULL'
+  else
+    DataSql := '?';
+  BeginTx;
+  try
+    { (J57: its own file now, no longer another model's; models that use this one's file get the new one) }
+    Sql := 'UPDATE Model3D SET FileName = ' + SqlQ(AFileName) + ', Data = ' + DataSql + ', DataOf = NULL WHERE ModelID = ' + IntToStr(ModelID);
+    if AData = '' then
+      Exec(Sql)
+    else
+      RunWithBlob(Sql, AData);
+    Exec('UPDATE Product SET Modified = datetime(''now'') WHERE ProductID = (select ProductID from Model3D where ModelID = ' + IntToStr(ModelID) + ')');
+    Touch;
+    CommitTx;
+  except
+    on E: Exception do
+    begin
+      RollbackTx;
+      raise EPartsError.Create(E.Message);
+    end;
+  end;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.ModelData  (function)
+  Parameters:
+    ModelID: Int64 - the model
+  Returns:
+    String - the bytes of its embedded file ('' for a link or no such model)
+  =========================================================================== }
+function TPartsLibrary.ModelData(ModelID: Int64): String;
+var
+  St: Psqlite3_stmt;
+  Len: Integer;
+begin
+  Result := '';
+  if FDb <> nil then
+  begin
+    { (J57: a model linked to another has that one's file) }
+    St := Prepare('select coalesce(m.Data, (select s.Data from Model3D s where s.ModelID = m.DataOf)) from Model3D m where m.ModelID = ?');
+    try
+      sqlite3_bind_int64(St, 1, ModelID);
+      if sqlite3_step(St) = SQLITE_ROW then
+      begin
+        Len := sqlite3_column_bytes(St, 0);
+        if Len > 0 then
+        begin
+          SetLength(Result, Len);
+          Move(sqlite3_column_blob(St, 0)^, Result[1], Len);
+        end;
+      end;
+    finally
+      sqlite3_finalize(St);
+    end;
+  end;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.ModelTerminals  (function)
+  Parameters:
+    ModelID: Int64 - a 3D model
+  Returns:
+    TModelTerminalArray - where terminals are on it (mm in the model's axes, the direction each faces), by ObjectID (B9d2)
+  =========================================================================== }
+function TPartsLibrary.ModelTerminals(ModelID: Int64): TModelTerminalArray;
+var
+  St: Psqlite3_stmt;
+  N: Integer;
+begin
+  SetLength(Result, 0);
+  St := Prepare('select ObjectID, coalesce(X, 0), coalesce(Y, 0), coalesce(Z, 0), coalesce(NormalX, 0), coalesce(NormalY, 0), coalesce(NormalZ, 0) from ModelTerminal ' +
+    'where ModelID = ? order by ObjectID');
+  try
+    sqlite3_bind_int64(St, 1, ModelID);
+    while sqlite3_step(St) = SQLITE_ROW do
+    begin
+      N := Length(Result);
+      SetLength(Result, N + 1);
+      Result[N].ObjectID := sqlite3_column_int64(St, 0);
+      Result[N].X := sqlite3_column_double(St, 1);
+      Result[N].Y := sqlite3_column_double(St, 2);
+      Result[N].Z := sqlite3_column_double(St, 3);
+      Result[N].NX := sqlite3_column_double(St, 4);
+      Result[N].NY := sqlite3_column_double(St, 5);
+      Result[N].NZ := sqlite3_column_double(St, 6);
+    end;
+  finally
+    sqlite3_finalize(St);
+  end;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.SetModelTerminal / ClearModelTerminal  (procedures)
+  Parameters:
+    ModelID, ObjectID: Int64 - the model and the terminal (an object of a part)
+    X, Y, Z, NX, NY, NZ: Double - where it is (mm, the model's axes) and the direction it faces (one long; 0, 0, 0 none)
+  Notes:
+    One row per model and terminal: placing it again moves it. One undo step each.
+  =========================================================================== }
+procedure TPartsLibrary.SetModelTerminal(ModelID, ObjectID: Int64; X, Y, Z, NX, NY, NZ: Double);
+var
+  FS: TFormatSettings;
+begin
+  if QueryInt('select count(*) from Model3D where ModelID = ' + IntToStr(ModelID)) = 0 then
+    raise EPartsError.Create(rsTheModelIsNotIn);
+  if QueryInt('select count(*) from PartObject where ObjectID = ' + IntToStr(ObjectID)) = 0 then
+    raise EPartsError.Create(rsTheObjectIsNotIn);
+  FS := DefaultFormatSettings;
+  FS.DecimalSeparator := '.';
+  Mutate(['INSERT OR REPLACE INTO ModelTerminal(ModelID, ObjectID, X, Y, Z, NormalX, NormalY, NormalZ) VALUES (' + IntToStr(ModelID) + ', ' + IntToStr(ObjectID) + ', ' +
+    FloatToStr(X, FS) + ', ' + FloatToStr(Y, FS) + ', ' + FloatToStr(Z, FS) + ', ' + FloatToStr(NX, FS) + ', ' + FloatToStr(NY, FS) + ', ' + FloatToStr(NZ, FS) + ')']);
+end;
+
+procedure TPartsLibrary.ClearModelTerminal(ModelID, ObjectID: Int64);
+begin
+  Mutate(['DELETE FROM ModelTerminal WHERE ModelID = ' + IntToStr(ModelID) + ' AND ObjectID = ' + IntToStr(ObjectID)]);
+end;
+
+{ ===========================================================================
+  TPartsLibrary.DeleteModel  (procedure)
+  Parameters:
+    ModelID: Int64 - the model (its terminal places in 3D go with it)
+  =========================================================================== }
+procedure TPartsLibrary.DeleteModel(ModelID: Int64);
+var
+  H: Int64;
+  M: String;
+begin
+  if QueryInt('select count(*) from Model3D where ModelID = ' + IntToStr(ModelID)) = 0 then
+    raise EPartsError.Create(rsTheModelIsNotIn);
+  M := IntToStr(ModelID);
+  { (J57: models that use its file keep it: the first of them takes the file, the others use that one's) }
+  H := QueryInt('select coalesce(min(ModelID), 0) from Model3D where DataOf = ' + M);
+  if H <> 0 then
+    Mutate(['UPDATE Model3D SET DataOf = ' + IntToStr(H) + ' WHERE DataOf = ' + M + ' AND ModelID <> ' + IntToStr(H),
+      'UPDATE Model3D SET Data = (select Data from Model3D where ModelID = ' + M + '), DataOf = NULL WHERE ModelID = ' + IntToStr(H),
+      'DELETE FROM ModelTerminal WHERE ModelID = ' + M,
+      'UPDATE Product SET Modified = datetime(''now'') WHERE ProductID = (select ProductID from Model3D where ModelID = ' + M + ')',
+      'DELETE FROM Model3D WHERE ModelID = ' + M])
+  else
+    Mutate(['DELETE FROM ModelTerminal WHERE ModelID = ' + M, 'UPDATE Product SET Modified = datetime(''now'') WHERE ProductID = (select ProductID from Model3D where ModelID = ' +
+      M + ')', 'DELETE FROM Model3D WHERE ModelID = ' + M]);
+end;
+
+{ ===========================================================================
+  TPartsLibrary.AddModelFrom  (function)
+  Parameters:
+    ProductID: Int64 - the product that gets the model
+    SourceModelID: Int64 - a model of the library (of any product)
+    ALink: Boolean - True: the new model uses the source's file (one copy kept; linked to the model that keeps the file, never to a link); False: a copy
+  Returns:
+    Int64 - the new ModelID
+  Notes:
+    J57. Format, units, file name, size, mounting and origin note come along, and the places of terminals on it. A source that is a link to a file outside the
+    library gives a link to the same file either way. One undo step.
+  =========================================================================== }
+function TPartsLibrary.AddModelFrom(ProductID, SourceModelID: Int64; ALink: Boolean): Int64;
+var
+  Src, Root: String;
+  HasData: Boolean;
+begin
+  if QueryInt('select count(*) from Product where ProductID = ' + IntToStr(ProductID)) = 0 then
+    raise EPartsError.Create(rsTheProductIsNotIn);
+  if QueryInt('select count(*) from Model3D where ModelID = ' + IntToStr(SourceModelID)) = 0 then
+    raise EPartsError.Create(rsTheModelIsNotIn);
+  Src := IntToStr(SourceModelID);
+  Root := IntToStr(QueryInt('select coalesce(DataOf, ModelID) from Model3D where ModelID = ' + Src));
+  HasData := QueryInt('select count(*) from Model3D where ModelID = ' + Root + ' and Data is not null') > 0;
+  BeginTx;
+  try
+    if ALink and HasData then
+      Exec('INSERT INTO Model3D(ProductID, Format, Units, FileName, Data, Width, Height, Depth, Mounting, OriginNote, DataOf) SELECT ' + IntToStr(ProductID) +
+        ', Format, Units, FileName, NULL, Width, Height, Depth, Mounting, OriginNote, ' + Root + ' FROM Model3D WHERE ModelID = ' + Src)
+    else
+      Exec('INSERT INTO Model3D(ProductID, Format, Units, FileName, Data, Width, Height, Depth, Mounting, OriginNote) SELECT ' + IntToStr(ProductID) +
+        ', Format, Units, FileName, (select Data from Model3D where ModelID = ' + Root + '), Width, Height, Depth, Mounting, OriginNote FROM Model3D WHERE ModelID = ' + Src);
+    Result := sqlite3_last_insert_rowid(FDb);
+    Exec('INSERT INTO ModelTerminal(ModelID, ObjectID, X, Y, Z, NormalX, NormalY, NormalZ) SELECT ' + IntToStr(Result) +
+      ', ObjectID, X, Y, Z, NormalX, NormalY, NormalZ FROM ModelTerminal WHERE ModelID = ' + Src);
+    Exec('UPDATE Product SET Modified = datetime(''now'') WHERE ProductID = ' + IntToStr(ProductID));
+    Touch;
+    CommitTx;
+  except
+    on E: Exception do
+    begin
+      RollbackTx;
+      raise EPartsError.Create(E.Message);
+    end;
+  end;
 end;
 
 { ===========================================================================
@@ -2178,20 +3893,374 @@ end;
   =========================================================================== }
 procedure TPartsLibrary.BeginTx;
 begin
+  RequireEdit;
   if FBatch = 0 then
+  begin
+    BeginUndo;
     Exec('BEGIN');
+  end;
 end;
 
 procedure TPartsLibrary.CommitTx;
 begin
   if FBatch = 0 then
+  begin
     Exec('COMMIT');
+    EndUndo(True);
+  end;
 end;
 
 procedure TPartsLibrary.RollbackTx;
 begin
   if FBatch = 0 then
+  begin
     sqlite3_exec(FDb, 'ROLLBACK', nil, nil, nil);
+    EndUndo(False);
+  end;
+end;
+
+{ ===========================================================================
+  B11 undo.  Every edit is one transaction (BeginTx .. CommitTx, or an import). Before it starts, the whole file is copied (VACUUM INTO a temporary file); the copy is the
+  edit's undo step. Undo puts a copy of the present state on the redo list and writes the old copy back INTO the open database (the tables are emptied and filled from the
+  copy in one transaction, the file itself is not replaced, so the library panel's connection to the same file sees the change). A new edit empties the redo list. The lists
+  are kept for the session only and hold at most UNDO_MAX steps; a file above UNDO_MAX_BYTES is not copied (UndoProblem says so).
+  =========================================================================== }
+const
+  UNDO_MAX = 50;
+  UNDO_MAX_BYTES = 200 * 1024 * 1024;
+
+function TPartsLibrary.TakeSnapshot: String;
+var
+  Bytes: Int64;
+begin
+  Result := '';
+  if FUndoOff or (FDb = nil) then
+    Exit;
+  try
+    Bytes := QueryInt('PRAGMA page_count') * QueryInt('PRAGMA page_size');
+    if Bytes > UNDO_MAX_BYTES then
+    begin
+      FUndoProblem := Format(rsUndoFileTooLarge, [UNDO_MAX_BYTES div (1024 * 1024)]);
+      Exit;
+    end;
+    Inc(FUndoSeq);
+    Result := IncludeTrailingPathDelimiter(GetTempDir) + 'tycad_undo_' + IntToStr(GetProcessID) + '_' + IntToStr(PtrUInt(Self)) + '_' + IntToStr(FUndoSeq) + '.db';
+    if FileExists(Result) then
+      DeleteFile(Result);
+    Exec('VACUUM INTO ' + SqlQ(Result));
+    FUndoProblem := '';
+  except
+    on E: Exception do
+    begin
+      FUndoOff := True;
+      FUndoProblem := E.Message;
+      Result := '';
+    end;
+  end;
+end;
+
+procedure TPartsLibrary.RequireEdit;
+begin
+  if FDb = nil then
+    raise EPartsError.Create(rsNoPartsLibraryIsOpen);
+  if FReadOnly then
+    raise EPartsError.Create(rsPartsLibraryOpenedForReading);
+end;
+
+function TPartsLibrary.BackupBeforeBulk: String;
+var
+  Mask: String;
+  SR: TSearchRec;
+  Names: TStringList;
+  i: Integer;
+begin
+  Result := '';
+  if (FDb = nil) or FReadOnly then
+    Exit;
+  Result := FFileName + '.' + FormatDateTime('yyyymmdd-hhnnss', Now) + '.bak';
+  try
+    if FileExists(Result) then
+      DeleteFile(Result);
+    Exec('VACUUM INTO ' + SqlQ(Result));
+  except
+    Result := '';
+    Exit;
+  end;
+  { keep the newest 5 }
+  Names := TStringList.Create;
+  try
+    Mask := ExtractFileName(FFileName) + '.2*.bak';
+    if FindFirst(ExtractFilePath(FFileName) + Mask, faAnyFile, SR) = 0 then
+    begin
+      repeat
+        Names.Add(SR.Name);
+      until FindNext(SR) <> 0;
+      FindClose(SR);
+    end;
+    Names.Sort;
+    for i := 0 to Names.Count - 6 do
+      DeleteFile(ExtractFilePath(FFileName) + Names[i]);
+  finally
+    Names.Free;
+  end;
+end;
+
+procedure TPartsLibrary.BeginUndo;
+begin
+  FPendingName := '';
+  FPendingFile := TakeSnapshot;
+end;
+
+procedure TPartsLibrary.NoteStatement(const SQL: String);
+var
+  U, Verb, Tbl: String;
+  p: Integer;
+begin
+  if FPendingName <> '' then
+    Exit;
+  U := TrimLeft(SQL);
+  p := 0;
+  if SameText(Copy(U, 1, 12), 'INSERT INTO ') then begin Verb := rsUndoAdd; p := 13; end
+  else if SameText(Copy(U, 1, 7), 'UPDATE ') then begin Verb := rsUndoChange; p := 8; end
+  else if SameText(Copy(U, 1, 12), 'DELETE FROM ') then begin Verb := rsUndoDelete; p := 13; end;
+  if p = 0 then
+    Exit;
+  Tbl := Copy(U, p, MaxInt);
+  p := 1;
+  while (p <= Length(Tbl)) and (Tbl[p] in ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+    Inc(p);
+  Tbl := Copy(Tbl, 1, p - 1);
+  if SameText(Tbl, 'LibraryInfo') then
+    Exit;      { (the Modified stamp is no edit by itself) }
+  FPendingName := Verb + ' ' + Tbl;
+end;
+
+procedure TPartsLibrary.EndUndo(Keep: Boolean);
+var
+  N: Integer;
+begin
+  if FPendingFile = '' then
+  begin
+    FNextUndoName := '';
+    Exit;
+  end;
+  if Keep then
+  begin
+    DropUndoFiles(FRedo);
+    SetLength(FRedo, 0);
+    N := Length(FUndo);
+    SetLength(FUndo, N + 1);
+    FUndo[N].FileName := FPendingFile;
+    if FNextUndoName <> '' then
+      FUndo[N].Name := FNextUndoName
+    else if FPendingName <> '' then
+      FUndo[N].Name := FPendingName
+    else
+      FUndo[N].Name := rsUndoEdit;
+    TrimUndo;
+  end
+  else
+    DeleteFile(FPendingFile);
+  FPendingFile := '';
+  FPendingName := '';
+  FNextUndoName := '';
+end;
+
+procedure TPartsLibrary.DropUndoFiles(var AList: array of TUndoEntry);
+var
+  i: Integer;
+begin
+  for i := 0 to High(AList) do
+    if AList[i].FileName <> '' then
+      DeleteFile(AList[i].FileName);
+end;
+
+procedure TPartsLibrary.TrimUndo;
+var
+  i, Extra: Integer;
+begin
+  Extra := Length(FUndo) - UNDO_MAX;
+  if Extra <= 0 then
+    Exit;
+  for i := 0 to Extra - 1 do
+    DeleteFile(FUndo[i].FileName);
+  for i := Extra to High(FUndo) do
+    FUndo[i - Extra] := FUndo[i];
+  SetLength(FUndo, Length(FUndo) - Extra);
+end;
+
+procedure TPartsLibrary.ClearUndo;
+begin
+  DropUndoFiles(FUndo);
+  DropUndoFiles(FRedo);
+  SetLength(FUndo, 0);
+  SetLength(FRedo, 0);
+  if FPendingFile <> '' then
+    DeleteFile(FPendingFile);
+  FPendingFile := '';
+end;
+
+function TPartsLibrary.CanUndo: Boolean;
+begin
+  Result := (FDb <> nil) and (Length(FUndo) > 0);
+end;
+
+function TPartsLibrary.CanRedo: Boolean;
+begin
+  Result := (FDb <> nil) and (Length(FRedo) > 0);
+end;
+
+function TPartsLibrary.UndoName: String;
+begin
+  if CanUndo then
+    Result := FUndo[High(FUndo)].Name
+  else
+    Result := '';
+end;
+
+function TPartsLibrary.RedoName: String;
+begin
+  if CanRedo then
+    Result := FRedo[High(FRedo)].Name
+  else
+    Result := '';
+end;
+
+{ ===========================================================================
+  TPartsLibrary.RestoreFrom  (procedure)
+  Parameters:
+    const AFile: String - a copy made by TakeSnapshot
+  Notes:
+    Replaces the content of every table by the copy's, in one transaction with foreign keys and the validating triggers off while it runs (they are put back as they
+    were). Raises EPartsError, with the database as it was, when anything fails.
+  =========================================================================== }
+procedure TPartsLibrary.RestoreFrom(const AFile: String);
+var
+  Tables, TrigNames, TrigSql: TStringList;
+  St: Psqlite3_stmt;
+  i: Integer;
+  Attached, InTx: Boolean;
+begin
+  Tables := TStringList.Create;
+  TrigNames := TStringList.Create;
+  TrigSql := TStringList.Create;
+  Attached := False;
+  InTx := False;
+  try
+    St := Prepare('select name from sqlite_master where type = ''table'' and name not like ''sqlite_%'' order by name');
+    try
+      while sqlite3_step(St) = SQLITE_ROW do
+        Tables.Add(ColText(St, 0));
+    finally
+      sqlite3_finalize(St);
+    end;
+    St := Prepare('select name, sql from sqlite_master where type = ''trigger''');
+    try
+      while sqlite3_step(St) = SQLITE_ROW do
+      begin
+        TrigNames.Add(ColText(St, 0));
+        TrigSql.Add(StringReplace(ColText(St, 1), LineEnding, #1, [rfReplaceAll]));      { (a statement on one line for the list) }
+      end;
+    finally
+      sqlite3_finalize(St);
+    end;
+    Exec('PRAGMA foreign_keys=OFF');
+    try
+      Exec('ATTACH DATABASE ' + SqlQ(AFile) + ' AS snap');
+      Attached := True;
+      Exec('BEGIN');
+      InTx := True;
+      for i := 0 to TrigNames.Count - 1 do
+        Exec('DROP TRIGGER "' + TrigNames[i] + '"');
+      for i := 0 to Tables.Count - 1 do
+      begin
+        Exec('DELETE FROM main."' + Tables[i] + '"');
+        Exec('INSERT INTO main."' + Tables[i] + '" SELECT * FROM snap."' + Tables[i] + '"');
+      end;
+      if (QueryInt('select count(*) from main.sqlite_master where name = ''sqlite_sequence''') > 0) and
+         (QueryInt('select count(*) from snap.sqlite_master where name = ''sqlite_sequence''') > 0) then
+      begin
+        Exec('DELETE FROM main.sqlite_sequence');
+        Exec('INSERT INTO main.sqlite_sequence SELECT * FROM snap.sqlite_sequence');
+      end;
+      for i := 0 to TrigSql.Count - 1 do
+        Exec(StringReplace(TrigSql[i], #1, LineEnding, [rfReplaceAll]));
+      Exec('COMMIT');
+      InTx := False;
+    except
+      on E: Exception do
+      begin
+        if InTx then
+          sqlite3_exec(FDb, 'ROLLBACK', nil, nil, nil);
+        if Attached then
+          sqlite3_exec(FDb, 'DETACH DATABASE snap', nil, nil, nil);
+        sqlite3_exec(FDb, 'PRAGMA foreign_keys=ON', nil, nil, nil);
+        raise EPartsError.Create(E.Message);
+      end;
+    end;
+    sqlite3_exec(FDb, 'DETACH DATABASE snap', nil, nil, nil);
+    sqlite3_exec(FDb, 'PRAGMA foreign_keys=ON', nil, nil, nil);
+  finally
+    Tables.Free;
+    TrigNames.Free;
+    TrigSql.Free;
+  end;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.Undo / Redo  (procedures)
+  Notes:
+    Take back the last edit / do it again. The present state is copied first, so the step can be gone back over; the part list is read again. Raise EPartsError when there
+    is nothing to do or the copy cannot be put back (nothing changes then).
+  =========================================================================== }
+procedure TPartsLibrary.Undo;
+var
+  Cur: String;
+  N: Integer;
+begin
+  if not CanUndo then
+    raise EPartsError.Create(rsNothingToUndo);
+  Cur := TakeSnapshot;
+  if Cur = '' then
+    raise EPartsError.Create(rsUndoUnavailable + ' ' + FUndoProblem);
+  try
+    RestoreFrom(FUndo[High(FUndo)].FileName);
+  except
+    DeleteFile(Cur);
+    raise;
+  end;
+  N := Length(FRedo);
+  SetLength(FRedo, N + 1);
+  FRedo[N].FileName := Cur;
+  FRedo[N].Name := FUndo[High(FUndo)].Name;
+  DeleteFile(FUndo[High(FUndo)].FileName);
+  SetLength(FUndo, Length(FUndo) - 1);
+  LoadAll;
+end;
+
+procedure TPartsLibrary.Redo;
+var
+  Cur: String;
+  N: Integer;
+begin
+  if not CanRedo then
+    raise EPartsError.Create(rsNothingToRedo);
+  Cur := TakeSnapshot;
+  if Cur = '' then
+    raise EPartsError.Create(rsUndoUnavailable + ' ' + FUndoProblem);
+  try
+    RestoreFrom(FRedo[High(FRedo)].FileName);
+  except
+    DeleteFile(Cur);
+    raise;
+  end;
+  N := Length(FUndo);
+  SetLength(FUndo, N + 1);
+  FUndo[N].FileName := Cur;
+  FUndo[N].Name := FRedo[High(FRedo)].Name;
+  DeleteFile(FRedo[High(FRedo)].FileName);
+  SetLength(FRedo, Length(FRedo) - 1);
+  LoadAll;
 end;
 
 { ===========================================================================
@@ -2512,7 +4581,11 @@ begin
   end;
   if (Col[0] < 0) or (Col[1] < 0) then
     raise EPartsError.Create(rsLineTheColumnsManufacturerAnd);
+  RequireEdit;
+  BackupBeforeBulk;
   Inc(FBatch);
+  BeginUndo;
+  FNextUndoName := rsUndoImportProducts;
   Exec('BEGIN');
   try
     for i := 1 to High(Rows) do
@@ -2522,10 +4595,12 @@ begin
     end;
     Touch;
     Exec('COMMIT');
+    EndUndo(True);
   except
     on E: Exception do
     begin
       sqlite3_exec(FDb, 'ROLLBACK', nil, nil, nil);
+      EndUndo(False);
       Dec(FBatch);
       LoadAll;
       raise EPartsError.Create(Format(rsLine, [LineNo, E.Message]));
@@ -2533,6 +4608,361 @@ begin
   end;
   Dec(FBatch);
   LoadAll;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.MergeFrom  (function)
+  Parameters:
+    const AFile: String - the other parts file (read only, never changed)
+    Apply: Boolean - True keeps the merge; False does it and rolls it back (a preview)
+  Returns:
+    TMergeResult - counts of what was (or would be) added and the list of conflicts
+  Notes:
+    B13. The other file is attached as "mg". Classes and kinds are matched by name, parts and products by UID. A part or product that is in both files is the same when its Revision and
+    Modified stamp are equal; otherwise it is a conflict and this file's version stays. New parts and products are copied with their children by adding a fixed number to the row
+    numbers of the other file (so no mapping tables are needed); the ones that cannot be taken over (name taken, class or fields that differ, units that differ) are listed instead.
+    Afterwards the file must be no less consistent than before (foreign keys, inheritance rules), else everything is undone.
+  =========================================================================== }
+function TPartsLibrary.MergeFrom(const AFile: String; Apply: Boolean): TMergeResult;
+var
+  R: TMergeResult;
+  OffP, OffPr, OffO, OffS, OffU, OffM: Int64;
+  BadBefore, FkBefore, TermBefore: Int64;
+  Attached, InTx: Boolean;
+  OtherVersion: Integer;
+  Msg: String;
+  QRows: TStringRows;
+  qi: Integer;
+
+  procedure AddConflict(const AArea, AItem, AReason: String);
+  var
+    N: Integer;
+  begin
+    N := Length(R.Conflicts);
+    SetLength(R.Conflicts, N + 1);
+    R.Conflicts[N].Area := AArea;
+    R.Conflicts[N].Item := AItem;
+    R.Conflicts[N].Reason := AReason;
+  end;
+
+  { ~ is a quote; @PR @P @O @S @U @M are the numbers added to the row numbers of the other file }
+  function Fix(const SQL: String): String;
+  begin
+    Result := StringReplace(SQL, '~', '''', [rfReplaceAll]);
+    Result := StringReplace(Result, '@PR', IntToStr(OffPr), [rfReplaceAll]);
+    Result := StringReplace(Result, '@P', IntToStr(OffP), [rfReplaceAll]);
+    Result := StringReplace(Result, '@O', IntToStr(OffO), [rfReplaceAll]);
+    Result := StringReplace(Result, '@S', IntToStr(OffS), [rfReplaceAll]);
+    Result := StringReplace(Result, '@U', IntToStr(OffU), [rfReplaceAll]);
+    Result := StringReplace(Result, '@M', IntToStr(OffM), [rfReplaceAll]);
+  end;
+
+  procedure X(const SQL: String);
+  begin
+    Exec(Fix(SQL));
+  end;
+
+  function Q(const SQL: String): TStringRows;
+  begin
+    Result := QueryRows(Fix(SQL));
+  end;
+
+  function Changes: Integer;
+  begin
+    Result := QueryInt('select changes()');
+  end;
+
+  function Quoted(const S: String): String;
+  begin
+    Result := StringReplace(S, '''', '''''', [rfReplaceAll]);
+  end;
+
+  { classes (T = PartClass) and kinds (ObjectKind): matched by name; new ones are added parent first; the fields this file lacks are added; same-named fields of another type are conflicts }
+  procedure MergeTree(const T, Id, FT, AreaName, Map: String; var Added: Integer);
+  var
+    Rows: TStringRows;
+    i, Round, N: Integer;
+  begin
+    Rows := Q('SELECT o.Name, 1 FROM mg.' + T + ' o JOIN ' + T + ' m ON m.Name = o.Name WHERE coalesce((SELECT p.Name FROM mg.' + T + ' p WHERE p.' + Id + ' = o.ParentID), ~~) <> ' +
+      'coalesce((SELECT p.Name FROM ' + T + ' p WHERE p.' + Id + ' = m.ParentID), ~~) OR o.Abstract <> m.Abstract');
+    for i := 0 to High(Rows) do
+    begin
+      AddConflict(AreaName, Rows[i][0], rsMergeClassDiffers);
+      if T = 'PartClass' then
+        X('INSERT OR IGNORE INTO mg_badclass VALUES (~' + Quoted(Rows[i][0]) + '~)');
+    end;
+    X('INSERT INTO ' + Map + ' SELECT Name FROM mg.' + T + ' WHERE Name NOT IN (SELECT Name FROM ' + T + ')');
+    for Round := 1 to 200 do
+    begin
+      X('INSERT INTO ' + T + '(ParentID, Name, Abstract, Description) SELECT (SELECT m.' + Id + ' FROM ' + T + ' m WHERE m.Name = (SELECT p.Name FROM mg.' + T + ' p WHERE p.' + Id +
+        ' = o.ParentID)), o.Name, o.Abstract, o.Description FROM mg.' + T + ' o WHERE o.Name NOT IN (SELECT Name FROM ' + T + ') AND (o.ParentID IS NULL OR ' +
+        '(SELECT p.Name FROM mg.' + T + ' p WHERE p.' + Id + ' = o.ParentID) IN (SELECT Name FROM ' + T + '))');
+      N := Changes;
+      Inc(Added, N);
+      if N = 0 then
+        Break;
+    end;
+    Rows := Q('SELECT ot.Name || ~.~ || f.Name, 1 FROM mg.' + FT + ' f JOIN mg.' + T + ' ot ON ot.' + Id + ' = f.' + Id + ' JOIN ' + T + ' mt ON mt.Name = ot.Name JOIN ' + FT +
+      ' g ON g.' + Id + ' = mt.' + Id + ' AND g.Name = f.Name WHERE g.Type <> f.Type OR coalesce(g.EnumValues, ~~) <> coalesce(f.EnumValues, ~~)');
+    for i := 0 to High(Rows) do
+      AddConflict(AreaName, Rows[i][0], Format(rsMergeFieldDiffers, [Rows[i][0]]));
+    X('INSERT INTO ' + FT + '(' + Id + ', Name, Type, Unit, EnumValues, Required, Description) SELECT (SELECT m.' + Id + ' FROM ' + T + ' m WHERE m.Name = ot.Name), f.Name, f.Type, f.Unit, ' +
+      'f.EnumValues, f.Required, f.Description FROM mg.' + FT + ' f JOIN mg.' + T + ' ot ON ot.' + Id + ' = f.' + Id + ' WHERE ot.Name IN (SELECT Name FROM ' + T + ') AND NOT EXISTS ' +
+      '(SELECT 1 FROM ' + FT + ' g JOIN ' + T + ' gt ON gt.' + Id + ' = g.' + Id + ' WHERE gt.Name = ot.Name AND g.Name = f.Name)');
+    Inc(R.FieldsAdded, Changes);
+  end;
+
+  { leaves out the new parts (PartsOrProducts = 'np' / 'nprod') for which Cond holds, naming each as a conflict; Cond may use p (their row), oc (their class) and mc (this file's class of that name) }
+  procedure Exclude(const Tbl, Idc, Reason, Cond: String);
+  var
+    Rows: TStringRows;
+    i: Integer;
+    NameSql, AreaName, SetTbl: String;
+  begin
+    if Tbl = 'Part' then
+    begin
+      NameSql := 'p.Name || ~ (~ || oc.Name || ~)~';
+      AreaName := rsIntAreaParts;
+      SetTbl := 'mg_np';
+    end
+    else
+    begin
+      NameSql := 'p.Manufacturer || ~ ~ || p.MPN';
+      AreaName := rsIntAreaProducts;
+      SetTbl := 'mg_nprod';
+    end;
+    Rows := Q('SELECT p.' + Idc + ', ' + NameSql + ' FROM mg.' + Tbl + ' p JOIN mg.PartClass oc ON oc.ClassID = p.ClassID LEFT JOIN PartClass mc ON mc.Name = oc.Name WHERE p.' + Idc +
+      ' IN (SELECT Old FROM ' + SetTbl + ') AND (' + Cond + ')');
+    for i := 0 to High(Rows) do
+    begin
+      AddConflict(AreaName, Rows[i][1], Reason);
+      X('DELETE FROM ' + SetTbl + ' WHERE Old = ' + Rows[i][0]);
+    end;
+  end;
+
+  { parts / products in both files: the same when Revision and Modified are equal, else a conflict }
+  procedure CompareExisting(const Tbl, Idc, NameSql, AreaName, Reason: String; var Same: Integer);
+  var
+    Rows: TStringRows;
+    i: Integer;
+  begin
+    Rows := Q('SELECT ' + NameSql + ', coalesce(m.Revision, ~~), coalesce(m.Modified, ~~), coalesce(p.Revision, ~~), coalesce(p.Modified, ~~) FROM mg.' + Tbl + ' p JOIN ' + Tbl + ' m ON m.UID = p.UID');
+    for i := 0 to High(Rows) do
+      if (Rows[i][1] = Rows[i][3]) and (Rows[i][2] = Rows[i][4]) then
+        Inc(Same)
+      else
+        AddConflict(AreaName, Rows[i][0], Format(Reason, [Rows[i][1], Rows[i][2], Rows[i][3], Rows[i][4]]));
+  end;
+
+  function PrMap(const Col: String): String;
+  begin
+    Result := '(SELECT m.ProductID FROM Product m JOIN mg.Product t ON t.UID = m.UID WHERE t.ProductID = ' + Col + ')';
+  end;
+
+begin
+  R := Default(TMergeResult);
+  SetLength(R.Conflicts, 0);
+  Result := R;
+  RequireEdit;
+  if SameFileName(ExpandFileName(AFile), ExpandFileName(FFileName)) then
+    raise EPartsError.Create(rsMergeSameFile);
+  if not FileExists(AFile) then
+    raise EPartsError.Create(Format(rsTheFileCannotBeRead, [AFile]));
+  Attached := False;
+  InTx := False;
+  try
+    try
+      Exec('ATTACH DATABASE ' + SqlQ(AFile) + ' AS mg');
+      Attached := True;
+      if QueryInt('select count(*) from mg.sqlite_master where name = ''FormatInfo''') = 0 then
+        raise EPartsError.Create(rsMergeNotParts);
+      if QueryText('select Format from mg.FormatInfo') <> 'TyCAD-Parts' then
+        raise EPartsError.Create(rsMergeNotParts);
+      OtherVersion := QueryInt('select SchemaVersion from mg.FormatInfo');
+      if OtherVersion <> FSchemaVersion then
+        raise EPartsError.Create(Format(rsMergeOtherVersion, [OtherVersion, FSchemaVersion]));
+      if Apply then
+        BackupBeforeBulk;
+      OffP := QueryInt('select coalesce(max(PartID), 0) from Part');
+      OffPr := QueryInt('select coalesce(max(ProductID), 0) from Product');
+      OffO := QueryInt('select coalesce(max(ObjectID), 0) from PartObject');
+      OffS := QueryInt('select coalesce(max(SymbolID), 0) from Symbol');
+      OffU := QueryInt('select coalesce(max(OutlineID), 0) from Outline2D');
+      OffM := QueryInt('select coalesce(max(ModelID), 0) from Model3D');
+      BadBefore := BadInheritance;
+      FkBefore := QueryInt('select count(*) from pragma_foreign_key_check');
+      Inc(FBatch);
+      BeginUndo;
+      FNextUndoName := rsUndoMergeParts;
+      Exec('BEGIN');
+      InTx := True;
+      X('CREATE TEMP TABLE IF NOT EXISTS mg_np(Old INTEGER PRIMARY KEY)');
+      X('CREATE TEMP TABLE IF NOT EXISTS mg_nprod(Old INTEGER PRIMARY KEY)');
+      X('CREATE TEMP TABLE IF NOT EXISTS mg_field(Old INTEGER PRIMARY KEY, New INTEGER)');
+      X('CREATE TEMP TABLE IF NOT EXISTS mg_kfield(Old INTEGER PRIMARY KEY, New INTEGER)');
+      X('CREATE TEMP TABLE IF NOT EXISTS mg_badclass(Name TEXT PRIMARY KEY)');
+      X('CREATE TEMP TABLE IF NOT EXISTS mg_newclass(Name TEXT PRIMARY KEY)');
+      X('CREATE TEMP TABLE IF NOT EXISTS mg_newkind(Name TEXT PRIMARY KEY)');
+      X('DELETE FROM mg_np'); X('DELETE FROM mg_nprod'); X('DELETE FROM mg_field'); X('DELETE FROM mg_kfield');
+      X('DELETE FROM mg_badclass'); X('DELETE FROM mg_newclass'); X('DELETE FROM mg_newkind');
+
+      { quantities: the ones this file lacks are added; one with another unit or sense is a conflict (this file's stays) }
+      QRows := Q('SELECT o.Name, o.Unit || ~/~ || o.Sense || ~ there, ~ || m.Unit || ~/~ || m.Sense || ~ here~ FROM mg.RatingQuantity o JOIN RatingQuantity m ON m.Name = o.Name ' +
+        'WHERE o.Unit <> m.Unit OR o.Sense <> m.Sense');
+      for qi := 0 to High(QRows) do
+        AddConflict(rsIntAreaRatings, QRows[qi][0], Format(rsMergeQuantityDiffers, [QRows[qi][1]]));
+      X('INSERT INTO RatingQuantity(Name, Unit, Sense, Description) SELECT Name, Unit, Sense, Description FROM mg.RatingQuantity WHERE Name NOT IN (SELECT Name FROM RatingQuantity)');
+      MergeTree('ObjectKind', 'KindID', 'KindFieldDef', rsIntAreaClasses, 'mg_newkind', R.KindsAdded);
+      MergeTree('PartClass', 'ClassID', 'FieldDef', rsIntAreaClasses, 'mg_newclass', R.ClassesAdded);
+      X('INSERT OR IGNORE INTO ClassAllowsKind(ClassID, KindID, MinCount, MaxCount) SELECT mc.ClassID, mk.KindID, a.MinCount, a.MaxCount FROM mg.ClassAllowsKind a ' +
+        'JOIN mg.PartClass oc ON oc.ClassID = a.ClassID JOIN mg.ObjectKind ok ON ok.KindID = a.KindID JOIN PartClass mc ON mc.Name = oc.Name JOIN ObjectKind mk ON mk.Name = ok.Name ' +
+        'WHERE oc.Name IN (SELECT Name FROM mg_newclass)');
+      X('INSERT INTO mg_field SELECT f.FieldID, g.FieldID FROM mg.FieldDef f JOIN mg.PartClass ot ON ot.ClassID = f.ClassID JOIN PartClass mt ON mt.Name = ot.Name JOIN FieldDef g ' +
+        'ON g.ClassID = mt.ClassID AND g.Name = f.Name AND g.Type = f.Type AND coalesce(g.EnumValues, ~~) = coalesce(f.EnumValues, ~~)');
+      X('INSERT INTO mg_kfield SELECT f.FieldID, g.FieldID FROM mg.KindFieldDef f JOIN mg.ObjectKind ot ON ot.KindID = f.KindID JOIN ObjectKind mt ON mt.Name = ot.Name JOIN KindFieldDef g ' +
+        'ON g.KindID = mt.KindID AND g.Name = f.Name AND g.Type = f.Type AND coalesce(g.EnumValues, ~~) = coalesce(f.EnumValues, ~~)');
+
+      { parts and products in both files }
+      CompareExisting('Part', 'PartID', 'p.Name', rsIntAreaParts, rsMergePartDiffers, R.PartsSame);
+      CompareExisting('Product', 'ProductID', '(p.Manufacturer || ~ ~ || p.MPN)', rsIntAreaProducts, rsMergePartDiffers, R.ProductsSame);
+
+      { the new ones that can be taken over }
+      X('INSERT INTO mg_np SELECT PartID FROM mg.Part WHERE UID NOT IN (SELECT UID FROM Part)');
+      X('INSERT INTO mg_nprod SELECT ProductID FROM mg.Product WHERE UID NOT IN (SELECT UID FROM Product)');
+      Exclude('Part', 'PartID', rsMergeNoClass, 'mc.ClassID IS NULL');
+      Exclude('Part', 'PartID', rsMergeClassBad, 'oc.Name IN (SELECT Name FROM mg_badclass)');
+      Exclude('Part', 'PartID', rsMergeClassAbstract, 'mc.Abstract = 1');
+      Exclude('Part', 'PartID', rsMergeNameTaken, 'EXISTS (SELECT 1 FROM Part m WHERE m.ClassID = mc.ClassID AND m.Name = p.Name)');
+      Exclude('Part', 'PartID', rsMergeValueField, 'EXISTS (SELECT 1 FROM mg.PartValue v WHERE v.PartID = p.PartID AND v.FieldID NOT IN ' +
+        '(SELECT f.Old FROM mg_field f JOIN ClassFields cf ON cf.FieldID = f.New WHERE cf.ClassID = mc.ClassID))');
+      Exclude('Part', 'PartID', rsMergeChildKind, 'EXISTS (SELECT 1 FROM mg.PartObject o JOIN mg.ObjectKind ok ON ok.KindID = o.KindID WHERE o.PartID = p.PartID AND NOT EXISTS ' +
+        '(SELECT 1 FROM ClassKinds ck JOIN ObjectKind mk ON mk.KindID = ck.KindID WHERE ck.ClassID = mc.ClassID AND mk.Name = ok.Name))');
+      Exclude('Part', 'PartID', rsMergeChildField, 'EXISTS (SELECT 1 FROM mg.ObjectValue ov JOIN mg.PartObject o ON o.ObjectID = ov.ObjectID JOIN mg.ObjectKind ok ON ok.KindID = o.KindID ' +
+        'WHERE o.PartID = p.PartID AND ov.FieldID NOT IN (SELECT kf.Old FROM mg_kfield kf JOIN KindFields x ON x.FieldID = kf.New JOIN ObjectKind mk ON mk.KindID = x.KindID WHERE mk.Name = ok.Name))');
+      Exclude('Part', 'PartID', rsMergeRatingUnit, 'EXISTS (SELECT 1 FROM mg.Rating r WHERE r.PartID = p.PartID AND (SELECT q.Unit FROM RatingQuantity q WHERE q.Name = r.Quantity) IS NOT r.Unit)');
+      Exclude('Product', 'ProductID', rsMergeNoClass, 'mc.ClassID IS NULL');
+      Exclude('Product', 'ProductID', rsMergeClassBad, 'oc.Name IN (SELECT Name FROM mg_badclass)');
+      Exclude('Product', 'ProductID', rsMergeClassAbstract, 'mc.Abstract = 1');
+      Exclude('Product', 'ProductID', rsMergeProductNameTaken, 'EXISTS (SELECT 1 FROM Product m WHERE m.Manufacturer = p.Manufacturer AND m.MPN = p.MPN)');
+      Exclude('Product', 'ProductID', rsMergeRatingUnit, 'EXISTS (SELECT 1 FROM mg.Rating r WHERE r.ProductID = p.ProductID AND (SELECT q.Unit FROM RatingQuantity q WHERE q.Name = r.Quantity) IS NOT r.Unit)');
+      R.PartsAdded := QueryInt('select count(*) from mg_np');
+      R.ProductsAdded := QueryInt('select count(*) from mg_nprod');
+
+      { parts }
+      X('INSERT INTO Part(PartID, UID, ClassID, Name, Description, RefPrefix, Status, BaseDefault, Revision, Modified) SELECT p.PartID + @P, p.UID, mc.ClassID, p.Name, p.Description, ' +
+        'p.RefPrefix, p.Status, NULL, p.Revision, p.Modified FROM mg.Part p JOIN mg.PartClass oc ON oc.ClassID = p.ClassID JOIN PartClass mc ON mc.Name = oc.Name WHERE p.PartID IN (SELECT Old FROM mg_np)');
+      X('INSERT INTO PartValue(PartID, FieldID, ValueNum, ValueText) SELECT v.PartID + @P, f.New, v.ValueNum, v.ValueText FROM mg.PartValue v JOIN mg_field f ON f.Old = v.FieldID ' +
+        'WHERE v.PartID IN (SELECT Old FROM mg_np)');
+      X('INSERT INTO PartObject(ObjectID, PartID, ParentObjectID, KindID, Name, Designator, Sort, Description) SELECT o.ObjectID + @O, o.PartID + @P, NULL, mk.KindID, o.Name, o.Designator, ' +
+        'o.Sort, o.Description FROM mg.PartObject o JOIN mg.ObjectKind ok ON ok.KindID = o.KindID JOIN ObjectKind mk ON mk.Name = ok.Name WHERE o.PartID IN (SELECT Old FROM mg_np)');
+      X('UPDATE PartObject SET ParentObjectID = (SELECT o.ParentObjectID + @O FROM mg.PartObject o WHERE o.ObjectID = PartObject.ObjectID - @O) WHERE PartID IN (SELECT Old + @P FROM mg_np) ' +
+        'AND (SELECT o.ParentObjectID FROM mg.PartObject o WHERE o.ObjectID = PartObject.ObjectID - @O) IS NOT NULL');
+      X('INSERT INTO ObjectValue(ObjectID, FieldID, ValueNum, ValueText) SELECT ov.ObjectID + @O, kf.New, ov.ValueNum, ov.ValueText FROM mg.ObjectValue ov JOIN mg.PartObject o ON o.ObjectID = ov.ObjectID ' +
+        'JOIN mg_kfield kf ON kf.Old = ov.FieldID WHERE o.PartID IN (SELECT Old FROM mg_np)');
+      X('INSERT INTO Rating(PartID, ProductID, ObjectID, AppliesTo, Quantity, Min, Typ, Max, Unit, Condition) SELECT r.PartID + @P, NULL, CASE WHEN r.ObjectID IS NULL THEN NULL ELSE r.ObjectID + @O END, ' +
+        'NULL, r.Quantity, r.Min, r.Typ, r.Max, r.Unit, r.Condition FROM mg.Rating r WHERE r.PartID IN (SELECT Old FROM mg_np)');
+      X('INSERT INTO Link(PartID, FromObject, ToObject, Relation) SELECT l.PartID + @P, l.FromObject + @O, l.ToObject + @O, l.Relation FROM mg.Link l WHERE l.PartID IN (SELECT Old FROM mg_np)');
+      X('INSERT INTO Symbol(SymbolID, PartID, Standard, Purpose, PartNo, Name, Drawing, OriginX, OriginY, ShowsObject) SELECT s.SymbolID + @S, s.PartID + @P, s.Standard, s.Purpose, s.PartNo, s.Name, ' +
+        's.Drawing, s.OriginX, s.OriginY, CASE WHEN s.ShowsObject IS NULL THEN NULL ELSE s.ShowsObject + @O END FROM mg.Symbol s WHERE s.PartID IN (SELECT Old FROM mg_np)');
+      X('UPDATE Part SET BaseDefault = (SELECT p.BaseDefault + @S FROM mg.Part p WHERE p.PartID = Part.PartID - @P) WHERE PartID IN (SELECT Old + @P FROM mg_np) ' +
+        'AND (SELECT p.BaseDefault FROM mg.Part p WHERE p.PartID = Part.PartID - @P) IS NOT NULL');
+      X('INSERT INTO SymbolPin(SymbolID, ObjectID, X, Y, Direction) SELECT sp.SymbolID + @S, sp.ObjectID + @O, sp.X, sp.Y, sp.Direction FROM mg.SymbolPin sp JOIN mg.Symbol s ON s.SymbolID = sp.SymbolID ' +
+        'WHERE s.PartID IN (SELECT Old FROM mg_np)');
+      X('INSERT INTO PartGlyph(PartID, Size, Png) SELECT g.PartID + @P, g.Size, g.Png FROM mg.PartGlyph g WHERE g.PartID IN (SELECT Old FROM mg_np)');
+      X('INSERT INTO PartTag(PartID, Tag) SELECT t.PartID + @P, t.Tag FROM mg.PartTag t WHERE t.PartID IN (SELECT Old FROM mg_np)');
+      X('INSERT INTO PartRule(PartID, Kind, TargetClassID, TargetPartID, Note) SELECT r.PartID + @P, r.Kind, (SELECT mc.ClassID FROM PartClass mc JOIN mg.PartClass oc ON oc.Name = mc.Name WHERE oc.ClassID = r.TargetClassID), ' +
+        '(SELECT m.PartID FROM Part m JOIN mg.Part t ON t.UID = m.UID WHERE t.PartID = r.TargetPartID), r.Note FROM mg.PartRule r WHERE r.PartID IN (SELECT Old FROM mg_np)');
+
+      { products }
+      X('INSERT INTO Product(ProductID, UID, ClassID, Manufacturer, MPN, Series, Description, Status, ReplacedBy, Revision, Modified) SELECT p.ProductID + @PR, p.UID, mc.ClassID, p.Manufacturer, p.MPN, ' +
+        'p.Series, p.Description, p.Status, NULL, p.Revision, p.Modified FROM mg.Product p JOIN mg.PartClass oc ON oc.ClassID = p.ClassID JOIN PartClass mc ON mc.Name = oc.Name ' +
+        'WHERE p.ProductID IN (SELECT Old FROM mg_nprod)');
+      X('UPDATE Product SET ReplacedBy = ' + PrMap('(SELECT o.ReplacedBy FROM mg.Product o WHERE o.ProductID = Product.ProductID - @PR)') + ' WHERE ProductID IN (SELECT Old + @PR FROM mg_nprod)');
+      X('INSERT INTO Rating(PartID, ProductID, ObjectID, AppliesTo, Quantity, Min, Typ, Max, Unit, Condition) SELECT NULL, r.ProductID + @PR, NULL, r.AppliesTo, r.Quantity, r.Min, r.Typ, r.Max, r.Unit, ' +
+        'r.Condition FROM mg.Rating r WHERE r.ProductID IN (SELECT Old FROM mg_nprod)');
+      X('INSERT INTO Outline2D(OutlineID, ProductID, Name, Drawing, Width, Height, Units, HolesJson, KeepOutJson) SELECT u.OutlineID + @U, u.ProductID + @PR, u.Name, u.Drawing, u.Width, u.Height, u.Units, ' +
+        'u.HolesJson, u.KeepOutJson FROM mg.Outline2D u WHERE u.ProductID IN (SELECT Old FROM mg_nprod)');
+      TermBefore := QueryInt(Fix('select count(*) from mg.OutlineTerminal t join mg.Outline2D u on u.OutlineID = t.OutlineID where u.ProductID in (select Old from mg_nprod)')) +
+        QueryInt(Fix('select count(*) from mg.ModelTerminal t join mg.Model3D d on d.ModelID = t.ModelID where d.ProductID in (select Old from mg_nprod)'));
+      X('INSERT INTO OutlineTerminal(OutlineID, ObjectID, X, Y) SELECT t.OutlineID + @U, t.ObjectID + @O, t.X, t.Y FROM mg.OutlineTerminal t JOIN mg.Outline2D u ON u.OutlineID = t.OutlineID ' +
+        'JOIN mg.PartObject o ON o.ObjectID = t.ObjectID WHERE u.ProductID IN (SELECT Old FROM mg_nprod) AND o.PartID IN (SELECT Old FROM mg_np)');
+      Dec(TermBefore, Changes);
+      { (J57: a model linked to another takes a copy of its file: the one it uses may not come along) }
+      X('INSERT INTO Model3D(ModelID, ProductID, Format, Units, FileName, Data, Width, Height, Depth, Mounting, OriginNote) SELECT d.ModelID + @M, d.ProductID + @PR, d.Format, d.Units, d.FileName, ' +
+        'coalesce(d.Data, (select s.Data from mg.Model3D s where s.ModelID = d.DataOf)), ' +
+        'd.Width, d.Height, d.Depth, d.Mounting, d.OriginNote FROM mg.Model3D d WHERE d.ProductID IN (SELECT Old FROM mg_nprod)');
+      X('INSERT INTO ModelTerminal(ModelID, ObjectID, X, Y, Z, NormalX, NormalY, NormalZ) SELECT t.ModelID + @M, t.ObjectID + @O, t.X, t.Y, t.Z, t.NormalX, t.NormalY, t.NormalZ FROM mg.ModelTerminal t ' +
+        'JOIN mg.Model3D d ON d.ModelID = t.ModelID JOIN mg.PartObject o ON o.ObjectID = t.ObjectID WHERE d.ProductID IN (SELECT Old FROM mg_nprod) AND o.PartID IN (SELECT Old FROM mg_np)');
+      Dec(TermBefore, Changes);
+      R.TerminalsSkipped := TermBefore;
+      X('INSERT INTO Document(ProductID, Kind, Title, Url, FileName, Data, Revision, Sha256) SELECT d.ProductID + @PR, d.Kind, d.Title, d.Url, d.FileName, d.Data, d.Revision, d.Sha256 FROM mg.Document d ' +
+        'WHERE d.ProductID IN (SELECT Old FROM mg_nprod)');
+      X('INSERT INTO Approval(ProductID, Body, Certificate, Scope, Expires) SELECT a.ProductID + @PR, a.Body, a.Certificate, a.Scope, a.Expires FROM mg.Approval a WHERE a.ProductID IN (SELECT Old FROM mg_nprod)');
+      X('INSERT OR IGNORE INTO Supplier(Name) SELECT s.Name FROM mg.Supplier s WHERE s.SupplierID IN (SELECT o.SupplierID FROM mg.Offer o WHERE o.ProductID IN (SELECT Old FROM mg_nprod))');
+      X('INSERT INTO Offer(ProductID, SupplierID, SKU, Url, Currency, UnitPrice, MinQty, LeadDays, Checked) SELECT o.ProductID + @PR, (SELECT m.SupplierID FROM Supplier m JOIN mg.Supplier t ON t.Name = m.Name ' +
+        'WHERE t.SupplierID = o.SupplierID), o.SKU, o.Url, o.Currency, o.UnitPrice, o.MinQty, o.LeadDays, o.Checked FROM mg.Offer o WHERE o.ProductID IN (SELECT Old FROM mg_nprod)');
+      X('INSERT INTO ProductOption(ProductID, Code, Description, ChangesField, Value) SELECT o.ProductID + @PR, o.Code, o.Description, (SELECT f.New FROM mg_field f WHERE f.Old = o.ChangesField), o.Value ' +
+        'FROM mg.ProductOption o WHERE o.ProductID IN (SELECT Old FROM mg_nprod)');
+      X('INSERT OR IGNORE INTO Substitute(ProductID, SubstituteID, DropIn, Note) SELECT ' + PrMap('s.ProductID') + ', ' + PrMap('s.SubstituteID') + ', s.DropIn, s.Note FROM mg.Substitute s ' +
+        'WHERE s.ProductID IN (SELECT Old FROM mg_nprod) AND ' + PrMap('s.ProductID') + ' IS NOT NULL AND ' + PrMap('s.SubstituteID') + ' IS NOT NULL');
+      X('INSERT OR IGNORE INTO PartProduct(PartID, ProductID, Preferred, Note) SELECT pp.PartID + @P, ' + PrMap('pp.ProductID') + ', pp.Preferred, pp.Note FROM mg.PartProduct pp ' +
+        'WHERE pp.PartID IN (SELECT Old FROM mg_np) AND ' + PrMap('pp.ProductID') + ' IS NOT NULL');
+
+      if BadInheritance > BadBefore then
+        raise EPartsError.Create(rsMergeBroke);
+      if QueryInt('select count(*) from pragma_foreign_key_check') > FkBefore then
+        raise EPartsError.Create(rsMergeBroke);
+      if Apply and ((R.PartsAdded + R.ProductsAdded + R.ClassesAdded + R.KindsAdded + R.FieldsAdded) > 0) then
+        Touch;
+      if Apply then
+      begin
+        Exec('COMMIT');
+        EndUndo(True);
+      end
+      else
+      begin
+        sqlite3_exec(FDb, 'ROLLBACK', nil, nil, nil);
+        EndUndo(False);
+      end;
+      InTx := False;
+    except
+      on E: Exception do
+      begin
+        Msg := E.Message;
+        if InTx then
+        begin
+          sqlite3_exec(FDb, 'ROLLBACK', nil, nil, nil);
+          EndUndo(False);
+          InTx := False;
+        end;
+        R.PartsAdded := 0;
+        if FBatch > 0 then
+          Dec(FBatch);
+        if Attached then
+          sqlite3_exec(FDb, 'DETACH DATABASE mg', nil, nil, nil);
+        Attached := False;
+        LoadAll;
+        if E is EPartsError then
+          raise EPartsError.Create(Format(rsMergeFailed, [Msg]))
+        else
+          raise;
+      end;
+    end;
+    if FBatch > 0 then
+      Dec(FBatch);
+  finally
+    sqlite3_exec(FDb, 'DROP TABLE IF EXISTS temp.mg_np', nil, nil, nil);
+    sqlite3_exec(FDb, 'DROP TABLE IF EXISTS temp.mg_nprod', nil, nil, nil);
+    sqlite3_exec(FDb, 'DROP TABLE IF EXISTS temp.mg_field', nil, nil, nil);
+    sqlite3_exec(FDb, 'DROP TABLE IF EXISTS temp.mg_kfield', nil, nil, nil);
+    sqlite3_exec(FDb, 'DROP TABLE IF EXISTS temp.mg_badclass', nil, nil, nil);
+    sqlite3_exec(FDb, 'DROP TABLE IF EXISTS temp.mg_newclass', nil, nil, nil);
+    sqlite3_exec(FDb, 'DROP TABLE IF EXISTS temp.mg_newkind', nil, nil, nil);
+    if Attached then
+      sqlite3_exec(FDb, 'DETACH DATABASE mg', nil, nil, nil);
+  end;
+  LoadAll;
+  Result := R;
 end;
 
 { ===========================================================================
@@ -2627,10 +5057,11 @@ end;
   Parameters:
     PartID: Int64 - the part
     ExceptSymbolID: Int64 - a symbol whose own choice stays on offer (0 or -1 for a symbol that is not stored yet)
+    const AStandard, APurpose: String - only symbols of this drawing standard and purpose count ('' for any): a coil can have an IEC and an ANSI symbol
   Returns:
-    TObjectRefArray - the coils, poles and contacts of the part that no other symbol shows yet, in the order of FunctionObjects
+    TObjectRefArray - the coils, poles and contacts of the part that no other symbol (of that standard and purpose) shows yet, in the order of FunctionObjects
   =========================================================================== }
-function TPartsLibrary.UnshownObjects(PartID, ExceptSymbolID: Int64): TObjectRefArray;
+function TPartsLibrary.UnshownObjects(PartID, ExceptSymbolID: Int64; const AStandard: String; const APurpose: String): TObjectRefArray;
 var
   All: TObjectRefArray;
   Used: array of Int64;
@@ -2641,10 +5072,14 @@ begin
   SetLength(Result, 0);
   SetLength(Used, 0);
   All := PlaceableObjects(PartID);
-  St := Prepare('select ShowsObject from Symbol where PartID = ? and SymbolID <> ? and ShowsObject is not null');
+  St := Prepare('select ShowsObject from Symbol where PartID = ? and SymbolID <> ? and ShowsObject is not null and (? = '''' or upper(Standard) = upper(?)) and (? = '''' or Purpose = ?)');
   try
     sqlite3_bind_int64(St, 1, PartID);
     sqlite3_bind_int64(St, 2, ExceptSymbolID);
+    sqlite3_bind_text(St, 3, PChar(AStandard), Length(AStandard), sqlite3_destructor_type(-1));
+    sqlite3_bind_text(St, 4, PChar(AStandard), Length(AStandard), sqlite3_destructor_type(-1));
+    sqlite3_bind_text(St, 5, PChar(APurpose), Length(APurpose), sqlite3_destructor_type(-1));
+    sqlite3_bind_text(St, 6, PChar(APurpose), Length(APurpose), sqlite3_destructor_type(-1));
     while sqlite3_step(St) = SQLITE_ROW do
     begin
       SetLength(Used, Length(Used) + 1);
@@ -2665,6 +5100,48 @@ begin
       Result[High(Result)] := All[i];
     end;
   end;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.ShowsInUse  (function)
+  Parameters:
+    PartID, ExceptSymbolID: Int64 - the part, and a symbol left out (the one being edited; 0 for none)
+  Returns:
+    TShowsUseArray - for each other symbol that shows an object: its standard, purpose and the object
+  =========================================================================== }
+function TPartsLibrary.ShowsInUse(PartID, ExceptSymbolID: Int64): TShowsUseArray;
+var
+  St: Psqlite3_stmt;
+  N: Integer;
+begin
+  SetLength(Result, 0);
+  St := Prepare('select coalesce(Standard, ''''), coalesce(Purpose, ''''), ShowsObject from Symbol where PartID = ? and SymbolID <> ? and ShowsObject is not null');
+  try
+    sqlite3_bind_int64(St, 1, PartID);
+    sqlite3_bind_int64(St, 2, ExceptSymbolID);
+    while sqlite3_step(St) = SQLITE_ROW do
+    begin
+      N := Length(Result);
+      SetLength(Result, N + 1);
+      Result[N].Standard := ColText(St, 0);
+      Result[N].Purpose := ColText(St, 1);
+      Result[N].ObjectID := sqlite3_column_int64(St, 2);
+    end;
+  finally
+    sqlite3_finalize(St);
+  end;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.DefaultStandard  (function)
+  Parameters:
+    PartID: Int64 - the part
+  Returns:
+    String - the drawing standard of the part's default symbol, '' when it has none
+  =========================================================================== }
+function TPartsLibrary.DefaultStandard(PartID: Int64): String;
+begin
+  Result := QueryText('select coalesce((select s.Standard from Symbol s join Part p on p.BaseDefault = s.SymbolID where p.PartID = ' + IntToStr(PartID) + '), '''')');
 end;
 
 { ===========================================================================
@@ -2982,6 +5459,139 @@ begin
 end;
 
 { ===========================================================================
+  TPartsLibrary.MoveSwitchObject  (procedure)
+  Parameters:
+    ObjectID: Int64 - the object to move (a contact or a pole of the Poles and Contacts dialog; any object works)
+    NewParentID: Int64 - the object it goes in, 0 = directly in the part
+    BeforeID: Int64 - the object it is put in front of (an object of NewParentID), 0 = after the last object below NewParentID
+  Notes:
+    The objects below ObjectID go along. The part's objects are numbered again in their new order (Sort 10, 20 ...). The rules of AddObject apply to the new parent (the
+    class must allow the kind, an object cannot go inside itself); BeforeID must not be the object or one below it. One undo step, one revision of the part.
+  =========================================================================== }
+procedure TPartsLibrary.MoveSwitchObject(ObjectID, NewParentID, BeforeID: Int64);
+var
+  PartID: Int64;
+  Idx, i, j, Pos_, N: Integer;
+  All, Rest, Block, Order: TObjectRefArray;
+  Moved: array of Boolean;
+  Changed: Boolean;
+  Steps: array of String;
+  Me: TObjectRef;
+
+  { True when the object at index k of All is ObjectID or lies below it }
+  function Below(k: Integer; Top: Int64): Boolean;
+  var
+    Cur: Int64;
+    Guard, m: Integer;
+  begin
+    Result := False;
+    Cur := All[k].ID;
+    Guard := 0;
+    while (Cur <> 0) and (Guard <= Length(All)) do
+    begin
+      if Cur = Top then
+      begin
+        Result := True;
+        Break;
+      end;
+      m := 0;
+      while (m <= High(All)) and (All[m].ID <> Cur) do
+        Inc(m);
+      if m > High(All) then
+        Cur := 0
+      else
+        Cur := All[m].ParentID;
+      Inc(Guard);
+    end;
+  end;
+
+begin
+  PartID := QueryInt('select coalesce(PartID, 0) from PartObject where ObjectID = ' + IntToStr(ObjectID));
+  Idx := PartIndexOfID(PartID);
+  if Idx < 0 then
+    raise EPartsError.Create(rsThatObjectIsNotIn);
+  All := PartObjects(PartID);
+  SetLength(Moved, Length(All));
+  Me.ID := 0;
+  for i := 0 to High(All) do
+  begin
+    Moved[i] := Below(i, ObjectID);
+    if All[i].ID = ObjectID then
+      Me := All[i];
+  end;
+  CheckObject(PartID, ObjectID, NewParentID, Me.KindID, Me.Name);
+  SetLength(Rest, 0);
+  SetLength(Block, 0);
+  for i := 0 to High(All) do
+    if Moved[i] then
+    begin
+      SetLength(Block, Length(Block) + 1);
+      Block[High(Block)] := All[i];
+    end
+    else
+    begin
+      SetLength(Rest, Length(Rest) + 1);
+      Rest[High(Rest)] := All[i];
+    end;
+  { where the block goes in the objects that stay }
+  Pos_ := -1;
+  if BeforeID <> 0 then
+  begin
+    for i := 0 to High(Rest) do
+      if Rest[i].ID = BeforeID then
+        Pos_ := i;
+    if Pos_ < 0 then
+      raise EPartsError.Create(rsAnObjectCannotBePlaced);
+  end
+  else if NewParentID <> 0 then
+  begin
+    for i := 0 to High(Rest) do
+      for j := 0 to High(All) do
+        if (All[j].ID = Rest[i].ID) and Below(j, NewParentID) then
+          Pos_ := i + 1;
+    if Pos_ < 0 then
+      raise EPartsError.Create(rsTheParentIsNotAn);
+  end
+  else
+    Pos_ := Length(Rest);
+  SetLength(Order, 0);
+  for i := 0 to Pos_ - 1 do
+  begin
+    SetLength(Order, Length(Order) + 1);
+    Order[High(Order)] := Rest[i];
+  end;
+  for i := 0 to High(Block) do
+  begin
+    SetLength(Order, Length(Order) + 1);
+    Order[High(Order)] := Block[i];
+  end;
+  for i := Pos_ to High(Rest) do
+  begin
+    SetLength(Order, Length(Order) + 1);
+    Order[High(Order)] := Rest[i];
+  end;
+  Changed := Me.ParentID <> NewParentID;
+  SetLength(Steps, 0);
+  for i := 0 to High(Order) do
+  begin
+    N := (i + 1) * 10;
+    if Order[i].Sort <> N then
+    begin
+      SetLength(Steps, Length(Steps) + 1);
+      Steps[High(Steps)] := 'UPDATE PartObject SET Sort = ' + IntToStr(N) + ' WHERE ObjectID = ' + IntToStr(Order[i].ID);
+    end;
+    if Order[i].ID <> All[i].ID then
+      Changed := True;
+  end;
+  if not Changed then
+    Exit;      { (dropped where it already is: nothing to store, no revision) }
+  SetLength(Steps, Length(Steps) + 2);
+  Steps[High(Steps) - 1] := 'UPDATE PartObject SET ParentObjectID = ' + ObjectParentSql(NewParentID) + ' WHERE ObjectID = ' + IntToStr(ObjectID);
+  Steps[High(Steps)] := 'UPDATE Part SET Revision = ' + SqlQ(RevisionAfter(Idx)) + ', Modified = datetime(''now'') WHERE PartID = ' + IntToStr(PartID);
+  Mutate(Steps);
+end;
+
+{ ===========================================================================
   TPartsLibrary.SetSwitchContact  (procedure)
   Parameters:
     ObjectID: Int64 - a contact
@@ -3040,6 +5650,19 @@ end;
   =========================================================================== }
 function TPartsLibrary.ContactSymbolXml(PartID: Int64; const Form: String): String;
 var
+  Std: String;
+begin
+  { the contact symbols of the default's drawing standard first (IEC and ANSI contact symbols can both be stored), else those of any standard }
+  Std := DefaultStandard(PartID);
+  Result := '';
+  if Std <> '' then
+    Result := ContactSymbolXmlOf(PartID, Form, Std);
+  if Result = '' then
+    Result := ContactSymbolXmlOf(PartID, Form, '');
+end;
+
+function TPartsLibrary.ContactSymbolXmlOf(PartID: Int64; const Form, AStandard: String): String;
+var
   St: Psqlite3_stmt;
   P: Pointer;
   Forms: TContactInfoArray;
@@ -3049,9 +5672,11 @@ begin
   Result := '';
   Forms := ContactObjects(PartID);
   St := Prepare('select s.Drawing, o.Name from Symbol s join PartObject o on o.ObjectID = s.ShowsObject join ObjectKind k on k.KindID = o.KindID ' +
-    'where s.PartID = ? and s.Purpose = ''schematic'' and k.Name = ''Contact'' order by s.SymbolID');
+    'where s.PartID = ? and s.Purpose = ''schematic'' and k.Name = ''Contact'' and (? = '''' or upper(s.Standard) = upper(?)) order by s.SymbolID');
   try
     sqlite3_bind_int64(St, 1, PartID);
+    sqlite3_bind_text(St, 2, PChar(AStandard), Length(AStandard), sqlite3_destructor_type(-1));
+    sqlite3_bind_text(St, 3, PChar(AStandard), Length(AStandard), sqlite3_destructor_type(-1));
     while sqlite3_step(St) = SQLITE_ROW do
     begin
       Match := Form = '';
@@ -3155,14 +5780,86 @@ end;
   Parameters:
     const AStandard, APurpose: String - drawing standard (IEC, ANSI ...) and purpose
   Notes:
-    Raises EPartsError when the standard is empty or the purpose is not schematic, oneline, panel or block.
+    Raises EPartsError when the standard is empty or the purpose is not one the part may have (SymbolPurposes: schematic, oneline, panel or block; an
+    enclosure's cabinet or subpanel).
   =========================================================================== }
-procedure TPartsLibrary.CheckSymbolInfo(const AStandard, APurpose: String);
+procedure TPartsLibrary.CheckSymbolInfo(PartID: Int64; const AStandard, APurpose: String);
+var
+  P: TStringDynArray;
+  i: Integer;
+  Ok: Boolean;
+  Txt: String;
 begin
   if Trim(AStandard) = '' then
     raise EPartsError.Create(rsTheSymbolNeedsADrawing);
-  if (APurpose <> 'schematic') and (APurpose <> 'oneline') and (APurpose <> 'panel') and (APurpose <> 'block') then
-    raise EPartsError.Create(rsThePurposeMustBeSchematic);
+  P := SymbolPurposes(PartID);
+  Ok := False;
+  for i := 0 to High(P) do
+    if APurpose = P[i] then
+      Ok := True;
+  if not Ok then
+  begin
+    Txt := '';
+    for i := 0 to High(P) do
+    begin
+      if Txt <> '' then
+        Txt := Txt + ', ';
+      Txt := Txt + P[i];
+    end;
+    raise EPartsError.CreateFmt(rsThePurposeMustBeOneOf, [Txt]);
+  end;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.IsEnclosurePartID / SymbolPurposes  (functions)
+  Parameters:
+    PartID: Int64 - a part
+  Returns:
+    Boolean - its class is Enclosure or a class below it; TStringDynArray - the purposes its symbols may have: cabinet and subpanel for an enclosure (the
+    door and the plate inside), schematic, oneline, panel and block for any other part
+  =========================================================================== }
+function TPartsLibrary.IsEnclosurePartID(PartID: Int64): Boolean;
+var
+  Idx, Ci, G: Integer;
+  Cls: Int64;
+begin
+  Result := False;
+  Idx := PartIndexOfID(PartID);
+  if Idx >= 0 then
+  begin
+    Cls := FParts[Idx].ClassID;
+    G := 0;
+    while (Cls <> 0) and (G < 100) and not Result do
+    begin
+      Ci := ClassIndexOfID(Cls);
+      if Ci < 0 then
+        Cls := 0
+      else
+      begin
+        Result := SameText(Classes[Ci].Name, 'Enclosure');
+        Cls := Classes[Ci].ParentID;
+      end;
+      Inc(G);
+    end;
+  end;
+end;
+
+function TPartsLibrary.SymbolPurposes(PartID: Int64): TStringDynArray;
+var
+  i: Integer;
+begin
+  if IsEnclosurePartID(PartID) then
+  begin
+    SetLength(Result, Length(ENCLOSURE_PURPOSES));
+    for i := 0 to High(ENCLOSURE_PURPOSES) do
+      Result[i] := ENCLOSURE_PURPOSES[i];
+  end
+  else
+  begin
+    SetLength(Result, Length(PART_PURPOSES));
+    for i := 0 to High(PART_PURPOSES) do
+      Result[i] := PART_PURPOSES[i];
+  end;
 end;
 
 { ===========================================================================
@@ -3191,6 +5888,23 @@ begin
 end;
 
 { ===========================================================================
+  TPartsLibrary.AddSymbolPin  (procedure)
+  Parameters:
+    SymbolID, ObjectID: Int64 - the symbol and the child object (of the same part) its pin is
+    X, Y: Double - where the pin is on the symbol
+    ADirection: Integer - the pin's direction as the symbol keeps it
+  Notes:
+    One SymbolPin row; the object may have one pin on a symbol (a second one replaces the first).
+  =========================================================================== }
+procedure TPartsLibrary.AddSymbolPin(SymbolID, ObjectID: Int64; X, Y: Double; ADirection: Integer);
+begin
+  if QueryInt('select count(*) from Symbol s join PartObject o on o.PartID = s.PartID where s.SymbolID = ' + IntToStr(SymbolID) + ' and o.ObjectID = ' + IntToStr(ObjectID)) = 0 then
+    raise EPartsError.Create(rsThePartIsNotIn);
+  Mutate(['INSERT OR REPLACE INTO SymbolPin(SymbolID, ObjectID, X, Y, Direction) VALUES (' + IntToStr(SymbolID) + ', ' + IntToStr(ObjectID) + ', ' +
+    StringReplace(FloatToStr(X), ',', '.', []) + ', ' + StringReplace(FloatToStr(Y), ',', '.', []) + ', ' + IntToStr(ADirection) + ')']);
+end;
+
+{ ===========================================================================
   TPartsLibrary.AddSymbol  (function)
   Parameters:
     PartID: Int64 - the part
@@ -3210,7 +5924,7 @@ begin
   Idx := PartIndexOfID(PartID);
   if Idx < 0 then
     raise EPartsError.Create(rsThePartIsNotIn);
-  CheckSymbolInfo(AStandard, APurpose);
+  CheckSymbolInfo(PartID, AStandard, APurpose);
   if ABlob = '' then
     raise EPartsError.Create(rsTheSymbolHasNoDrawing);
   Nm := Trim(AName);
@@ -3287,7 +6001,7 @@ begin
   Idx := PartIndexOfID(PartID);
   if Idx < 0 then
     raise EPartsError.Create(rsThatSymbolIsNotIn);
-  CheckSymbolInfo(AStandard, APurpose);
+  CheckSymbolInfo(PartID, AStandard, APurpose);
   if (APurpose <> 'schematic') and (QueryInt('select count(*) from Part where BaseDefault = ' + IntToStr(SymbolID)) > 0) then
     raise EPartsError.Create(rsThisIsThePartS);
   Mutate(['UPDATE Symbol SET Standard = ' + SqlQ(Trim(AStandard)) + ', Purpose = ' + SqlQ(APurpose) + ', Name = ' + SqlQ(Trim(AName)) + ' WHERE SymbolID = ' + IntToStr(SymbolID),
@@ -3313,6 +6027,100 @@ begin
   if QueryText('select Purpose from Symbol where SymbolID = ' + IntToStr(SymbolID)) <> 'schematic' then
     raise EPartsError.Create(rsOnlyASchematicSymbolCan);
   Mutate(['UPDATE Part SET BaseDefault = ' + IntToStr(SymbolID) + ', Revision = ' + SqlQ(RevisionAfter(Idx)) + ', Modified = datetime(''now'') WHERE PartID = ' + IntToStr(PartID)]);
+end;
+
+{ ===========================================================================
+  TPartsLibrary.BeginGroup / EndGroup  (procedures)
+  Parameters:
+    const AName: String - the name of the undo step
+    Keep: Boolean - True commits the edits made since BeginGroup (one undo step), False rolls them back
+  Notes:
+    As an import does: the edits in between share one transaction (BeginTx / CommitTx do nothing then). Used where an edit and the list pictures drawn after it must be
+    taken back together (Parts > Change Default Standard).
+  =========================================================================== }
+procedure TPartsLibrary.BeginGroup(const AName: String);
+begin
+  RequireEdit;
+  Inc(FBatch);
+  BeginUndo;
+  FNextUndoName := AName;
+  Exec('BEGIN');
+end;
+
+procedure TPartsLibrary.EndGroup(Keep: Boolean);
+begin
+  if Keep then
+  begin
+    Touch;
+    Exec('COMMIT');
+    EndUndo(True);
+  end
+  else
+  begin
+    sqlite3_exec(FDb, 'ROLLBACK', nil, nil, nil);
+    EndUndo(False);
+  end;
+  if FBatch > 0 then
+    Dec(FBatch);
+  LoadAll;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.ApplyDefaultStandard  (function)
+  Parameters:
+    const AStandard: String - the drawing standard (IEC, ANSI, JIC, DIN ...), any case
+    out Missing: Integer - parts with no schematic symbol of that standard (not changed)
+    out ChangedIDs: TInt64Array - the parts that got a new default (their list pictures are drawn again by the caller)
+  Returns:
+    Integer - how many parts got a new default symbol
+  Notes:
+    For each part: its symbols in the order the Symbols page lists them (SymbolRows); the first schematic one of that standard becomes the default unless it is already. All
+    the changes are made together (one undo step, named after the standard); each changed part's Revision goes up, as with Make Default. Nothing to change: the file is not
+    touched.
+  =========================================================================== }
+function TPartsLibrary.ApplyDefaultStandard(const AStandard: String; out Missing: Integer; out ChangedIDs: TInt64Array): Integer;
+var
+  i, k, n: Integer;
+  Rows: TSymbolRowArray;
+  Want: Int64;
+  Cur: Int64;
+  Steps: array of String;
+begin
+  Result := 0;
+  Missing := 0;
+  SetLength(ChangedIDs, 0);
+  SetLength(Steps, 0);
+  for i := 0 to PartCount - 1 do
+  begin
+    Rows := SymbolRows(FParts[i].ID);
+    Want := 0;
+    Cur := 0;
+    for k := 0 to High(Rows) do
+    begin
+      if Rows[k].IsDefault then
+        Cur := Rows[k].ID;
+      if (Want = 0) and SameText(Rows[k].Standard, AStandard) and (Rows[k].Purpose = 'schematic') then
+        Want := Rows[k].ID;
+    end;
+    if Want = 0 then
+    begin
+      Inc(Missing);
+      Continue;
+    end;
+    if Want = Cur then
+      Continue;
+    n := Length(Steps);
+    SetLength(Steps, n + 1);
+    Steps[n] := 'UPDATE Part SET BaseDefault = ' + IntToStr(Want) + ', Revision = ' + SqlQ(RevisionAfter(i)) + ', Modified = datetime(''now'') WHERE PartID = ' +
+      IntToStr(FParts[i].ID);
+    SetLength(ChangedIDs, Length(ChangedIDs) + 1);
+    ChangedIDs[High(ChangedIDs)] := FParts[i].ID;
+    Inc(Result);
+  end;
+  if Result = 0 then
+    Exit;
+  FNextUndoName := Format(rsUndoDefaultStandard, [UpperCase(AStandard)]);
+  Mutate(Steps);
 end;
 
 { ===========================================================================
@@ -3720,11 +6528,31 @@ begin
       else if Pos('UNIQUE constraint failed: FieldDef.ClassID, FieldDef.Name', Msg) > 0 then
         Msg := rsTheClassHasAField
       else if Pos('readonly', Msg) > 0 then
-        Msg := rsThePartsFileCannotBe;
+        Msg := rsThePartsFileCannotBe
+      else if Pos('locked', Msg) > 0 then
+        Msg := rsPartsFileBusy;
       raise EPartsError.Create(Msg);
     end;
   end;
   LoadAll;
+end;
+
+{ ===========================================================================
+  TPartsLibrary.AddEnclosureClasses  (function)
+  Returns:
+    Boolean - True when anything was added
+  Notes:
+    Runs PARTS_ENCLOSURE_SQL in one class transaction (each statement adds its piece only when missing); the counts before and after tell whether it did.
+  =========================================================================== }
+function TPartsLibrary.AddEnclosureClasses: Boolean;
+var
+  Before: Int64;
+begin
+  Before := QueryInt('SELECT (SELECT count(*) FROM PartClass) + (SELECT count(*) FROM FieldDef) + (SELECT count(*) FROM ObjectKind) + ' +
+    '(SELECT count(*) FROM KindFieldDef) + (SELECT count(*) FROM ClassAllowsKind)');
+  ClassTransaction(PARTS_ENCLOSURE_SQL);
+  Result := QueryInt('SELECT (SELECT count(*) FROM PartClass) + (SELECT count(*) FROM FieldDef) + (SELECT count(*) FROM ObjectKind) + ' +
+    '(SELECT count(*) FROM KindFieldDef) + (SELECT count(*) FROM ClassAllowsKind)') <> Before;
 end;
 
 { ===========================================================================
@@ -3980,6 +6808,8 @@ begin
         DbExec(Db, PARTS_SCHEMA_SQL[i]);
       for i := Low(PARTS_STARTER_SQL) to High(PARTS_STARTER_SQL) do
         DbExec(Db, PARTS_STARTER_SQL[i]);
+      for i := Low(PARTS_ENCLOSURE_SQL) to High(PARTS_ENCLOSURE_SQL) do
+        DbExec(Db, PARTS_ENCLOSURE_SQL[i]);
       CreateGUID(G);
       DbExec(Db, 'INSERT INTO FormatInfo(Format, SchemaVersion, TinyCADCompatible, Created, Generator) VALUES (''TyCAD-Parts'', ' + IntToStr(PARTS_SCHEMA_CURRENT) +
         ', 0, datetime(''now''), ''TyCAD'')');

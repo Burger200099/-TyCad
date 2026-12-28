@@ -6,13 +6,13 @@ unit Finput;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, Fbase;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, FDlgBase;
 
 type
 
   { TfrmNumInput }
 
-  TfrmNumInput = class(TfrmBase)
+  TfrmNumInput = class(TfrmDialogBase)
     edInput: TEdit;
     lbInputText: TLabel;
     procedure FormCloseQuery(Sender: TObject; var CanClose: Boolean);

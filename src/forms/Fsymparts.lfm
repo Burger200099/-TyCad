@@ -9,6 +9,11 @@ object frmSymbolParts: TfrmSymbolParts
   ClientHeight = 300
   ClientWidth = 580
   Position = poOwnerFormCenter
+  inherited pnlButtons: TPanel
+    inherited btnOK: TButton
+      Default = True
+    end
+  end
   object lblParts: TLabel
     Left = 16
     Height = 20

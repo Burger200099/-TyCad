@@ -1,4 +1,4 @@
-inherited fmRungs: TfmRungs
+inherited fmPropRungs: TfmPropRungs
   Height = 117
   Width = 420
   ClientHeight = 117

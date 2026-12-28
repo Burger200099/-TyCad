@@ -1,134 +1,147 @@
-object frmErcOptions: TfrmErcOptions
+inherited frmErcOptions: TfrmErcOptions
   Left = 1047
-  Height = 560
+  Height = 616
   Top = 300
-  Width = 520
+  Width = 419
   BorderIcons = [biSystemMenu]
   BorderStyle = bsSingle
   Caption = 'Check Design Rules'
-  ClientHeight = 560
-  ClientWidth = 520
-  DesignTimePPI = 120
-  OnCreate = FormCreate
+  ClientHeight = 616
+  ClientWidth = 419
   Position = poOwnerFormCenter
-  LCLVersion = '3.0.0.3'
-  object gbErrors: TGroupBox
-    Left = 16
-    Height = 170
-    Top = 12
-    Width = 488
-    Caption = 'Design errors to check'
-    ClientHeight = 145
-    ClientWidth = 484
-    TabOrder = 0
-    object cbDupRef: TCheckBox
-      Hint = 'Report symbols that share a reference'
-      Left = 16
-      Height = 24
-      Top = 10
-      Width = 440
-      Caption = 'Duplicated references'
-      TabOrder = 0
+  OnCreate = FormCreate
+  inherited pnlButtons: TPanel
+    Height = 46
+    Top = 570
+    Width = 419
+    ClientHeight = 42
+    ClientWidth = 415
+    TabOrder = 2
+    inherited btnOK: TButton
+      Default = True
+      Left = 215
+      Height = 26
+      Top = 6
+      Width = 82
     end
-    object cbUnConnect: TCheckBox
-      Hint = 'Report pins and wires that are not connected'
-      Left = 16
-      Height = 24
-      Top = 44
-      Width = 440
-      Caption = 'Unconnected items'
-      TabOrder = 1
+    inherited btnCancel: TButton
+      Left = 312
+      Height = 26
+      Top = 6
+      Width = 82
     end
-    object cbNoConnect: TCheckBox
-      Hint = 'Report no-connect marks with more than one item on the net'
-      Left = 16
-      Height = 24
-      Top = 78
-      Width = 440
-      Caption = 'More than one item on a no-connect net'
-      TabOrder = 2
-    end
-    object cbUnassigned: TCheckBox
-      Hint = 'Report symbols whose reference has no number'
-      Left = 16
-      Height = 24
-      Top = 112
-      Width = 440
-      Caption = 'Unassigned reference designators'
-      TabOrder = 3
+    inherited btnApply: TButton
+      Left = 116
+      Height = 26
+      Top = 6
+      Width = 82
     end
   end
-  object gbWarnings: TGroupBox
-    Left = 16
-    Height = 290
-    Top = 192
-    Width = 488
+  object gbErrors: TGroupBox[1]
+    Left = 13
+    Height = 166
+    Top = 10
+    Width = 390
+    Caption = 'Design errors to check'
+    ClientHeight = 146
+    ClientWidth = 386
+    TabOrder = 0
+    object clbErrors: TCheckListBox
+      Left = 13
+      Height = 120
+      Top = 8
+      Width = 362
+      Font.Height = -15
+      Items.Strings = (
+        'Duplicated references'
+        'Unconnected items'
+        'More than one item on a no-connect net'
+        'Unassigned reference designators'
+      )
+      ItemHeight = 20
+      ParentFont = False
+      TabOrder = 0
+      Data = {
+        0400000000000000
+      }
+    end
+  end
+  object gbWarnings: TGroupBox[2]
+    Left = 13
+    Height = 224
+    Top = 184
+    Width = 390
     Caption = 'Design warnings to check'
-    ClientHeight = 265
-    ClientWidth = 484
+    ClientHeight = 204
+    ClientWidth = 386
     TabOrder = 1
-    object cbPower: TCheckBox
-      Hint = 'Warn when two power pins are connected'
-      Left = 16
+    OnClick = gbWarningsClick
+    object clbWarnings: TCheckListBox
+      Left = 13
+      Height = 184
+      Top = 8
+      Width = 362
+      Font.Height = -15
+      Items.Strings = (
+        'Power connected to Power'
+        'Power connected to an output'
+        'Output connected to an output'
+        'No output driving unit(s)'
+        'Unconnected nets'
+        'Multiple net names on same net'
+        'Non-case distinct net names'
+      )
+      ItemHeight = 20
+      ParentFont = False
+      TabOrder = 0
+      Data = {
+        0700000000000000000000
+      }
+    end
+  end
+  object gbParts: TGroupBox[3]
+    Left = 13
+    Height = 150
+    Top = 416
+    Width = 390
+    Caption = 'Parts from a parts library'
+    ClientHeight = 130
+    ClientWidth = 386
+    TabOrder = 3
+    object cbPartCheck: TCheckBox
+      Hint = 'Judge the product chosen for each placed part against what the part requires'
+      Left = 13
       Height = 24
-      Top = 10
-      Width = 440
-      Caption = 'Power connected to Power'
+      Top = 8
+      Width = 360
+      Caption = 'Check the chosen products against the parts'
       TabOrder = 0
     end
-    object cbOutputPwr: TCheckBox
-      Hint = 'Warn when a power pin is connected to an output'
-      Left = 16
-      Height = 24
-      Top = 44
-      Width = 440
-      Caption = 'Power connected to an output'
+    object lbUnresolved: TLabel
+      Left = 13
+      Height = 20
+      Top = 46
+      Width = 200
+      Caption = 'A part with no product chosen:'
+    end
+    object cbbUnresolved: TComboBox
+      Hint = 'What to report for a part that has no product chosen, or only a typed one'
+      Left = 13
+      Height = 28
+      Top = 68
+      Width = 224
+      ItemHeight = 20
+      Style = csDropDownList
       TabOrder = 1
     end
-    object cbOutput: TCheckBox
-      Hint = 'Warn when two outputs are connected'
-      Left = 16
+    object cbOversized: TCheckBox
+      Hint = 'Report a product that beats a requirement (information only)'
+      Left = 13
       Height = 24
-      Top = 78
-      Width = 440
-      Caption = 'Output connected to an output'
+      Top = 100
+      Width = 360
+      Caption = 'Report products larger than required'
       TabOrder = 2
-    end
-    object cbNoOutput: TCheckBox
-      Hint = 'Warn when nothing drives the inputs of a net'
-      Left = 16
-      Height = 24
-      Top = 112
-      Width = 440
-      Caption = 'No output driving input(s)'
-      TabOrder = 3
-    end
-    object cbUnConnected: TCheckBox
-      Hint = 'Warn about nets with only one connection'
-      Left = 16
-      Height = 24
-      Top = 146
-      Width = 440
-      Caption = 'Unconnected nets'
-      TabOrder = 4
-    end
-    object cbMultiple: TCheckBox
-      Hint = 'Warn when a net has more than one name'
-      Left = 16
-      Height = 24
-      Top = 180
-      Width = 440
-      Caption = 'Multiple net names on same net'
-      TabOrder = 5
-    end
-    object cbNonCase: TCheckBox
-      Hint = 'Warn about net names that differ only by upper and lower case'
-      Left = 16
-      Height = 24
-      Top = 214
-      Width = 440
-      Caption = 'Non-case distinct net names'
-      TabOrder = 6
     end
   end
 end

@@ -23,9 +23,9 @@ uses
 
 type
 
-  { TfmPin }
+  { TfmPropPin }
 
-  TfmPin = class(TfmPropertyBase)
+  TfmPropPin = class(TfmPropertyBase)
     cbPinElec: TComboBox;
     cbPinShape: TComboBox;
     edPinName: TEdit;

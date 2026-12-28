@@ -19,7 +19,7 @@ type
     cbFont: TFontNameCombo;
     cbFontSize: TComboBox;
     cbTextColor: TColorButton;
-    edText: TEdit;
+    edText: TMemo;
     lbFont: TLabel;
     lbWire: TLabel;
     lbDirection: TLabel;
@@ -29,9 +29,7 @@ type
     plText: TPanel;
     sbBold: TSpeedButton;
     sbItalic: TSpeedButton;
-    procedure cbTextDirectionChange(Sender: TObject);
     procedure cbTextDirectionDrawItem(Control: TWinControl; Index: Integer; ARect: TRect; State: TOwnerDrawState);
-    procedure sbBoldClick(Sender: TObject);
   private
   public
     procedure AfterCreate; override;
@@ -40,30 +38,6 @@ type
 implementation
 
 {$R *.lfm}
-
-{ ===========================================================================
-  TfmPropText.sbBoldClick  (procedure)
-  Parameters:
-    Sender: TObject - the component that raised the event
-  Notes:
-    TODO: describe.
-  =========================================================================== }
-procedure TfmPropText.sbBoldClick(Sender: TObject);
-begin
-
-end;
-
-{ ===========================================================================
-  TfmPropText.cbTextDirectionChange  (procedure)
-  Parameters:
-    Sender: TObject - the component that raised the event
-  Notes:
-    TODO: describe.
-  =========================================================================== }
-procedure TfmPropText.cbTextDirectionChange(Sender: TObject);
-begin
-
-end;
 
 { ===========================================================================
   TfmPropText.cbTextDirectionDrawItem  (procedure)
@@ -117,7 +91,7 @@ end;
   TfmPropText.AfterCreate  (procedure)
   Parameters:  none
   Notes:
-    TODO: describe.
+    Hide the frame caption to leave the available space for text and font controls.
   =========================================================================== }
 procedure TfmPropText.AfterCreate;
 begin

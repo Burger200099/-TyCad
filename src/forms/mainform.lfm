@@ -1,7 +1,7 @@
-object frmMain: TfrmMain
-  Left = 679
+inherited frmMain: TfrmMain
+  Left = 560
   Height = 730
-  Top = 284
+  Top = 160
   Width = 1614
   AllowDropFiles = True
   Caption = 'frmMain'
@@ -9,14 +9,13 @@ object frmMain: TfrmMain
   ClientWidth = 1614
   Menu = mMain
   Position = poScreenCenter
-  LCLVersion = '4.8.0.0'
   OnActivate = FormActivate
   OnCloseQuery = FormCloseQuery
   OnCreate = FormCreate
   OnDropFiles = FormDropFiles
   OnKeyDown = FormKeyDown
   OnResize = FormResize
-  object sbMainBar: TStatusBar
+  object sbMainBar: TStatusBar[0]
     Left = 0
     Height = 23
     Hint = 'Messages, the position of the pointer and the grid settings'
@@ -54,7 +53,7 @@ object frmMain: TfrmMain
       end>
     SimplePanel = False
   end
-  object pnlPosition: TPanel
+  object pnlPosition: TPanel[1]
     Left = 0
     Height = 32
     Top = 675
@@ -104,7 +103,6 @@ object frmMain: TfrmMain
       GroupIndex = 4
       ShowHint = True
       ParentShowHint = False
-      OnClick = DoToggleSnap
     end
     object sbPosGridSize: TSpeedButton
       Left = 298
@@ -116,7 +114,6 @@ object frmMain: TfrmMain
       Flat = True
       ShowHint = True
       ParentShowHint = False
-      OnClick = DoToggleGridSize
     end
     object edPosGrid: TEdit
       Left = 400
@@ -137,7 +134,7 @@ object frmMain: TfrmMain
       ParentColor = False
     end
   end
-  object pnlLeft: TPanel
+  object pnlLeft: TPanel[2]
     Left = 0
     Height = 507
     Top = 168
@@ -147,7 +144,6 @@ object frmMain: TfrmMain
     ClientHeight = 507
     ClientWidth = 220
     TabOrder = 1
-    OnClick = pnlLeftClick
     inline frameLibraryPanel: TfrLibraryPanel
       Left = 1
       Height = 505
@@ -192,8 +188,31 @@ object frmMain: TfrmMain
           inherited btnPartsOpen: TButton
             Width = 210
           end
+          inherited pnlPartsLibs: TPanel
+            Width = 210
+            ClientWidth = 210
+            inherited btnPartsClose: TButton
+              Left = 158
+            end
+            inherited btnPartsRecent: TButton
+              Left = 86
+            end
+            inherited cbPartsLib: TComboBox
+              Width = 86
+            end
+          end
+          inherited pnlPartsFilter: TPanel
+            Width = 210
+            ClientWidth = 210
+            inherited edPartsFilter: TEdit
+              Width = 43
+            end
+            inherited cbPartsGroup: TCheckBox
+              Left = 111
+            end
+          end
           inherited lvParts: TListView
-            Height = 296
+            Height = 240
             Width = 210
           end
           inherited pbPartPreview: TPaintBox
@@ -208,52 +227,32 @@ object frmMain: TfrmMain
       end
     end
   end
-  object pnlMain: TPanel
+  object pnlMain: TPanel[3]
     Left = 225
     Height = 507
     Top = 168
     Width = 1389
     Align = alClient
     Caption = 'Center'
-    ClientHeight = 507
-    ClientWidth = 1389
     TabOrder = 2
-    OnClick = pnlMainClick
-    object tcSheetTabs: TTabControl
-      Left = 1
-      Height = 26
-      Top = 480
-      Width = 1387
-      Images = frmSharedControls.ilSheetTabs
-      OnChange = SheetTabChange
-      OnGetImageIndex = SheetTabImage
-      TabPosition = tpBottom
-      Align = alBottom
-      Font.Height = -16
-      Options = [nboShowAddTabButton]
-      ParentFont = False
-      PopupMenu = pmSheetTabs
-      TabOrder = 0
-      OnMouseDown = tcSheetTabsMouseDown
-    end
   end
-  object Splitter1: TSplitter
+  object Splitter1: TSplitter[4]
     Left = 220
     Height = 507
     Hint = 'Drag to change the size of the panel'
     Top = 168
     Width = 5
   end
-  object FRibbon: TPageControl
+  object FRibbon: TPageControl[5]
     Left = 0
     Height = 142
     Hint = 'The toolbars'
     Top = 26
     Width = 1614
-    ActivePage = FTabDraw
+    ActivePage = FTabHome
     Align = alTop
     Images = frmSharedControls.ilSpeedBtn
-    TabIndex = 2
+    TabIndex = 0
     TabOrder = 4
     OnChange = RibbonPageChange
     object FTabHome: TTabSheet
@@ -286,11 +285,11 @@ object frmMain: TfrmMain
           Top = 4
           Width = 28
           Flat = True
+          Images = frmSharedControls.ilSpeedBtn
           ImageIndex = 0
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoNew
         end
         object sbHomeFileOpen: TSpeedButton
           Left = 4
@@ -304,7 +303,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoOpen
         end
         object sbHomeFileSave: TSpeedButton
           Left = 36
@@ -318,7 +316,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoSave
         end
         object sbHomeFileNew1: TSpeedButton
           Left = 68
@@ -332,7 +329,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoSaveAs
         end
         object sbHomeFileSaveAll: TSpeedButton
           Left = 68
@@ -346,7 +342,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoSaveAll
         end
         object sbHomeFilePrint: TSpeedButton
           Left = 106
@@ -360,7 +355,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoPrint
         end
         object Panel1: TPanel
           Left = 100
@@ -368,7 +362,6 @@ object frmMain: TfrmMain
           Top = 4
           Width = 2
           TabOrder = 0
-          OnClick = Panel1Click
         end
         object sbHomeFilePageSetup: TSpeedButton
           Left = 106
@@ -382,7 +375,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoPageSetup
         end
         object sbHomeFilePrintPreview: TSpeedButton
           Left = 138
@@ -396,7 +388,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoPrintPreview
         end
         object sbHomeFilePrintSetup: TSpeedButton
           Left = 138
@@ -410,11 +401,10 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoPrintSetup
         end
       end
       object rpSep1: TPanel
-        Left = 382
+        Left = 384
         Height = 99
         Top = 0
         Width = 2
@@ -422,7 +412,7 @@ object frmMain: TfrmMain
         TabOrder = 1
       end
       object rpHomeEdit: TPanel
-        Left = 384
+        Left = 386
         Height = 99
         Top = 0
         Width = 178
@@ -454,7 +444,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoUndo
         end
         object sbHomeEditRedo: TSpeedButton
           Left = 68
@@ -470,7 +459,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoRedo
         end
         object sbHomeEditDelete: TSpeedButton
           Left = 142
@@ -485,7 +473,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoDelete
         end
         object sbHomeEditCut: TSpeedButton
           Left = 4
@@ -500,7 +487,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoCut
         end
         object sbHomeEditCopy: TSpeedButton
           Left = 36
@@ -515,7 +501,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoCopy
         end
         object sbHomeEditPaste: TSpeedButton
           Left = 4
@@ -530,7 +515,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoPaste
         end
         object sbHomeEditDupe: TSpeedButton
           Left = 36
@@ -545,11 +529,10 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoDuplicate
         end
       end
       object rpSep2: TPanel
-        Left = 562
+        Left = 564
         Height = 99
         Top = 0
         Width = 2
@@ -557,7 +540,7 @@ object frmMain: TfrmMain
         TabOrder = 3
       end
       object rpHomeSelection: TPanel
-        Left = 564
+        Left = 566
         Height = 99
         Top = 0
         Width = 307
@@ -589,7 +572,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbHomeSelectAll: TSpeedButton
           Left = 82
@@ -604,7 +586,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoSelectAll
         end
         object sbHomeSelectRLeft: TSpeedButton
           Left = 4
@@ -618,7 +599,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoRotateLeft
         end
         object sbHomeSelectRRight: TSpeedButton
           Left = 36
@@ -632,7 +612,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoRotateRight
         end
         object sbHomeSelectFlip: TSpeedButton
           Left = 82
@@ -647,14 +626,13 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoFlip
         end
         object sbHomeSelectBackward: TSpeedButton
           Left = 168
           Height = 28
           Hint = 'Send the selection to the back'
           Top = 32
-          Width = 102
+          Width = 111
           Alignment = taLeftJustify
           Caption = 'Send to Back'
           Flat = True
@@ -663,14 +641,13 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoSendToBack
         end
         object sbHomeSelectForward: TSpeedButton
           Left = 168
           Height = 28
           Hint = 'Bring the selection to the front'
           Top = 4
-          Width = 109
+          Width = 111
           Caption = 'Bring to Front'
           Flat = True
           Images = frmSharedControls.ilSpeedBtn
@@ -678,24 +655,23 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoBringToFront
         end
       end
       object rpSheetDoc: TPanel
         Left = 176
         Height = 99
         Top = 0
-        Width = 206
+        Width = 208
         Align = alLeft
         BevelOuter = bvNone
         ClientHeight = 99
-        ClientWidth = 206
+        ClientWidth = 208
         TabOrder = 5
         object lbSheetDoc: TLabel
           Left = 0
           Height = 15
           Top = 84
-          Width = 206
+          Width = 208
           Align = alBottom
           Alignment = taCenter
           Caption = 'Document'
@@ -713,14 +689,13 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoDesignDetails
         end
         object sbHomeDocSetup: TSpeedButton
           Left = 124
           Height = 28
           Hint = 'Paper size and orientation of this sheet'
           Top = 32
-          Width = 72
+          Width = 83
           Alignment = taLeftJustify
           Caption = 'Setup'
           Flat = True
@@ -729,7 +704,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoPageSetup
         end
         object sbHomeDocFind: TSpeedButton
           Left = 4
@@ -743,7 +717,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoFind
         end
         object sbHomeDocFindReplace: TSpeedButton
           Left = 4
@@ -757,7 +730,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoFindReplace
         end
         object sbCloseDocs: TSplitButton
           Left = 40
@@ -772,7 +744,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           Flat = True
           ParentColor = False
-          OnClick = DoCloseDocument
         end
       end
       object rpSep4: TPanel
@@ -811,7 +782,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoZoomIn
         end
         object lbViewView: TLabel
           Left = 0
@@ -835,7 +805,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoZoomOut
         end
         object sbViewViewZoomFit: TSpeedButton
           Left = 4
@@ -850,7 +819,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoZoomFit
         end
         object sbViewViewZoomPage: TSpeedButton
           Left = 36
@@ -865,7 +833,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoZoom100
         end
       end
       object rpSep6: TPanel
@@ -902,7 +869,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToggleSnap
         end
         object sbViewGridSizeUp: TSpeedButton
           Left = 4
@@ -917,7 +883,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoGridSizeUp
         end
         object lbViewGrid: TLabel
           Left = 0
@@ -933,7 +898,7 @@ object frmMain: TfrmMain
           Height = 28
           Hint = 'Change the grid size'
           Top = 32
-          Width = 80
+          Width = 104
           Alignment = taLeftJustify
           Caption = 'Grid Size'
           Flat = True
@@ -942,7 +907,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoGridButton
         end
         object sbViewGridShow: TSpeedButton
           Left = 112
@@ -958,7 +922,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToggleGrid
         end
       end
       object rpSep7: TPanel
@@ -1002,11 +965,10 @@ object frmMain: TfrmMain
           AutoCheck = True
           ParentShowHint = False
           ShowHint = True
-          OnClick = DoShowPosition
         end
       end
       object pnlPropsSep: TPanel
-        Left = 501
+        Left = 533
         Height = 99
         Top = 0
         Width = 2
@@ -1015,7 +977,7 @@ object frmMain: TfrmMain
         Visible = False
       end
       object plPropsProperties: TPanel
-        Left = 503
+        Left = 535
         Height = 99
         Top = 0
         Width = 170
@@ -1036,7 +998,7 @@ object frmMain: TfrmMain
         end
       end
       object rpSheetSheets: TPanel
-        Left = 352
+        Left = 384
         Height = 99
         Top = 0
         Width = 149
@@ -1045,7 +1007,6 @@ object frmMain: TfrmMain
         ClientHeight = 99
         ClientWidth = 149
         TabOrder = 7
-        OnClick = rpSheetSheetsClick
         object lbSheetSheets: TLabel
           Left = 0
           Height = 15
@@ -1068,7 +1029,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoRenameSheet
         end
         object sbSheetSheetsRemove: TSpeedButton
           Left = 4
@@ -1083,14 +1043,13 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoRemoveSheet
         end
         object sbSheetSheetsLeft: TSpeedButton
           Left = 82
           Height = 28
           Hint = 'Move the current sheet left'
           Top = 4
-          Width = 54
+          Width = 58
           Caption = 'Left'
           Flat = True
           Images = frmSharedControls.ilSpeedBtn
@@ -1098,14 +1057,13 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoMoveSheetLeft
         end
         object sbSheetSheetsRight: TSpeedButton
           Left = 82
           Height = 28
           Hint = 'Move the current sheet right'
           Top = 32
-          Width = 56
+          Width = 58
           Caption = 'Right'
           Flat = True
           Images = frmSharedControls.ilSpeedBtn
@@ -1113,24 +1071,23 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoMoveSheetRight
         end
       end
       object rpSheetDetails: TPanel
         Left = 291
         Height = 99
         Top = 0
-        Width = 59
+        Width = 91
         Align = alLeft
         BevelOuter = bvNone
         ClientHeight = 99
-        ClientWidth = 59
+        ClientWidth = 91
         TabOrder = 8
         object lbSheetDetails: TLabel
           Left = 0
           Height = 15
           Top = 84
-          Width = 59
+          Width = 91
           Align = alBottom
           Alignment = taCenter
           Caption = 'Details'
@@ -1147,27 +1104,38 @@ object frmMain: TfrmMain
           Flat = True
           ParentShowHint = False
           ShowHint = True
-          OnClick = DoDesignDetailsRuler
         end
-        object sbExtendedInfo: TSpeedButton
+        object sbExtendedInfo: TSplitButton
           Left = 4
           Height = 28
-          Hint = 'Show the revision table beside the title block, and the notes and reference above it'
+          Hint = 'Show or hide the details block (pressed = shown); the arrow: Limited, Extended, Full Page Bottom or Full Page Side'
           Top = 32
-          Width = 28
-          AllowAllUp = True
-          Flat = True
-          GroupIndex = 7
-          Images = frmSharedControls.ilSpeedBtn
+          Width = 50
+          DownArrowPopup = pmBlockStyle
           ImageIndex = 65
+          Images = frmSharedControls.ilSpeedBtn
+          ImageWidth = 24
+          Flat = True
+          AutoCheck = True
+          ParentShowHint = False
+          ShowHint = True
+        end
+        object sbViewDistance: TSpeedButton
+          Left = 58
+          Height = 28
+          Hint = 'Distance: click a point, then move the pointer to read the distance from it (snaps to pins and to the ends and corners of what is drawn); nothing is drawn'
+          Top = 4
+          Width = 28
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 93
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoDesignDetailsExtended
         end
       end
       object Panel3: TPanel
-        Left = 350
+        Left = 382
         Height = 99
         Top = 0
         Width = 2
@@ -1218,7 +1186,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawWiresWireLabel: TSpeedButton
           Left = 4
@@ -1232,7 +1199,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawWiresJunction: TSpeedButton
           Left = 36
@@ -1246,7 +1212,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawWiresNoConnect: TSpeedButton
           Left = 36
@@ -1260,7 +1225,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawWiresPower: TSpeedButton
           Left = 68
@@ -1274,7 +1238,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawWiresBus: TSpeedButton
           Left = 68
@@ -1288,7 +1251,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawWiresBusSlash: TSpeedButton
           Left = 100
@@ -1302,7 +1264,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawWiresText: TSpeedButton
           Left = 100
@@ -1316,7 +1277,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawWiresSymbolText: TSpeedButton
           Left = 132
@@ -1330,7 +1290,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
       end
       object plSep10: TPanel
@@ -1372,7 +1331,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawShapesPoly: TSpeedButton
           Left = 36
@@ -1386,7 +1344,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawShapesRect: TSpeedButton
           Left = 4
@@ -1400,7 +1357,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawShapesCircle: TSpeedButton
           Left = 36
@@ -1414,7 +1370,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawShapesArc: TSpeedButton
           Left = 68
@@ -1428,7 +1383,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawShapesNote: TSpeedButton
           Left = 100
@@ -1442,7 +1396,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawShapesCloud: TSpeedButton
           Left = 100
@@ -1456,7 +1409,19 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
+        end
+        object sbDrawShapesArrow: TSpeedButton
+          Left = 68
+          Height = 28
+          Hint = 'Draw an arrow'
+          Top = 4
+          Width = 28
+          Flat = True
+          Images = frmSharedControls.ilSpeedBtn
+          ImageIndex = 76
+          ImageWidth = 24
+          ShowHint = True
+          ParentShowHint = False
         end
       end
       object plDrawMeasure: TPanel
@@ -1490,7 +1455,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawMeasureRulerH: TSpeedButton
           Left = 36
@@ -1504,21 +1468,21 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
-        object sbDrawMeasureRulerAB: TSpeedButton
+        object sbDrawMeasureRulerAB: TSplitButton
           Left = 4
           Height = 28
-          Hint = 'Measure the distance between two points'
+          Hint = 'Measure the distance between two points (hold Shift to make the ruler level or plumb); the arrow: the scale'
           Top = 36
-          Width = 28
-          Flat = True
-          Images = frmSharedControls.ilSpeedBtn
+          Width = 44
+          DownArrowPopup = pmMeasureScale
           ImageIndex = 57
+          Images = frmSharedControls.ilSpeedBtn
           ImageWidth = 24
-          ShowHint = True
+          Flat = True
+          AutoCheck = True
           ParentShowHint = False
-          OnClick = DoToolButton
+          ShowHint = True
         end
       end
       object plSep11: TPanel
@@ -1559,7 +1523,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object lbDrawLadder: TLabel
           Left = 0
@@ -1582,7 +1545,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawLadderContact: TSpeedButton
           Left = 68
@@ -1596,7 +1558,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object sbDrawLadderRungs: TSpeedButton
           Left = 100
@@ -1610,7 +1571,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
       end
       object plSelect: TPanel
@@ -1636,12 +1596,11 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
         object miDrawInsertPicture: TSpeedButton
           Left = 36
           Height = 28
-          Hint = 'Select objects (Esc)'
+          Hint = 'Insert a picture'
           Top = 4
           Width = 28
           Flat = True
@@ -1651,7 +1610,6 @@ object frmMain: TfrmMain
           ImageWidth = 24
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoInsertPicture
         end
         object miDrawPin: TSpeedButton
           Left = 36
@@ -1666,7 +1624,6 @@ object frmMain: TfrmMain
           Visible = False
           ShowHint = True
           ParentShowHint = False
-          OnClick = DoToolButton
         end
       end
       object plSep13: TPanel
@@ -1678,8 +1635,13 @@ object frmMain: TfrmMain
         TabOrder = 8
       end
     end
+    object FTabEncl: TTabSheet
+      Tag = 1
+      Caption = 'Enclosures'
+      TabVisible = False
+    end
   end
-  object pbRibbonDisplay: TPaintBox
+  object pbRibbonDisplay: TPaintBox[6]
     Left = 0
     Height = 26
     Hint = 'The toolbars'
@@ -1691,7 +1653,7 @@ object frmMain: TfrmMain
     OnMouseMove = RibbonTabsMouseMove
     OnPaint = RibbonTabsPaint
   end
-  object mMain: TMainMenu
+  object mMain: TMainMenu[7]
     Left = 200
     Top = 192
     object mFile: TMenuItem
@@ -1701,41 +1663,34 @@ object frmMain: TfrmMain
         Caption = '&New...'
         Hint = 'Start a new drawing'
         ShortCut = 16462
-        OnClick = DoNew
       end
       object mOpenFile: TMenuItem
         Caption = '&Open...'
         Hint = 'Open an existing drawing'
         ShortCut = 16463
-        OnClick = DoOpen
       end
       object mSave: TMenuItem
         Caption = '&Save'
         Hint = 'Save the drawing'
         ShortCut = 16467
-        OnClick = DoSave
       end
       object mSaveAs: TMenuItem
         Caption = 'Save &As...'
         Hint = 'Save the drawing under another name'
-        OnClick = DoSaveAs
       end
       object mSaveAll: TMenuItem
         Caption = 'Save A&ll'
         Hint = 'Save every open drawing'
         ShortCut = 24659
-        OnClick = DoSaveAll
       end
       object miClose: TMenuItem
         Caption = '&Close'
         Hint = 'Close this drawing'
         ShortCut = 16499
-        OnClick = DoCloseDocument
       end
       object miCloseAll: TMenuItem
         Caption = 'Close &All'
         Hint = 'Close every open drawing'
-        OnClick = DoCloseAllDocuments
       end
       object Separator2: TMenuItem
         Caption = '-'
@@ -1744,12 +1699,10 @@ object frmMain: TfrmMain
         Caption = '&Import...'
         Hint = 'Import another design or a TinyCAD file into this sheet'
         ShortCut = 16457
-        OnClick = DoImport
       end
       object miExportImage: TMenuItem
         Caption = 'Export Image...'
         Hint = 'Save the sheet or the selection as a picture file'
-        OnClick = DoExportImage
       end
       object mSepPrint: TMenuItem
         Caption = '-'
@@ -1758,30 +1711,30 @@ object frmMain: TfrmMain
         Caption = '&Print...'
         Hint = 'Print the design'
         ShortCut = 16464
-        OnClick = DoPrint
       end
       object mPrintPreview: TMenuItem
         Caption = 'Print Pre&view'
         Hint = 'See the pages the design will print on'
-        OnClick = DoPrintPreview
       end
       object mPageSetup: TMenuItem
         Caption = 'P&age Setup...'
         Hint = 'Paper size and orientation of this sheet'
-        OnClick = DoPageSetup
       end
       object mPrintSetup: TMenuItem
         Caption = 'Print Set&up...'
         Hint = 'Choose the printer and its settings'
-        OnClick = DoPrintSetup
       end
       object Separator8: TMenuItem
         Caption = '-'
       end
+      object mCustomBlockEditor: TMenuItem
+        Caption = 'E&dit custom details block...'
+        Hint = 'Arrange the rectangles, texts and pictures of the details block; the layout belongs to the document and is used by every sheet that has the Custom style'
+      end
       object miDetails: TMenuItem
         Caption = 'Design &Details...'
         Hint = 'Change the title block, rulers and border of this sheet'
-        OnClick = DoDesignDetails
+        ShortCut = 16452
       end
       object mSep1: TMenuItem
         Caption = '-'
@@ -1789,23 +1742,24 @@ object frmMain: TfrmMain
       object mExit: TMenuItem
         Caption = 'E&xit'
         Hint = 'Close the program'
-        OnClick = DoFileExit
       end
     end
     object mEdit: TMenuItem
       Caption = '&Edit'
       Hint = 'Editing commands'
+      object mEditCtxSep: TMenuItem
+        Caption = '-'
+        Visible = False
+      end
       object mUndo: TMenuItem
         Caption = '&Undo'
         Hint = 'Take back the last change'
         ShortCut = 16474
-        OnClick = DoUndo
       end
       object mRedo: TMenuItem
         Caption = '&Redo'
         Hint = 'Do the change again that was taken back'
         ShortCut = 16473
-        OnClick = DoRedo
       end
       object Separator5: TMenuItem
         Caption = '-'
@@ -1814,37 +1768,48 @@ object frmMain: TfrmMain
         Caption = '&Cut'
         Hint = 'Cut the selection to the clipboard'
         ShortCut = 16472
-        OnClick = DoCut
       end
       object miCopy: TMenuItem
         Caption = 'Cop&y'
         Hint = 'Copy the selection to the clipboard'
         ShortCut = 16451
-        OnClick = DoCopy
       end
       object miCopyTo: TMenuItem
         Caption = 'Copy &To...'
         Hint = 'Save the selection as a design file of its own'
         ShortCut = 16453
-        OnClick = DoCopyTo
       end
       object miPaste: TMenuItem
         Caption = '&Paste'
         Hint = 'Paste from the clipboard, then click where it goes'
         ShortCut = 16470
-        OnClick = DoPaste
+      end
+      object miPasteToGrid: TMenuItem
+        Caption = 'Paste to &Grid'
+        Hint = 'Paste, with the pasted objects moved onto the grid and keeping their spacing (needs Snap to Grid)'
+        ShortCut = 24662
+      end
+      object miPasteSpecial: TMenuItem
+        Caption = 'Paste &Special'
+        Hint = 'Paste the clipboard in another way'
+        object miPasteStencil: TMenuItem
+          Caption = 'Paste as S&tencil'
+          Hint = 'Lay the picture on the clipboard on the sheet, under everything, to draw over; it is not saved, printed or exported'
+        end
+        object miPasteTrace: TMenuItem
+          Caption = 'Paste && T&race'
+          Hint = 'Paste the picture on the clipboard as a stencil and draw over its black lines as lines, polygons and circles'
+        end
       end
       object miDupe: TMenuItem
         Caption = 'Duplica&te'
         Hint = 'Make a copy of the selection and place it'
-        ShortCut = 16452
-        OnClick = DoDuplicate
+        ShortCut = 16469
       end
       object mDelete: TMenuItem
         Caption = '&Delete'
         Hint = 'Delete the selection'
         ShortCut = 46
-        OnClick = DoDelete
       end
       object Separator6: TMenuItem
         Caption = '-'
@@ -1853,13 +1818,11 @@ object frmMain: TfrmMain
         Caption = 'Select'
         GroupIndex = 1
         Hint = 'Select objects'
-        OnClick = DoToolButton
       end
       object mSelectAll: TMenuItem
         Caption = 'Select &All'
         Hint = 'Select everything on the sheet'
         ShortCut = 16449
-        OnClick = DoSelectAll
       end
       object mSheetSep3: TMenuItem
         Caption = '-'
@@ -1871,28 +1834,27 @@ object frmMain: TfrmMain
           Caption = 'Rotate &Left'
           Hint = 'Rotate the selection left (Ctrl+L)'
           ShortCut = 16460
-          OnClick = DoRotateLeft
         end
         object miRotateR: TMenuItem
           Caption = 'Rotate &Right'
           Hint = 'Rotate the selection right (Ctrl+R)'
           ShortCut = 16466
-          OnClick = DoRotateRight
         end
         object miFlip: TMenuItem
           Caption = 'Fl&ip'
           Hint = 'Flip the selection left to right'
-          OnClick = DoFlip
+        end
+        object miScaleToSize: TMenuItem
+          Caption = 'Scale to &Size...'
+          Hint = 'Make the selection its real size: type the length a measurement of it should be, or its width or height'
         end
         object miBringFront: TMenuItem
           Caption = 'Bring to &Front'
           Hint = 'Bring the selection to the front'
-          OnClick = DoBringToFront
         end
         object miSendBack: TMenuItem
           Caption = 'Send to &Back'
           Hint = 'Send the selection to the back'
-          OnClick = DoSendToBack
         end
       end
       object Separator7: TMenuItem
@@ -1902,13 +1864,11 @@ object frmMain: TfrmMain
         Caption = 'Zoom In'
         Hint = 'Zoom in'
         ShortCut = 33
-        OnClick = DoZoomIn
       end
       object miZoomOut: TMenuItem
         Caption = 'Zoom Ou&t'
         Hint = 'Zoom out'
         ShortCut = 34
-        OnClick = DoZoomOut
       end
       object Separator12: TMenuItem
         Caption = '-'
@@ -1916,17 +1876,14 @@ object frmMain: TfrmMain
       object miColors: TMenuItem
         Caption = 'Co&lors...'
         Hint = 'Change the colours of the design'
-        OnClick = DoColors
       end
       object miObjProps: TMenuItem
         Caption = 'Object &Properties'
         Hint = 'Show the properties of the selected object'
-        OnClick = DoProperties
       end
       object mOptions: TMenuItem
         Caption = '&Options...'
         Hint = 'Change the grid, snap, automatic save and color settings'
-        OnClick = DoOptions
       end
     end
     object miSearch: TMenuItem
@@ -1936,25 +1893,21 @@ object frmMain: TfrmMain
         Caption = '&Find'
         Hint = 'Find text, symbols and references in the design'
         ShortCut = 16454
-        OnClick = DoFind
       end
       object miFindNext: TMenuItem
         Caption = 'Find &Next'
         Hint = 'Go to the next find result'
         ShortCut = 114
-        OnClick = DoFindNext
       end
       object miFindPrev: TMenuItem
         Caption = 'Find &Previous'
         Hint = 'Go to the previous find result'
         ShortCut = 8306
-        OnClick = DoFindPrevious
       end
       object miFindReplace: TMenuItem
         Caption = '&Replace...'
         Hint = 'Find and replace text in the design'
         ShortCut = 16456
-        OnClick = DoFindReplace
       end
     end
     object mInsert: TMenuItem
@@ -1968,63 +1921,54 @@ object frmMain: TfrmMain
           GroupIndex = 2
           Hint = 'Draw wires'
           RadioItem = True
-          OnClick = DoToolMenu
         end
         object miDrawLabel: TMenuItem
           Caption = 'Label'
           GroupIndex = 2
           Hint = 'Name a wire or bus'
           RadioItem = True
-          OnClick = DoToolMenu
         end
         object miDrawJunction: TMenuItem
           Caption = 'Junction'
           GroupIndex = 2
           Hint = 'Place a junction dot'
           RadioItem = True
-          OnClick = DoToolMenu
         end
         object miDrawWireNoCon: TMenuItem
           Caption = 'Wire Without Connection'
           GroupIndex = 2
           Hint = 'Place a no-connect mark'
           RadioItem = True
-          OnClick = DoToolMenu
         end
         object miDrawPower: TMenuItem
           Caption = 'Power'
           GroupIndex = 2
           Hint = 'Place a power symbol'
           RadioItem = True
-          OnClick = DoToolMenu
         end
         object miDrawBus: TMenuItem
           Caption = 'Bus'
           GroupIndex = 2
           Hint = 'Draw a bus'
           RadioItem = True
-          OnClick = DoToolMenu
         end
         object miDrawBusSlash: TMenuItem
           Caption = 'Bus Slash'
           GroupIndex = 2
           Hint = 'Place a bus slash'
           RadioItem = True
-          OnClick = DoToolMenu
         end
         object miDrawText: TMenuItem
           Caption = 'Text'
           GroupIndex = 2
           Hint = 'Place text'
           RadioItem = True
-          OnClick = DoToolMenu
         end
         object miDrawSymbolText: TMenuItem
           Caption = 'Symbol text'
           GroupIndex = 2
           Hint = 'Place symbol text (text that holds symbol fields for reports)'
           RadioItem = True
-          OnClick = DoToolMenu
         end
       end
       object miShapes: TMenuItem
@@ -2033,37 +1977,34 @@ object frmMain: TfrmMain
         object miDrawLine: TMenuItem
           Caption = 'Line'
           Hint = 'Draw a line'
-          OnClick = DoToolMenu
         end
         object miDrawPolygon: TMenuItem
           Caption = 'Polygon'
           Hint = 'Draw a polygon'
-          OnClick = DoToolMenu
         end
         object miDrawRect: TMenuItem
           Caption = 'Rectangle'
           Hint = 'Draw a rectangle'
-          OnClick = DoToolMenu
         end
         object miDrawCircle: TMenuItem
           Caption = 'Circle'
           Hint = 'Draw a circle'
-          OnClick = DoToolMenu
         end
         object miDrawArc: TMenuItem
           Caption = 'Arc'
           Hint = 'Draw an arc'
-          OnClick = DoToolMenu
         end
         object miDrawNote: TMenuItem
           Caption = 'Note'
           Hint = 'Place a note'
-          OnClick = DoToolMenu
         end
         object miDrawCloud: TMenuItem
           Caption = 'Cloud'
           Hint = 'Draw a revision cloud'
-          OnClick = DoToolMenu
+        end
+        object miDrawArrow: TMenuItem
+          Caption = 'Arrow'
+          Hint = 'Draw an arrow'
         end
       end
       object miMeasure: TMenuItem
@@ -2072,17 +2013,14 @@ object frmMain: TfrmMain
         object miDrawRulerV: TMenuItem
           Caption = 'Vertical Ruler'
           Hint = 'Place a vertical ruler line'
-          OnClick = DoToolMenu
         end
         object miDrawRulerH: TMenuItem
           Caption = 'Horizontal Ruler'
           Hint = 'Place a horizontal ruler line'
-          OnClick = DoToolMenu
         end
         object miDrawRulerAB: TMenuItem
           Caption = 'Point to Point Ruler'
           Hint = 'Measure the distance between two points'
-          OnClick = DoToolMenu
         end
       end
       object Separator1: TMenuItem
@@ -2094,31 +2032,43 @@ object frmMain: TfrmMain
         object miLadderRails: TMenuItem
           Caption = 'Ladder Rails'
           Hint = 'Draw ladder rails'
-          OnClick = DoInsertLadder
         end
         object miDrawRefLine: TMenuItem
           Caption = 'Ladder Link'
           Hint = 'Link a ladder rung to its contacts'
-          OnClick = DoToolMenu
         end
         object miDrawContact: TMenuItem
           Caption = 'Ladder Contact'
           Hint = 'Place a ladder contact'
-          OnClick = DoToolMenu
         end
         object miLadderRungs: TMenuItem
           Caption = 'Rung Numbers'
           Hint = 'Add or select the sheet''s rung number grid'
-          OnClick = DoToolMenu
         end
       end
       object Separator11: TMenuItem
         Caption = '-'
       end
+      object mInsertEnclosure: TMenuItem
+        Caption = 'Insert &Enclosure'
+        Hint = 'Insert an enclosure: its cover with the holes for the devices, or its subpanel'
+        object miInsertEnclosureCover: TMenuItem
+          Caption = '&Cover...'
+          Hint = 'Insert the cover of an enclosure (from the parts libraries, or a size typed in) to lay out the devices and holes on it'
+        end
+        object miInsertEnclosureSubPanel: TMenuItem
+          Caption = '&Subpanel...'
+          Enabled = False
+          Hint = 'Insert the subpanel of an enclosure'
+        end
+      end
+      object miInsertTable: TMenuItem
+        Caption = 'Insert &Table...'
+        Hint = 'Insert a table of text into the sheet'
+      end
       object miInsertPicture: TMenuItem
         Caption = '&Insert Picture...'
         Hint = 'Insert a picture into the sheet'
-        OnClick = DoInsertPicture
       end
     end
     object mSheet: TMenuItem
@@ -2127,17 +2077,14 @@ object frmMain: TfrmMain
       object mAddSheet: TMenuItem
         Caption = '&Add Sheet'
         Hint = 'Add a new sheet to the drawing'
-        OnClick = DoAddSheet
       end
       object mRemoveSheet: TMenuItem
         Caption = '&Remove Sheet'
         Hint = 'Remove this sheet from the drawing'
-        OnClick = DoRemoveSheet
       end
       object miRenameSheet: TMenuItem
         Caption = 'R&ename Sheet...'
         Hint = 'Change the name of this sheet'
-        OnClick = DoRenameSheet
       end
       object Separator14: TMenuItem
         Caption = '-'
@@ -2145,12 +2092,10 @@ object frmMain: TfrmMain
       object miShowRulers: TMenuItem
         Caption = 'Show Rulers'
         Hint = 'Show or hide the rulers of this sheet (counts across and down)'
-        OnClick = DoDesignDetailsRuler
       end
       object miExtendedInfo: TMenuItem
         Caption = 'Show Detailed Block'
-        Hint = 'Show or hide the extended information of the title block'
-        OnClick = DoDesignDetailsExtended
+        Hint = 'Show or hide the details block'
       end
       object Separator9: TMenuItem
         Caption = '-'
@@ -2158,12 +2103,10 @@ object frmMain: TfrmMain
       object miMoveSheetLeft: TMenuItem
         Caption = 'Move &Left'
         Hint = 'Move this sheet one place to the left'
-        OnClick = DoMoveSheetLeft
       end
       object miMoveSheetRight: TMenuItem
         Caption = 'Move &Right'
         Hint = 'Move this sheet one place to the right'
-        OnClick = DoMoveSheetRight
       end
       object Separator10: TMenuItem
         Caption = '-'
@@ -2171,7 +2114,6 @@ object frmMain: TfrmMain
       object mAddHierSheet: TMenuItem
         Caption = 'Add &Hierarchical Symbol'
         Hint = 'Add the sheet that draws this design as a symbol, with its pins'
-        OnClick = DoAddHierarchicalSymbol
       end
     end
     object mSpecial: TMenuItem
@@ -2180,47 +2122,42 @@ object frmMain: TfrmMain
       object mNetList: TMenuItem
         Caption = 'Create PCB &Net List...'
         Hint = 'Make a net list for a PCB program'
-        OnClick = DoNetList
       end
       object mCheckRules: TMenuItem
         Caption = '&Check Design Rules...'
         Hint = 'Check the design for wiring mistakes'
-        OnClick = DoCheckRules
       end
       object mVhdlCheck: TMenuItem
         Caption = 'V&HDL Check Design Rules...'
         Hint = 'Check the design against VHDL layout rules'
-        OnClick = DoVhdlCheckRules
+      end
+      object mCheckNets: TMenuItem
+        Caption = 'Check Net&s...'
+        Hint = 'List the nets with a pin of a placed part that have no signal type, voltage or current, and enter them'
       end
       object mAnnotate: TMenuItem
         Caption = '&Generate Symbol References...'
         Hint = 'Automatically create or remove the symbol references'
-        OnClick = DoAnnotate
       end
       object mPartsList: TMenuItem
         Caption = 'Create &Parts List...'
         Hint = 'Make a list of the parts used'
-        OnClick = DoPartsList
       end
       object mSymbolBom: TMenuItem
         Caption = 'Export Symbol &BoM (CSV)...'
         Hint = 'Write a table of the symbols used, one row per kind, as a CSV file'
-        OnClick = DoSymbolBom
       end
       object mSymbolData: TMenuItem
         Caption = 'Export Symbol &Data (CSV)...'
         Hint = 'Write every symbol and symbol text with all of its fields, one column per field name, as a CSV file'
-        OnClick = DoSymbolData
       end
       object mExportWires: TMenuItem
         Caption = 'Export &Wires...'
         Hint = 'Write the text of every wire label and bus name, with its sheet and position, as a CSV file'
-        OnClick = DoExportWires
       end
       object mDupRefs: TMenuItem
         Caption = 'Check &Duplicate References...'
         Hint = 'Find symbols that have the same reference'
-        OnClick = DoCheckDupRefs
       end
       object mSpecialSep1: TMenuItem
         Caption = '-'
@@ -2228,7 +2165,6 @@ object frmMain: TfrmMain
       object mSpice: TMenuItem
         Caption = 'Create Spice Net List...'
         Hint = 'Make a SPICE net list'
-        OnClick = DoSpiceNetList
       end
       object mSpecialSep2: TMenuItem
         Caption = '-'
@@ -2236,7 +2172,6 @@ object frmMain: TfrmMain
       object mVhdl: TMenuItem
         Caption = 'Create &VHDL file'
         Hint = 'Make a VHDL file'
-        OnClick = DoVhdlFile
       end
       object mSpecialSep3: TMenuItem
         Caption = '-'
@@ -2244,12 +2179,10 @@ object frmMain: TfrmMain
       object mInsertDesign: TMenuItem
         Caption = 'Insert another design as symbol...'
         Hint = 'Place another design on this sheet as a symbol'
-        OnClick = DoInsertDesign
       end
       object mAddHierSymbol: TMenuItem
         Caption = 'Add hierarchical symbol'
         Hint = 'Add the sheet that draws this design as a symbol, with its pins'
-        OnClick = DoAddHierarchicalSymbol
       end
       object mSpecialSep4: TMenuItem
         Caption = '-'
@@ -2257,17 +2190,14 @@ object frmMain: TfrmMain
       object mReloadHier: TMenuItem
         Caption = 'Reload symbol from design'
         Hint = 'Read the chosen symbol''s design again'
-        OnClick = DoReloadHierSymbol
       end
       object mChangeHier: TMenuItem
         Caption = 'Change design of symbol...'
         Hint = 'Choose another design for the chosen symbol'
-        OnClick = DoChangeHierDesign
       end
       object mOpenHier: TMenuItem
         Caption = 'Open design of symbol'
         Hint = 'Open the chosen symbol''s design'
-        OnClick = DoOpenHierDesign
       end
     end
     object mSymbol: TMenuItem
@@ -2275,8 +2205,7 @@ object frmMain: TfrmMain
       Hint = 'Symbol library commands'
       object mLibraries: TMenuItem
         Caption = '&Libraries...'
-        Hint = 'Add, remove and make the symbol libraries in use'
-        OnClick = DoLibraries
+        Hint = 'Library Setup: the symbol libraries and the parts libraries in use (add, remove, new, rename; edit a parts library)'
       end
       object sepLibraries: TMenuItem
         Caption = '-'
@@ -2284,12 +2213,10 @@ object frmMain: TfrmMain
       object mLibSymbol: TMenuItem
         Caption = '&Symbol from Library'
         Hint = 'Place the symbol chosen in the library list'
-        OnClick = DoPlaceSymbol
       end
       object miReplaceSymbol: TMenuItem
         Caption = '&Replace Symbol...'
         Hint = 'Replace the selected symbol with another one'
-        OnClick = DoReplaceSymbol
       end
       object Separator4: TMenuItem
         Caption = '-'
@@ -2297,7 +2224,6 @@ object frmMain: TfrmMain
       object mOpenLibs: TMenuItem
         Caption = '&Open Symbol Libraries'
         Hint = 'Open a symbol library file'
-        OnClick = DoOpenLibrary
       end
       object sepSymbol1: TMenuItem
         Caption = '-'
@@ -2305,31 +2231,26 @@ object frmMain: TfrmMain
       object miSymNew: TMenuItem
         Caption = '&New Symbol...'
         Hint = 'Draw a new symbol for the library chosen in the library list'
-        OnClick = DoSymbolMenuCommand
       end
       object miSymEdit: TMenuItem
         Tag = 1
         Caption = '&Edit Symbol'
         Hint = 'Open the symbol chosen in the library list for drawing'
-        OnClick = DoSymbolMenuCommand
       end
       object miSymDuplicate: TMenuItem
         Tag = 3
         Caption = 'D&uplicate Symbol'
         Hint = 'Store a copy of the chosen symbol in its library'
-        OnClick = DoSymbolMenuCommand
       end
       object miSymDelete: TMenuItem
         Tag = 2
         Caption = '&Delete Symbol'
         Hint = 'Delete the chosen symbol from its library'
-        OnClick = DoSymbolMenuCommand
       end
       object miSymCommandProps: TMenuItem
         Tag = 4
         Caption = 'Symbol &Properties of Chosen...'
         Hint = 'Change the names, description and attributes of the chosen symbol'
-        OnClick = DoSymbolMenuCommand
       end
       object sepSymbol3: TMenuItem
         Caption = '-'
@@ -2338,19 +2259,16 @@ object frmMain: TfrmMain
         Tag = 5
         Caption = 'E&xport Symbol...'
         Hint = 'Write the symbol chosen in the library list to an XML file'
-        OnClick = DoSymbolMenuCommand
       end
       object miSymExportLib: TMenuItem
         Tag = 6
         Caption = 'Export &all Symbols...'
         Hint = 'Write every symbol of the library chosen in the library list to an XML file'
-        OnClick = DoSymbolMenuCommand
       end
       object miSymImport: TMenuItem
         Tag = 7
         Caption = '&Import Symbols...'
         Hint = 'Add the symbols of an XML file to the library chosen in the library list'
-        OnClick = DoSymbolMenuCommand
       end
       object sepSymbol2: TMenuItem
         Caption = '-'
@@ -2361,7 +2279,6 @@ object frmMain: TfrmMain
         GroupIndex = 2
         Hint = 'Place pins on the symbol being edited'
         RadioItem = True
-        OnClick = DoToolMenu
       end
       object miSymOrigin: TMenuItem
         Tag = 25
@@ -2369,190 +2286,209 @@ object frmMain: TfrmMain
         GroupIndex = 2
         Hint = 'Set the origin of the symbol being edited, the point it is placed by'
         RadioItem = True
-        OnClick = DoToolMenu
       end
       object miSymProps: TMenuItem
         Caption = 'Symbol Pro&perties...'
         Hint = 'Names, description and attributes of the symbol being edited'
-        OnClick = DoSymbolProps
       end
       object miSymParts: TMenuItem
         Caption = 'Parts per Pac&kage...'
         Hint = 'The number of parts of the symbol being edited, and whether each has its own drawing'
-        OnClick = DoSymbolParts
       end
       object miSymPrevPart: TMenuItem
         Tag = -1
         Caption = 'Pre&vious Part'
         Hint = 'Draw the previous part of the symbol'
-        OnClick = DoSymbolPart
       end
       object miSymNextPart: TMenuItem
         Tag = 1
         Caption = 'Next Pa&rt'
         Hint = 'Draw the next part of the symbol'
-        OnClick = DoSymbolPart
       end
       object miSymStore: TMenuItem
         Caption = '&Store in Library'
         Hint = 'Store the symbol being edited in its library'
-        OnClick = DoStoreSymbol
       end
     end
     object mParts: TMenuItem
       Caption = '&Parts'
       Hint = 'Parts library commands'
       OnClick = PartsMenuOpen
+      object mPartsLibraries: TMenuItem
+        Caption = '&Libraries...'
+        Hint = 'Library Setup: the symbol libraries and the parts libraries in use (add, remove, new, rename; edit a parts library)'
+      end
       object mPartsNew: TMenuItem
         Caption = '&New Parts Library...'
         Hint = 'Make a new, empty parts library file'
-        OnClick = DoNewPartsLibrary
+        Visible = False
       end
       object mPartsOpen: TMenuItem
         Caption = '&Open Parts Library...'
         Hint = 'Open a parts library file (the Parts tab of the library list shows it)'
-        OnClick = DoOpenPartsLibrary
+        Visible = False
       end
       object mPartsEdit: TMenuItem
         Caption = '&Edit Parts Library...'
         Hint = 'Open the parts library of the Parts tab for editing in a tab of its own'
-        OnClick = DoEditPartsLibrary
+        Visible = False
+      end
+      object mPartsFromSymbol: TMenuItem
+        Caption = '&Make Part from Selected Symbol...'
+        Hint = 'Make a generic part of the parts library from the symbol selected on the sheet, with a terminal for each pin'
+      end
+      object mPartsCheck: TMenuItem
+        Caption = 'Chec&k Parts Against Library...'
+        Hint = 'Compare the part details kept in this design with the open parts library and read them again where the library part has changed'
+      end
+      object mPartsIntegrity: TMenuItem
+        Caption = 'Check Library &Integrity...'
+        Hint = 'Check the open parts library for broken references, orphan ratings, wrong units and other inconsistencies'
+      end
+      object mPartsMerge: TMenuItem
+        Caption = 'Merge Parts &File...'
+        Hint = 'Take the parts and products another parts file has and this library lacks into the library being edited (matched by UID; nothing here is overwritten)'
+      end
+      object mPartsDefStd: TMenuItem
+        Caption = 'Change Default &Standard'
+        Hint = 'Make every part in the open parts libraries place a symbol of the chosen drawing standard by default'
+        object mPartsDefStdIEC: TMenuItem
+          Caption = 'IEC'
+          Hint = 'Make the first IEC schematic symbol of every part the default, in every open parts library (parts with no IEC symbol are left as they are)'
+        end
+        object mPartsDefStdANSI: TMenuItem
+          Caption = 'ANSI'
+          Hint = 'Make the first ANSI schematic symbol of every part the default, in every open parts library (parts with no ANSI symbol are left as they are)'
+        end
+        object mPartsDefStdJIC: TMenuItem
+          Caption = 'JIC'
+          Hint = 'Make the first JIC schematic symbol of every part the default, in every open parts library (parts with no JIC symbol are left as they are)'
+        end
+        object mPartsDefStdDIN: TMenuItem
+          Caption = 'DIN'
+          Hint = 'Make the first DIN schematic symbol of every part the default, in every open parts library (parts with no DIN symbol are left as they are)'
+        end
       end
       object mPartsSep1: TMenuItem
         Caption = '-'
       end
       object mPartsParts: TMenuItem
-        Hint = 'Add, change, copy and delete parts'
         Caption = '&Parts'
+        Hint = 'Add, change, copy and delete parts'
         object mPartsAdd: TMenuItem
           Caption = '&Add Part...'
           Hint = 'Add a generic part to the library being edited'
-          OnClick = DoPartAdd
+        end
+        object mPartsStarter: TMenuItem
+          Caption = 'Add &Starter Parts...'
+          Hint = 'Add common electrical parts (relays, contactors, breakers, switches, motors ...) with their symbols to the library being edited'
         end
         object mPartsProps: TMenuItem
           Caption = 'Part &Properties...'
           Hint = 'Change the name, reference letters, status and description of the chosen part'
-          OnClick = DoPartProperties
         end
         object mPartsDup: TMenuItem
           Caption = '&Duplicate Part'
           Hint = 'Make a copy of the chosen part with everything it has'
-          OnClick = DoPartDuplicate
         end
         object mPartsDel: TMenuItem
           Caption = 'D&elete Part'
           Hint = 'Delete the chosen part from the library'
-          OnClick = DoPartDelete
         end
       end
+      object mPartsEnclClasses: TMenuItem
+        Caption = 'Add &Enclosure Classes'
+        Hint = 'Add the enclosure classes (Enclosure, SafetyLabel and the CoverHardware objects) to the parts library being edited, if it does not have them'
+      end
       object mPartsClasses: TMenuItem
-        Hint = 'Add, change and delete part classes'
         Caption = '&Classes'
+        Hint = 'Add, change and delete part classes'
         object mPartsClassAdd: TMenuItem
           Caption = 'Add &Class...'
           Hint = 'Add a class under the chosen one (Classes page of the parts library editor)'
-          OnClick = DoClassAdd
         end
         object mPartsClassProps: TMenuItem
           Caption = 'Cl&ass Properties...'
           Hint = 'Change the name, parent, abstract flag and description of the chosen class'
-          OnClick = DoClassProperties
         end
         object mPartsClassDel: TMenuItem
           Caption = 'Delete Cl&ass'
           Hint = 'Delete the chosen class (it must have no subclasses, parts or products)'
-          OnClick = DoClassDelete
         end
-      end
-      object mPartsFields: TMenuItem
-        Hint = 'Add, change and delete the fields of a class'
-        Caption = '&Fields'
+        object Separator15: TMenuItem
+          Caption = '-'
+        end
         object mPartsFieldAdd: TMenuItem
           Caption = 'Add &Field...'
           Hint = 'Declare a field on the chosen class; its subclasses inherit it'
-          OnClick = DoFieldAdd
         end
         object mPartsFieldProps: TMenuItem
           Caption = 'Fi&eld Properties...'
           Hint = 'Change the chosen field (only a field the class declares itself)'
-          OnClick = DoFieldProperties
         end
         object mPartsFieldDel: TMenuItem
           Caption = 'Delete Fiel&d'
           Hint = 'Delete the chosen field (no part may have a value for it)'
-          OnClick = DoFieldDelete
         end
       end
       object mPartsObjects: TMenuItem
-        Hint = 'Add, change and delete the objects inside a part'
         Caption = '&Objects'
+        Hint = 'Add, change and delete the objects inside a part'
         object mPartsObjAdd: TMenuItem
           Caption = 'Add Ob&ject...'
           Hint = 'Add a terminal, pole, channel ... to the chosen part (Objects page of the parts library editor)'
-          OnClick = DoObjectAdd
         end
         object mPartsObjProps: TMenuItem
           Caption = 'Object Pr&operties...'
           Hint = 'Change the chosen child object'
-          OnClick = DoObjectProperties
         end
         object mPartsObjDel: TMenuItem
           Caption = 'Delete O&bject'
           Hint = 'Delete the chosen child object and what is inside it'
-          OnClick = DoObjectDelete
         end
       end
       object mPartsRequirements: TMenuItem
-        Hint = 'Add, change and delete the requirements of a part'
         Caption = '&Requirements'
+        Hint = 'Add, change and delete the requirements of a part'
         object mPartsRatAdd: TMenuItem
           Caption = 'Add Re&quirement...'
           Hint = 'Add a rating the chosen part must have (Requirements page of the parts library editor)'
-          OnClick = DoRatingAdd
         end
         object mPartsRatProps: TMenuItem
           Caption = 'Requirement Proper&ties...'
           Hint = 'Change the chosen requirement'
-          OnClick = DoRatingProperties
         end
         object mPartsRatDel: TMenuItem
           Caption = 'Delete Requ&irement'
           Hint = 'Delete the chosen requirement'
-          OnClick = DoRatingDelete
         end
       end
       object mPartsSymbols: TMenuItem
-        Hint = 'The symbols of a part'
         Caption = '&Symbols'
+        Hint = 'The symbols of a part'
         object mPartsSymNew: TMenuItem
           Caption = '&New Part Symbol...'
           Hint = 'Draw a new symbol for the part (Symbols page of the parts library editor)'
-          OnClick = DoPartSymNew
         end
         object mPartsSymEdit: TMenuItem
           Caption = 'Edit Part S&ymbol'
           Hint = 'Edit the chosen symbol in the symbol editor'
-          OnClick = DoPartSymEdit
         end
         object mPartsSymImport: TMenuItem
           Caption = 'Import Symbol from Li&brary Panel...'
           Hint = 'Take the symbol chosen in the library panel as a new symbol of the part'
-          OnClick = DoPartSymImport
         end
         object mPartsSymProps: TMenuItem
           Caption = 'Part Symbol Properti&es...'
           Hint = 'Standard, purpose and name of the chosen symbol'
-          OnClick = DoPartSymProps
         end
         object mPartsSymDefault: TMenuItem
           Caption = 'Make Default Sym&bol'
           Hint = 'Place the chosen symbol by default'
-          OnClick = DoPartSymDefault
         end
         object mPartsSymDel: TMenuItem
           Caption = 'Delete Part Symbo&l'
           Hint = 'Delete the chosen symbol'
-          OnClick = DoPartSymDelete
         end
       end
       object mPartsSep7: TMenuItem
@@ -2561,12 +2497,10 @@ object frmMain: TfrmMain
       object mPartsValSet: TMenuItem
         Caption = 'Set Field &Value...'
         Hint = 'Enter or change the value of the chosen field (Values page of the parts library editor)'
-        OnClick = DoValueSet
       end
       object mPartsValClear: TMenuItem
         Caption = 'Clear Field Val&ue'
         Hint = 'Remove the stored value of the chosen field'
-        OnClick = DoValueClear
       end
       object mPartsSep8: TMenuItem
         Caption = '-'
@@ -2574,42 +2508,38 @@ object frmMain: TfrmMain
       object mPartsProdAdd: TMenuItem
         Caption = 'Add Pro&duct...'
         Hint = 'Add a catalog product (Products page of the parts library editor)'
-        OnClick = DoProductAdd
+      end
+      object mPartsProdDup: TMenuItem
+        Caption = 'Duplicate Produc&t...'
+        Hint = 'A new product filled in from the chosen one (its ratings, footprints, 3D models, documents, approvals and options copied)'
       end
       object mPartsProdProps: TMenuItem
         Caption = 'Product Prope&rties...'
         Hint = 'Change the chosen product'
-        OnClick = DoProductProps
       end
       object mPartsProdDel: TMenuItem
         Caption = 'Delete Produ&ct'
         Hint = 'Delete the chosen product with its ratings'
-        OnClick = DoProductDel
       end
       object mPartsProdSuggest: TMenuItem
         Caption = 'Suggest Product for &Part'
         Hint = 'Add the chosen product to (or remove it from) the products suggested for the part in the part box'
-        OnClick = DoProductSuggest
       end
       object mPartsProdPrefer: TMenuItem
         Caption = 'Make Product Pre&ferred'
         Hint = 'Make the chosen product the part''s preferred one (or a plain suggestion again)'
-        OnClick = DoProductPrefer
       end
       object mPartsProdRatAdd: TMenuItem
         Caption = 'Add Product &Rating...'
         Hint = 'Add a rating of the chosen product'
-        OnClick = DoProductRatAdd
       end
       object mPartsProdRatProps: TMenuItem
         Caption = 'Product Rating P&roperties...'
         Hint = 'Change the chosen product rating'
-        OnClick = DoProductRatProps
       end
       object mPartsProdRatDel: TMenuItem
         Caption = 'Delete Product Ratin&g'
         Hint = 'Delete the chosen product rating'
-        OnClick = DoProductRatDel
       end
       object mPartsSep9: TMenuItem
         Caption = '-'
@@ -2617,12 +2547,10 @@ object frmMain: TfrmMain
       object mPartsProdImport: TMenuItem
         Caption = 'Import Products from &CSV...'
         Hint = 'Add products, their ratings and suggestions from a CSV file (all or nothing)'
-        OnClick = DoProductImport
       end
       object mPartsProdExport: TMenuItem
         Caption = 'E&xport Products to CSV...'
         Hint = 'Write the products, their ratings and suggestions to a CSV file'
-        OnClick = DoProductExport
       end
     end
     object mView: TMenuItem
@@ -2632,23 +2560,19 @@ object frmMain: TfrmMain
         Caption = 'Zoom &In'
         Hint = 'Make the drawing larger'
         ShortCut = 33
-        OnClick = DoZoomIn
       end
       object mZoomOut: TMenuItem
         Caption = 'Zoom &Out'
         Hint = 'Make the drawing smaller'
         ShortCut = 34
-        OnClick = DoZoomOut
       end
       object mZoomPage: TMenuItem
         Caption = 'Zoom to &Page'
         Hint = 'Show the whole page'
-        OnClick = DoZoomFit
       end
       object mZoom100: TMenuItem
         Caption = 'Zoom &100%'
         Hint = 'Show the drawing at its real size'
-        OnClick = DoZoom100
       end
       object Separator3: TMenuItem
         Caption = '-'
@@ -2657,13 +2581,23 @@ object frmMain: TfrmMain
         Caption = 'Show &Grid'
         Checked = True
         Hint = 'Show or hide the grid dots'
-        OnClick = DoToggleGrid
       end
       object mShowPosition: TMenuItem
         Caption = 'Show &Position'
         Checked = True
         Hint = 'Show or hide the position bar'
-        OnClick = DoShowPosition
+      end
+      object miShowTextAlignment: TMenuItem
+        Caption = 'Show Text Alignment'
+        Hint = 'While text, wire text or a note is moved, draw a line where it lines up with another one'
+      end
+      object miShowObjectAlignment: TMenuItem
+        Caption = 'Show Position Bars'
+        Hint = 'While an object is moved, draw a vertical and a horizontal bar through its origin across the whole view'
+      end
+      object miShowMouseBars: TMenuItem
+        Caption = 'Show Mouse Position Bars'
+        Hint = 'Draw a vertical and a horizontal bar through the pointer across the whole view'
       end
       object Separator13: TMenuItem
         Caption = '-'
@@ -2671,7 +2605,6 @@ object frmMain: TfrmMain
       object miGridSnap: TMenuItem
         Caption = 'Snap to Grid'
         Hint = 'Snap the pointer to the grid or let it move freely'
-        OnClick = DoToggleSnap
       end
       object miGridSize: TMenuItem
         Caption = 'Grid Size'
@@ -2682,7 +2615,6 @@ object frmMain: TfrmMain
           GroupIndex = 1
           Hint = 'Set the grid to this size'
           RadioItem = True
-          OnClick = DoGridSize
         end
         object miGrid1000: TMenuItem
           Tag = 100
@@ -2690,7 +2622,6 @@ object frmMain: TfrmMain
           GroupIndex = 1
           Hint = 'Set the grid to this size'
           RadioItem = True
-          OnClick = DoGridSize
         end
         object miGrid1270: TMenuItem
           Tag = 127
@@ -2698,7 +2629,6 @@ object frmMain: TfrmMain
           GroupIndex = 1
           Hint = 'Set the grid to this size'
           RadioItem = True
-          OnClick = DoGridSize
         end
         object miGrid2000: TMenuItem
           Tag = 200
@@ -2706,7 +2636,6 @@ object frmMain: TfrmMain
           GroupIndex = 1
           Hint = 'Set the grid to this size'
           RadioItem = True
-          OnClick = DoGridSize
         end
         object miGrid2540: TMenuItem
           Tag = 254
@@ -2714,7 +2643,6 @@ object frmMain: TfrmMain
           GroupIndex = 1
           Hint = 'Set the grid to this size'
           RadioItem = True
-          OnClick = DoGridSize
         end
         object miGrid5000: TMenuItem
           Tag = 500
@@ -2722,7 +2650,6 @@ object frmMain: TfrmMain
           GroupIndex = 1
           Hint = 'Set the grid to this size'
           RadioItem = True
-          OnClick = DoGridSize
         end
         object miGrid10000: TMenuItem
           Tag = 1000
@@ -2730,7 +2657,6 @@ object frmMain: TfrmMain
           GroupIndex = 1
           Hint = 'Set the grid to this size'
           RadioItem = True
-          OnClick = DoGridSize
         end
         object miGridSep: TMenuItem
           Caption = '-'
@@ -2738,7 +2664,6 @@ object frmMain: TfrmMain
         object miGridCustom: TMenuItem
           Caption = 'Custom...'
           Hint = 'Type in a grid size'
-          OnClick = DoGridCustom
         end
       end
       object mSepRepeat: TMenuItem
@@ -2753,14 +2678,12 @@ object frmMain: TfrmMain
           GroupIndex = 11
           Hint = 'Count names upwards when repeating'
           RadioItem = True
-          OnClick = DoRepeatNameUp
         end
         object mRepeatNameDown: TMenuItem
           Caption = 'Name &Decrement'
           GroupIndex = 11
           Hint = 'Count names downwards when repeating'
           RadioItem = True
-          OnClick = DoRepeatNameDown
         end
         object mSepRepeatPin: TMenuItem
           Caption = '-'
@@ -2771,30 +2694,25 @@ object frmMain: TfrmMain
           GroupIndex = 12
           Hint = 'Count pin numbers upwards when repeating'
           RadioItem = True
-          OnClick = DoRepeatPinUp
         end
         object mRepeatPinDown: TMenuItem
           Caption = 'Pin D&ecrement'
           GroupIndex = 12
           Hint = 'Count pin numbers downwards when repeating'
           RadioItem = True
-          OnClick = DoRepeatPinDown
         end
       end
       object miShowPositionBar: TMenuItem
         Caption = 'Show Position Bar'
         Hint = 'Show or hide the position bar'
-        OnClick = DoShowPosition
       end
       object miShowViewRulers: TMenuItem
         Caption = 'Show Viewport Rulers'
         Hint = 'Show or hide the rulers along the top and left of the drawing area'
-        OnClick = DoShowViewRulers
       end
       object mTheme: TMenuItem
         Caption = 'Theme'
         Hint = 'Switch between the light and dark look'
-        OnClick = DoTheme
       end
     end
     object mWindow: TMenuItem
@@ -2804,24 +2722,20 @@ object frmMain: TfrmMain
         Caption = '&Next Document'
         Hint = 'Show the next open design'
         ShortCut = 16393
-        OnClick = DoNextDocument
       end
       object miPrevDoc: TMenuItem
         Caption = '&Previous Document'
         Hint = 'Show the previous open design'
         ShortCut = 24585
-        OnClick = DoPrevDocument
       end
       object miCloseDoc: TMenuItem
         Caption = '&Close Document'
         Hint = 'Close the design being shown'
         ShortCut = 16471
-        OnClick = DoCloseDocument
       end
       object miCloseAllDocs: TMenuItem
         Caption = 'Close &All Documents'
         Hint = 'Close every open design'
-        OnClick = DoCloseAllDocuments
       end
     end
     object mHelp: TMenuItem
@@ -2830,16 +2744,14 @@ object frmMain: TfrmMain
       object miPropTest: TMenuItem
         Caption = 'Property Ribbon Test...'
         Hint = 'Shows every Properties frame side by side so a frame can be looked at while it is designed'
-        OnClick = DoTestPropRibbon
       end
       object mAbout: TMenuItem
         Caption = '&About...'
         Hint = 'Information about this program'
-        OnClick = DoAbout
       end
     end
   end
-  object pmSheet: TPopupMenu
+  object pmSheet: TPopupMenu[8]
     Left = 248
     Top = 192
     object pmSheetAddHandle: TMenuItem
@@ -2847,14 +2759,12 @@ object frmMain: TfrmMain
       Caption = 'Add handle'
       Hint = 'Add a handle to the polygon at the click'
       Visible = False
-      OnClick = ContextPolyClick
     end
     object pmSheetDelHandle: TMenuItem
       Tag = 5
       Caption = 'Delete handle'
       Hint = 'Delete the handle nearest the click'
       Visible = False
-      OnClick = ContextPolyClick
     end
     object pmSheetPolySep1: TMenuItem
       Caption = '-'
@@ -2864,30 +2774,35 @@ object frmMain: TfrmMain
       Caption = 'Free line'
       Hint = 'Make the side nearest the click a straight line'
       Visible = False
-      OnClick = ContextPolyClick
     end
     object pmSheetArcIn: TMenuItem
       Tag = 1
       Caption = 'Arc in'
       Hint = 'Make the side nearest the click an arc curving in'
       Visible = False
-      OnClick = ContextPolyClick
     end
     object pmSheetArcOut: TMenuItem
       Tag = 2
       Caption = 'Arc out'
       Hint = 'Make the side nearest the click an arc curving out'
       Visible = False
-      OnClick = ContextPolyClick
     end
     object pmSheetCurve: TMenuItem
       Tag = 3
       Caption = 'Curve'
       Hint = 'Make the side nearest the click a curve'
       Visible = False
-      OnClick = ContextPolyClick
     end
     object pmSheetPolySep2: TMenuItem
+      Caption = '-'
+      Visible = False
+    end
+    object pmSheetCutSheet: TMenuItem
+      Caption = 'Generate Cut Sheet'
+      Hint = 'Make a table of the cover''s cutouts (label, size, distance from the left and from the top) that follows the cover'
+      Visible = False
+    end
+    object pmSheetCutSheetSep: TMenuItem
       Caption = '-'
       Visible = False
     end
@@ -2895,13 +2810,16 @@ object frmMain: TfrmMain
       Caption = 'Insert Next Free Contact'
       Hint = 'Place the next unused contact of this relay or contactor, with its reference'
       Visible = False
-      OnClick = ContextInsertContactClick
+    end
+    object pmSheetMakePart: TMenuItem
+      Caption = 'Make Part from This Symbol...'
+      Hint = 'Make a generic part of the parts library from this symbol, with a terminal for each pin'
+      Visible = False
     end
     object pmSheetPoleSnap: TMenuItem
       Caption = 'Snap poles to bus'
       Hint = 'Move the device so its poles are on the conductors of the bus (or the rails of the ladder) beside it'
       Visible = False
-      OnClick = ContextPoleSnapClick
     end
     object pmSheetBus: TMenuItem
       Caption = 'Change to bus'
@@ -2912,26 +2830,22 @@ object frmMain: TfrmMain
       Caption = 'Change to wire'
       Hint = 'Make the bus an ordinary wire again'
       Visible = False
-      OnClick = ContextBusClick
     end
     object pmSheetWireCut: TMenuItem
       Caption = 'Add wire cut here'
       Hint = 'Cut the wire in two at the click'
       Visible = False
-      OnClick = ContextWireCutClick
     end
     object pmSheetMakeHoriz: TMenuItem
       Caption = 'Make horizontal'
       Hint = 'Straighten the line to horizontal'
       Visible = False
-      OnClick = ContextLineClick
     end
     object pmSheetMakeVert: TMenuItem
       Tag = 1
       Caption = 'Make vertical'
       Hint = 'Straighten the line to vertical'
       Visible = False
-      OnClick = ContextLineClick
     end
     object pmSheetLineSep: TMenuItem
       Caption = '-'
@@ -2941,13 +2855,11 @@ object frmMain: TfrmMain
       Caption = 'Reload symbol from design'
       Hint = 'Read the chosen symbol''s design again'
       Visible = False
-      OnClick = DoReloadHierSymbol
     end
     object pmSheetOpenHier: TMenuItem
       Caption = 'Open design'
       Hint = 'Open the chosen symbol''s design'
       Visible = False
-      OnClick = DoOpenHierDesign
     end
     object pmSheetHierSep: TMenuItem
       Caption = '-'
@@ -2957,7 +2869,6 @@ object frmMain: TfrmMain
       Caption = 'Replace Symbol...'
       Hint = 'Replace the selected symbol with another one'
       Visible = False
-      OnClick = DoReplaceSymbol
     end
     object pmSheetRung: TMenuItem
       Caption = 'Rung'
@@ -2966,7 +2877,6 @@ object frmMain: TfrmMain
       object pmSheetRungAuto: TMenuItem
         Caption = 'Automatic'
         Hint = 'Work the rung out from where the symbol is'
-        OnClick = ContextRungClick
       end
       object pmSheetRungSep: TMenuItem
         Caption = '-'
@@ -2976,7 +2886,11 @@ object frmMain: TfrmMain
       Caption = 'Add Rung Reference'
       Hint = 'Put a cross reference under this symbol: the rung and form of the contacts of a coil, or the rung of the coil of a contact'
       Visible = False
-      OnClick = ContextRungRefClick
+    end
+    object pmSheetResizeAll: TMenuItem
+      Caption = 'Resize All'
+      Hint = 'Give the chosen objects eight handles to resize them all together'
+      Visible = False
     end
     object pmSheetSymSep: TMenuItem
       Caption = '-'
@@ -2986,13 +2900,11 @@ object frmMain: TfrmMain
       Caption = 'Undo'
       Hint = 'Undo the last change'
       ShortCut = 16474
-      OnClick = DoUndo
     end
     object pmSheetRedo: TMenuItem
       Caption = 'Redo'
       Hint = 'Redo the change that was undone'
       ShortCut = 16473
-      OnClick = DoRedo
     end
     object pmSheetSep1: TMenuItem
       Caption = '-'
@@ -3003,17 +2915,14 @@ object frmMain: TfrmMain
       object pmSheetBringFront: TMenuItem
         Caption = 'Bring to Front'
         Hint = 'Bring the selection to the front'
-        OnClick = DoBringToFront
       end
       object pmSheetSendBack: TMenuItem
         Caption = 'Send to Back'
         Hint = 'Send the selection to the back'
-        OnClick = DoSendToBack
       end
       object miAlignToGrid: TMenuItem
         Caption = 'Align to Grid'
         Hint = 'Move each selected object (not changing its shape) so that its first end, or the connection end of a pin, is on the nearest grid dot'
-        OnClick = DoAlignToGrid
       end
     end
     object pmSheetSep2: TMenuItem
@@ -3023,31 +2932,26 @@ object frmMain: TfrmMain
       Caption = 'Cut'
       Hint = 'Cut the selection to the clipboard'
       ShortCut = 16472
-      OnClick = DoCut
     end
     object pmSheetCopy: TMenuItem
       Caption = 'Copy'
       Hint = 'Copy the selection to the clipboard'
       ShortCut = 16451
-      OnClick = DoCopy
     end
     object pmSheetPaste: TMenuItem
       Caption = 'Paste'
       Hint = 'Paste the clipboard'
       ShortCut = 16470
-      OnClick = DoPaste
     end
     object pmSheetDuplicate: TMenuItem
       Caption = 'Duplicate'
       Hint = 'Duplicate the selection'
       ShortCut = 16469
-      OnClick = DoDuplicate
     end
     object pmSheetSelectAll: TMenuItem
       Caption = 'Select All'
       Hint = 'Select everything on the sheet'
       ShortCut = 16449
-      OnClick = DoSelectAll
     end
     object pmSheetSelectAllAlike: TMenuItem
       Caption = 'Select All Alike'
@@ -3061,7 +2965,6 @@ object frmMain: TfrmMain
       Caption = 'Delete'
       Hint = 'Delete the selection'
       ShortCut = 46
-      OnClick = DoDelete
     end
     object pmSheetSep4: TMenuItem
       Caption = '-'
@@ -3070,18 +2973,15 @@ object frmMain: TfrmMain
       Caption = 'Rotate Left'
       Hint = 'Rotate the selection left'
       ShortCut = 16460
-      OnClick = DoRotateLeft
     end
     object pmSheetRotateRight: TMenuItem
       Caption = 'Rotate Right'
       Hint = 'Rotate the selection right'
       ShortCut = 16466
-      OnClick = DoRotateRight
     end
     object pmSheetFlip: TMenuItem
       Caption = 'Flip'
       Hint = 'Flip the selection left to right'
-      OnClick = DoFlip
     end
     object pmSheetSep5: TMenuItem
       Caption = '-'
@@ -3090,16 +2990,59 @@ object frmMain: TfrmMain
       Caption = 'Zoom In'
       Hint = 'Zoom in'
       ShortCut = 33
-      OnClick = DoZoomIn
     end
     object pmSheetZoomOut: TMenuItem
       Caption = 'Zoom Out'
       Hint = 'Zoom out'
       ShortCut = 34
-      OnClick = DoZoomOut
     end
   end
-  object pmGridSize: TPopupMenu
+  object pmBlockStyle: TPopupMenu[9]
+    Left = 400
+    Top = 192
+    object miBlockLimited: TMenuItem
+      Caption = 'Limited'
+      GroupIndex = 2
+      Hint = 'The standard title block only (as TinyCAD)'
+      RadioItem = True
+    end
+    object miBlockExtended: TMenuItem
+      Tag = 1
+      Caption = 'Extended'
+      GroupIndex = 2
+      Hint = 'The title block with the revision table beside it and the notes and reference cell above it'
+      RadioItem = True
+    end
+    object miBlockFullBottom: TMenuItem
+      Tag = 2
+      Caption = 'Full Page Bottom'
+      GroupIndex = 2
+      Hint = 'A details block over the whole bottom of the page'
+      RadioItem = True
+    end
+    object miBlockFullSide: TMenuItem
+      Tag = 3
+      Caption = 'Full Page Side'
+      GroupIndex = 2
+      Hint = 'A details block down the right side of the page'
+      RadioItem = True
+    end
+    object miBlockCustom: TMenuItem
+      Tag = 4
+      Caption = 'Custom (the document''s layout)'
+      GroupIndex = 2
+      Hint = 'The details block of the document''s custom layout, shared by every sheet that uses it'
+      RadioItem = True
+    end
+    object miBlockSep: TMenuItem
+      Caption = '-'
+    end
+    object miEditBlockLayout: TMenuItem
+      Caption = 'Edit custom layout...'
+      Hint = 'Arrange the rectangles, texts and pictures of the details block; the layout belongs to the document and is used by every sheet that has the Custom style'
+    end
+  end
+  object pmGridSize: TPopupMenu[10]
     Left = 360
     Top = 192
     object pmGrid500: TMenuItem
@@ -3108,7 +3051,6 @@ object frmMain: TfrmMain
       GroupIndex = 1
       Hint = 'Set the grid to this size'
       RadioItem = True
-      OnClick = DoGridSize
     end
     object pmGrid1000: TMenuItem
       Tag = 100
@@ -3116,7 +3058,6 @@ object frmMain: TfrmMain
       GroupIndex = 1
       Hint = 'Set the grid to this size'
       RadioItem = True
-      OnClick = DoGridSize
     end
     object pmGrid1270: TMenuItem
       Tag = 127
@@ -3124,7 +3065,6 @@ object frmMain: TfrmMain
       GroupIndex = 1
       Hint = 'Set the grid to this size'
       RadioItem = True
-      OnClick = DoGridSize
     end
     object pmGrid2000: TMenuItem
       Tag = 200
@@ -3132,7 +3072,6 @@ object frmMain: TfrmMain
       GroupIndex = 1
       Hint = 'Set the grid to this size'
       RadioItem = True
-      OnClick = DoGridSize
     end
     object pmGrid2540: TMenuItem
       Tag = 254
@@ -3140,7 +3079,6 @@ object frmMain: TfrmMain
       GroupIndex = 1
       Hint = 'Set the grid to this size'
       RadioItem = True
-      OnClick = DoGridSize
     end
     object pmGrid5000: TMenuItem
       Tag = 500
@@ -3148,7 +3086,6 @@ object frmMain: TfrmMain
       GroupIndex = 1
       Hint = 'Set the grid to this size'
       RadioItem = True
-      OnClick = DoGridSize
     end
     object pmGrid10000: TMenuItem
       Tag = 1000
@@ -3156,7 +3093,6 @@ object frmMain: TfrmMain
       GroupIndex = 1
       Hint = 'Set the grid to this size'
       RadioItem = True
-      OnClick = DoGridSize
     end
     object pmGridSep: TMenuItem
       Caption = '-'
@@ -3164,37 +3100,32 @@ object frmMain: TfrmMain
     object pmGridCustom: TMenuItem
       Caption = 'Custom...'
       Hint = 'Type in a grid size'
-      OnClick = DoGridCustom
     end
   end
-  object pmDocTabs: TPopupMenu
+  object pmDocTabs: TPopupMenu[11]
     Left = 416
     Top = 192
     object pmDocClose: TMenuItem
       Caption = 'Close'
       Hint = 'Close this document'
-      OnClick = DoCloseDocument
     end
     object pmDocCloseAll: TMenuItem
       Caption = 'Close all'
       Hint = 'Close every open document'
-      OnClick = DoCloseAllDocuments
     end
   end
-  object pmPolyDraw: TPopupMenu
+  object pmPolyDraw: TPopupMenu[12]
     Left = 472
     Top = 192
     object pmPolyFinish: TMenuItem
       Tag = 1
       Caption = 'Finish polygon'
       Hint = 'Close off the polygon with the points so far'
-      OnClick = PolyDrawMenuClick
     end
     object pmPolyCancel: TMenuItem
       Tag = 2
       Caption = 'Cancel drawing'
       Hint = 'Drop the polygon being drawn'
-      OnClick = PolyDrawMenuClick
     end
     object pmPolySep: TMenuItem
       Caption = '-'
@@ -3202,29 +3133,26 @@ object frmMain: TfrmMain
     object pmPolyFree: TMenuItem
       Tag = 10
       Caption = 'Free line'
-      GroupIndex = 1
+      GroupIndex = 21
       Hint = 'The next sides are straight lines'
       RadioItem = True
-      OnClick = PolyDrawMenuClick
     end
     object pmPolyArcIn: TMenuItem
       Tag = 11
       Caption = 'Arc in'
-      GroupIndex = 1
+      GroupIndex = 21
       Hint = 'The next sides are arcs curving in'
       RadioItem = True
-      OnClick = PolyDrawMenuClick
     end
     object pmPolyArcOut: TMenuItem
       Tag = 12
       Caption = 'Arc out'
-      GroupIndex = 1
+      GroupIndex = 21
       Hint = 'The next sides are arcs curving out'
       RadioItem = True
-      OnClick = PolyDrawMenuClick
     end
   end
-  object pmArcDraw: TPopupMenu
+  object pmArcDraw: TPopupMenu[13]
     Left = 472
     Top = 248
     object pmArcFinish: TMenuItem
@@ -3232,13 +3160,11 @@ object frmMain: TfrmMain
       Caption = 'Finish arc'
       Hint = 'Finish the arc with the points so far'
       Visible = False
-      OnClick = ArcDrawMenuClick
     end
     object pmArcCancel: TMenuItem
       Tag = 1
       Caption = 'Cancel drawing'
       Hint = 'Drop the arc being drawn'
-      OnClick = ArcDrawMenuClick
     end
     object pmArcSep: TMenuItem
       Caption = '-'
@@ -3246,38 +3172,33 @@ object frmMain: TfrmMain
     object pmArcIn: TMenuItem
       Tag = 11
       Caption = 'Arc in'
-      GroupIndex = 1
+      GroupIndex = 22
       Hint = 'Draw arcs curving in'
       RadioItem = True
-      OnClick = ArcDrawMenuClick
     end
     object pmArcOut: TMenuItem
       Tag = 12
       Caption = 'Arc out'
-      GroupIndex = 1
+      GroupIndex = 22
       Hint = 'Draw arcs curving out'
       RadioItem = True
-      OnClick = ArcDrawMenuClick
     end
   end
-  object pmSheetTabs: TPopupMenu
+  object pmSheetTabs: TPopupMenu[14]
     OnPopup = pmSheetTabsPopup
     Left = 304
     Top = 192
     object pmTabInsert: TMenuItem
       Caption = 'Insert sheet'
       Hint = 'Insert a new sheet after this one'
-      OnClick = DoInsertSheet
     end
     object pmTabDelete: TMenuItem
       Caption = 'Delete sheet'
       Hint = 'Delete this sheet'
-      OnClick = DoRemoveSheet
     end
     object pmTabRename: TMenuItem
       Caption = 'Rename sheet...'
       Hint = 'Rename this sheet'
-      OnClick = DoRenameSheet
     end
     object pmTabSep1: TMenuItem
       Caption = '-'
@@ -3285,12 +3206,10 @@ object frmMain: TfrmMain
     object pmTabMoveLeft: TMenuItem
       Caption = '<- Move Sheet left'
       Hint = 'Move this sheet one place to the left'
-      OnClick = DoMoveSheetLeft
     end
     object pmTabMoveRight: TMenuItem
       Caption = 'Move Sheet right ->'
       Hint = 'Move this sheet one place to the right'
-      OnClick = DoMoveSheetRight
     end
     object pmTabSep2: TMenuItem
       Caption = '-'
@@ -3298,25 +3217,39 @@ object frmMain: TfrmMain
     object pmTabHier: TMenuItem
       Caption = 'Add hierarchical symbol'
       Hint = 'Open this sheet as a hierarchical symbol'
-      OnClick = DoAddHierarchicalSymbol
     end
   end
-  object pmAlignmentOptions: TPopupMenu
+  object pmAlignmentOptions: TPopupMenu[15]
     Left = 376
     Top = 192
     object miAlignShowRulers: TMenuItem
       Caption = 'Show Rulers'
       Hint = 'Show or hide the rulers along the drawing area'
-      OnClick = DoShowViewRulers
     end
     object miAlign1pxgrid: TMenuItem
       Caption = '1 px grid'
       Enabled = False
       Hint = 'Draw the grid dots one pixel wide (symbol editing)'
-      OnClick = DoOnePxGrid
     end
   end
-  object pmRulerUnits: TPopupMenu
+  object pmMeasureScale: TPopupMenu[16]
+    OnPopup = MeasureScalePopup
+    Left = 472
+    Top = 192
+    object miMeasureScaleInfo: TMenuItem
+      Caption = 'Scale: 1x'
+      Hint = 'The scale of the Measure A-B ruler on this sheet'
+    end
+    object miMeasureSetScale: TMenuItem
+      Caption = 'Set Scale'
+      Hint = 'Draw a ruler over a distance you know, then say how long it really is'
+    end
+    object miMeasureResetScale: TMenuItem
+      Caption = 'Reset Scale'
+      Hint = 'Measure with no scale (1x) again'
+    end
+  end
+  object pmRulerUnits: TPopupMenu[17]
     OnPopup = RulerUnitsPopup
     Left = 424
     Top = 192
@@ -3324,22 +3257,23 @@ object frmMain: TfrmMain
       Caption = 'Millimetres'
       Hint = 'Show the rulers in millimetres'
       RadioItem = True
-      OnClick = DoRulerUnits
     end
     object miRulerIN: TMenuItem
       Caption = 'Inches'
       Hint = 'Show the rulers in inches'
       RadioItem = True
-      OnClick = DoRulerUnits
     end
   end
-  object pmCloseDocMenu: TPopupMenu
+  object pmCloseDocMenu: TPopupMenu[18]
     Left = 472
     Top = 192
     object miCloseAllDoc: TMenuItem
       Caption = 'Close All'
       Hint = 'Close every open document'
-      OnClick = DoCloseAllDocuments
     end
+  end
+  object LazDark1: TLazDark[19]
+    Left = 552
+    Top = 192
   end
 end

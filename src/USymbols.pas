@@ -125,6 +125,8 @@ type
 { reads / writes one FIELD element of a symbol (a parameter of a name): the short form is the one of the library export, with the name, default and type only }
 procedure LoadFieldXML(R: TXMLReader; var F: TSymbolFieldDef);
 procedure SaveFieldXML(W: TXMLWriter; const F: TSymbolFieldDef; Simple: Boolean);
+{ the symbol's XML as text (WithRef: with the reference points) }
+function SymbolXMLText(S: TDesignFileSymbol; WithRef: Boolean): String;
 
 implementation
 

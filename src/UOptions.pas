@@ -38,6 +38,9 @@ type
     SymbolFontName: String;        // the symbol font (what TinyCAD calls the pin font: the reference and the other fields of a symbol, and pin names and numbers)
     SymbolFontPoints: Integer;     // ... its size in points
     SymbolFontBold, SymbolFontItalic: Boolean;
+    TextFontName: String;          // the default text font (text and wire labels of a design made from now on; not the open design)
+    TextFontPoints: Integer;       // ... its size in points
+    TextFontBold, TextFontItalic: Boolean;
     SheetBorder, SheetRulers: Boolean;   // what the sheet of a new design starts with: a border, rulers ...
     SheetCols, SheetRows: Integer;       // ... the rulers' columns and rows (1 to 26; the rows are shown as a letter)
     SheetMarginMm: Double;               // ... the distance of the border from the edge of the page, millimetres
@@ -46,7 +49,7 @@ type
 
 { a length in millimetres as a number of the given units, and back }
 function MmToUnits(Mm: Double; Units: Integer): Double;
-{ the units the rulers round the drawing area show for a sheet: the one chosen for the rulers (ProgramSettings.RulerUnits), else the sheet's own }
+{ the units the rulers round the drawing area show for a sheet: the one chosen for the rulers (AppSettings.RulerUnits), else the sheet's own }
 function RulerUnitsFor(SheetUnits: Integer): Integer;
 function UnitsToMm(Value: Double; Units: Integer): Double;
 function UnitsSuffix(Units: Integer): String;
@@ -77,7 +80,7 @@ procedure OptionsToSettings(const D: TOptionsData);
 implementation
 
 
-uses UStrings;
+uses UStrings, UAppSettings;
 
 { ===========================================================================
   MmToUnits  (function)
@@ -109,8 +112,8 @@ end;
   =========================================================================== }
 function RulerUnitsFor(SheetUnits: Integer): Integer;
 begin
-  if ProgramSettings.RulerUnits in [UNITS_MM, UNITS_INCHES] then
-    Result := ProgramSettings.RulerUnits
+  if AppSettings.RulerUnits in [UNITS_MM, UNITS_INCHES] then
+    Result := AppSettings.RulerUnits
   else
     Result := SheetUnits;
 end;
@@ -342,7 +345,11 @@ begin
   else if Trim(D.SymbolFontName) = '' then
     Result := rsTheSymbolFontNeedsA
   else if (D.SymbolFontPoints < SYMBOL_FONT_MIN_POINTS) or (D.SymbolFontPoints > SYMBOL_FONT_MAX_POINTS) then
-    Result := Format(rsTheSymbolFontSizeMust, [SYMBOL_FONT_MIN_POINTS, SYMBOL_FONT_MAX_POINTS]);
+    Result := Format(rsTheSymbolFontSizeMust, [SYMBOL_FONT_MIN_POINTS, SYMBOL_FONT_MAX_POINTS])
+  else if Trim(D.TextFontName) = '' then
+    Result := rsTheDefaultTextFontNeeds
+  else if (D.TextFontPoints < SYMBOL_FONT_MIN_POINTS) or (D.TextFontPoints > SYMBOL_FONT_MAX_POINTS) then
+    Result := Format(rsTheDefaultTextFontSize, [SYMBOL_FONT_MIN_POINTS, SYMBOL_FONT_MAX_POINTS]);
 end;
 
 { ===========================================================================
@@ -355,7 +362,7 @@ end;
   =========================================================================== }
 function OptionsFromSettings: TOptionsData;
 begin
-  with ProgramSettings do
+  with AppSettings do
   begin
     Result.ShowGrid := ShowGrid;
     Result.SnapGrid := SnapGrid;
@@ -371,6 +378,10 @@ begin
     Result.SymbolFontPoints := SymbolFontPoints;
     Result.SymbolFontBold := SymbolFontBold;
     Result.SymbolFontItalic := SymbolFontItalic;
+    Result.TextFontName := TextFontName;
+    Result.TextFontPoints := TextFontPoints;
+    Result.TextFontBold := TextFontBold;
+    Result.TextFontItalic := TextFontItalic;
     Result.SheetBorder := NewSheetBorder;
     Result.SheetRulers := NewSheetRulers;
     Result.SheetCols := NewSheetCols;
@@ -390,7 +401,7 @@ end;
   =========================================================================== }
 procedure OptionsToSettings(const D: TOptionsData);
 begin
-  with ProgramSettings do
+  with AppSettings do
   begin
     ShowGrid := D.ShowGrid;
     SnapGrid := D.SnapGrid;
@@ -406,6 +417,10 @@ begin
     SymbolFontPoints := D.SymbolFontPoints;
     SymbolFontBold := D.SymbolFontBold;
     SymbolFontItalic := D.SymbolFontItalic;
+    TextFontName := D.TextFontName;
+    TextFontPoints := D.TextFontPoints;
+    TextFontBold := D.TextFontBold;
+    TextFontItalic := D.TextFontItalic;
     NewSheetBorder := D.SheetBorder;
     NewSheetRulers := D.SheetRulers;
     NewSheetCols := D.SheetCols;

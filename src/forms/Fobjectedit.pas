@@ -11,13 +11,13 @@ unit Fobjectedit;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Fbase, UPartsDb;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, FDlgBase, UPartsDb;
 
 type
 
   { TfrmObjectEdit }
 
-  TfrmObjectEdit = class(TfrmBase)
+  TfrmObjectEdit = class(TfrmDialogBase)
     cbKind: TComboBox;
     cbParent: TComboBox;
     edDescription: TEdit;
@@ -178,25 +178,26 @@ procedure TfrmObjectEdit.FormCloseQuery(Sender: TObject; var CanClose: Boolean);
 var
   V: Integer;
 begin
-  if ModalResult <> mrOK then
-    Exit;
-  if Trim(edName.Text) = '' then
-  begin
-    MessageDlg(rsObject, rsTheObjectNeedsAName, mtWarning, [mbOK], 0);
-    CanClose := False;
-    edName.SetFocus;
-  end
-  else if cbKind.ItemIndex < 0 then
-  begin
-    MessageDlg(rsObject, rsThePartSClassAllows, mtWarning, [mbOK], 0);
-    CanClose := False;
-  end
-  else if not TryStrToInt(Trim(edSort.Text), V) then
-  begin
-    MessageDlg(rsObject, rsTheOrderMustBeA, mtWarning, [mbOK], 0);
-    CanClose := False;
-    edSort.SetFocus;
-  end;
+  if ModalResult = mrOK then
+    begin
+      if Trim(edName.Text) = '' then
+      begin
+        MessageDlg(rsObject, rsTheObjectNeedsAName, mtWarning, [mbOK], 0);
+        CanClose := False;
+        edName.SetFocus;
+      end
+      else if cbKind.ItemIndex < 0 then
+      begin
+        MessageDlg(rsObject, rsThePartSClassAllows, mtWarning, [mbOK], 0);
+        CanClose := False;
+      end
+      else if not TryStrToInt(Trim(edSort.Text), V) then
+      begin
+        MessageDlg(rsObject, rsTheOrderMustBeA, mtWarning, [mbOK], 0);
+        CanClose := False;
+        edSort.SetFocus;
+      end;
+    end;
 end;
 
 end.

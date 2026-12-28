@@ -1,0 +1,82 @@
+inherited frmIntegrity: TfrmIntegrity
+  Left = 500
+  Height = 420
+  Top = 250
+  Width = 760
+  BorderStyle = bsSizeable
+  Caption = 'Check Library Integrity'
+  ClientHeight = 420
+  ClientWidth = 760
+  Position = poOwnerFormCenter
+  inherited pnlButtons: TPanel
+    Top = 362
+    Width = 760
+    ClientHeight = 54
+    ClientWidth = 756
+    TabOrder = 2
+    inherited btnOK: TButton
+      Left = 640
+      Default = True
+      Hint = 'Close the report'
+      ShowHint = True
+    end
+    inherited btnCancel: TButton
+      Left = 540
+    end
+    inherited btnApply: TButton
+      Left = 440
+    end
+    object btnCopy: TButton[3]
+      Left = 8
+      Height = 30
+      Hint = 'Put the findings on the clipboard as text'
+      Top = 12
+      Width = 120
+      Caption = 'Copy'
+      OnClick = CopyClick
+      ShowHint = True
+      TabOrder = 3
+    end
+  end
+  object lbHeading: TLabel[1]
+    Left = 8
+    Height = 15
+    Top = 8
+    Width = 744
+    Align = alTop
+    BorderSpacing.Around = 8
+    Caption = 'Problems found'
+    ParentColor = False
+  end
+  object lvIssues: TListView[2]
+    Left = 0
+    Height = 331
+    Hint = 'Every problem found in the parts file; errors first'
+    Top = 31
+    Width = 760
+    Align = alClient
+    Columns = <    
+      item
+        Caption = 'Severity'
+        Width = 70
+      end    
+      item
+        Caption = 'Area'
+        Width = 90
+      end    
+      item
+        Caption = 'Item'
+        Width = 200
+      end    
+      item
+        Caption = 'Problem'
+        Width = 380
+      end>
+    HideSelection = False
+    ReadOnly = True
+    RowSelect = True
+    ShowHint = True
+    TabOrder = 1
+    ViewStyle = vsReport
+  end
+end

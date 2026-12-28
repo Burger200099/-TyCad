@@ -1,0 +1,88 @@
+object ChapterWindow: TChapterWindow
+  Caption = 'Edit chapter'
+  ClientWidth = 490
+  ClientHeight = 370
+  BorderStyle = bsDialog
+  Position = poOwnerFormCenter
+  OnShow = UpdateFields
+  object NameLabel: TLabel
+    Left = 18
+    Top = 14
+    Caption = '&Chapter'
+    FocusControl = ChapterName
+  end
+  object ChapterName: TEdit
+    Left = 18
+    Top = 36
+    Width = 342
+    Height = 24
+    TabOrder = 0
+    OnChange = UpdateFields
+  end
+  object PagesLabel: TLabel
+    Left = 376
+    Top = 14
+    Caption = '&Pages'
+    FocusControl = PageCount
+  end
+  object PageCount: TSpinEdit
+    Left = 376
+    Top = 36
+    Width = 96
+    Height = 24
+    MinValue = 1
+    MaxValue = 9999
+    Value = 1
+    TabOrder = 1
+  end
+  object ProgressLabel: TLabel
+    Left = 18
+    Top = 82
+    Caption = 'Draft (0%)'
+    FocusControl = Progress
+  end
+  object Progress: TTrackBar
+    Left = 14
+    Top = 106
+    Width = 462
+    Height = 44
+    Max = 100
+    Frequency = 10
+    TabOrder = 2
+    OnChange = UpdateFields
+  end
+  object NotesLabel: TLabel
+    Left = 18
+    Top = 160
+    Caption = '&Notes'
+    FocusControl = Notes
+  end
+  object Notes: TMemo
+    Left = 18
+    Top = 182
+    Width = 454
+    Height = 118
+    ScrollBars = ssVertical
+    TabOrder = 3
+  end
+  object SaveButton: TButton
+    Left = 262
+    Top = 320
+    Width = 100
+    Height = 32
+    Caption = 'Save'
+    Default = True
+    ModalResult = 1
+    TabOrder = 4
+  end
+  object CancelButton: TButton
+    Left = 372
+    Top = 320
+    Width = 100
+    Height = 32
+    Caption = 'Cancel'
+    Cancel = True
+    ModalResult = 2
+    TabOrder = 5
+  end
+end

@@ -19,7 +19,7 @@ unit UDocTabs;
 interface
 
 uses
-  Classes, SysUtils, Controls, Graphics, ImgList, Types, Math, LCLType, LMessages, consts;
+  Classes, SysUtils, Controls, Forms, Graphics, ImgList, Types, Math, LCLType, LMessages, consts;
 
 type
   TDocTabEvent = procedure(Sender: TObject; Index: Integer) of object;
@@ -45,6 +45,7 @@ type
     FImages: TCustomImageList;
     FMeasure: TBitmap;                 // for measuring names without a window
     FOnChange: TNotifyEvent;
+    FOnBeforeAction: TNotifyEvent;
     FOnTabClose: TDocTabEvent;
     function GetTabCount: Integer;
     procedure SetTabCount(AValue: Integer);
@@ -82,6 +83,7 @@ type
     { the two scroll arrows (empty while the tabs all fit) }
     function ArrowRect(ALeft: Boolean): TRect;
     function ArrowsShown: Boolean;
+    function ArrowW: Integer;                // one scroll arrow's width in pixels (scaled for the screen)
     function HitTest(X, Y: Integer; out Index: Integer): TDocTabHit;
     { the tab at a point, -1 for none }
     function IndexOfTabAt(X, Y: Integer): Integer;
@@ -103,9 +105,22 @@ type
     property TotalWidth: Integer read FTotal;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
     property OnTabClose: TDocTabEvent read FOnTabClose write FOnTabClose;
+    { called when a mouse button goes down on the strip, before anything changes (the main window ends an edit in a ribbon box there: the strip takes no focus) }
+    property OnBeforeAction: TNotifyEvent read FOnBeforeAction write FOnBeforeAction;
   end;
 
 implementation
+
+{ the tab metrics in consts.pas are in pixels at 100 percent screen scaling; these are what the screen makes of them (150 percent: DocTabHeight 24 is 36) }
+function Sc(V: Integer): Integer; begin Result := (V * Screen.PixelsPerInch + 48) div 96; end;
+function TabH: Integer; begin Result := Sc(DocTabHeight); end;
+function TabMinW: Integer; begin Result := Sc(DocTabMinWidth); end;
+function TabMaxW: Integer; begin Result := Sc(DocTabMaxWidth); end;
+function PadL: Integer; begin Result := Sc(DocTabPadLeft); end;
+function GapW: Integer; begin Result := Sc(DocTabGap); end;
+function PadR: Integer; begin Result := Sc(DocTabPadRight); end;
+function ScrollStepPx: Integer; begin Result := Sc(DocTabScrollStep); end;
+
 
 { ===========================================================================
   TDocTabStrip.Create  (constructor)
@@ -124,9 +139,9 @@ begin
   FMiddleTab := -1;
   FMeasure := TBitmap.Create;
   FMeasure.SetSize(8, 8);
-  Height := DocTabHeight + 2;
-  Constraints.MinHeight := DocTabHeight + 2;
-  Constraints.MaxHeight := DocTabHeight + 2;
+  Height := TabH + 2;
+  Constraints.MinHeight := TabH + 2;
+  Constraints.MaxHeight := TabH + 2;
   Width := 400;
   DoubleBuffered := True;
 end;
@@ -292,6 +307,12 @@ end;
   Notes:
     Whether the tabs scroll.
   =========================================================================== }
+{ one scroll arrow's width in pixels: DocTabArrowWidth is its width at 100 percent, scaled for the screen (150 percent: 20 is 30) }
+function TDocTabStrip.ArrowW: Integer;
+begin
+  Result := Sc(DocTabArrowWidth);
+end;
+
 function TDocTabStrip.ArrowsShown: Boolean;
 begin
   Result := FTotal > Width;
@@ -308,7 +329,7 @@ end;
 function TDocTabStrip.TabsRight: Integer;
 begin
   if ArrowsShown then
-    Result := Width - 2 * DocTabArrowWidth
+    Result := Width - 2 * ArrowW
   else
     Result := Width;
 end;
@@ -318,8 +339,8 @@ end;
   Parameters:  none
   Notes:
     Measures every name and works out where each tab starts and how wide it is: the name, the
-    gap and the glyph with the padding round them, never narrower than DocTabMinWidth or wider
-    than DocTabMaxWidth. The scroll is kept in range and the strip is drawn again.
+    gap and the glyph with the padding round them, never narrower than TabMinW or wider
+    than TabMaxW. The scroll is kept in range and the strip is drawn again.
   =========================================================================== }
 procedure TDocTabStrip.Relayout;
 var
@@ -331,8 +352,8 @@ begin
   X := 0;
   for i := 0 to High(FNames) do
   begin
-    W := DocTabPadLeft + FMeasure.Canvas.TextWidth(FNames[i]) + DocTabGap + GlyphSize + DocTabPadRight;
-    W := Max(DocTabMinWidth, Min(DocTabMaxWidth, W));
+    W := PadL + FMeasure.Canvas.TextWidth(FNames[i]) + GapW + GlyphSize + PadR;
+    W := Max(TabMinW, Min(TabMaxW, W));
     FLeft[i] := X;
     FWidths[i] := W;
     Inc(X, W);
@@ -406,14 +427,14 @@ end;
   Returns:
     TRect
   Notes:
-    The tabs stand on the bottom of the strip, DocTabHeight high. A tab that is not there gives
+    The tabs stand on the bottom of the strip, TabH high. A tab that is not there gives
     an empty rectangle.
   =========================================================================== }
 function TDocTabStrip.TabRect(Index: Integer): TRect;
 begin
   if (Index < 0) or (Index >= Length(FLeft)) then
     Exit(Rect(0, 0, 0, 0));
-  Result := Rect(FLeft[Index] - FScroll, Height - DocTabHeight, FLeft[Index] - FScroll + FWidths[Index], Height);
+  Result := Rect(FLeft[Index] - FScroll, Height - TabH, FLeft[Index] - FScroll + FWidths[Index], Height);
 end;
 
 { ===========================================================================
@@ -423,7 +444,7 @@ end;
   Returns:
     TRect
   Notes:
-    At the right end of the tab (DocTabPadRight from its edge), centred up and down.
+    At the right end of the tab (PadR from its edge), centred up and down.
   =========================================================================== }
 function TDocTabStrip.CloseRect(Index: Integer): TRect;
 var
@@ -434,7 +455,7 @@ begin
   if T.Right <= T.Left then
     Exit(Rect(0, 0, 0, 0));
   G := GlyphSize;
-  Result := Rect(T.Right - DocTabPadRight - G, T.Top + (DocTabHeight - G) div 2, T.Right - DocTabPadRight, T.Top + (DocTabHeight - G) div 2 + G);
+  Result := Rect(T.Right - PadR - G, T.Top + (TabH - G) div 2, T.Right - PadR, T.Top + (TabH - G) div 2 + G);
 end;
 
 { ===========================================================================
@@ -444,16 +465,16 @@ end;
   Returns:
     TRect
   Notes:
-    The two arrows sit side by side at the right end of the strip, DocTabArrowWidth wide each.
+    The two arrows sit side by side at the right end of the strip, DocTabArrowWidth wide each (at 100 percent screen scaling; scaled for the screen).
   =========================================================================== }
 function TDocTabStrip.ArrowRect(ALeft: Boolean): TRect;
 begin
   if not ArrowsShown then
     Exit(Rect(0, 0, 0, 0));
   if ALeft then
-    Result := Rect(Width - 2 * DocTabArrowWidth, Height - DocTabHeight, Width - DocTabArrowWidth, Height)
+    Result := Rect(Width - 2 * ArrowW, Height - TabH, Width - ArrowW, Height)
   else
-    Result := Rect(Width - DocTabArrowWidth, Height - DocTabHeight, Width, Height);
+    Result := Rect(Width - ArrowW, Height - TabH, Width, Height);
 end;
 
 { ===========================================================================
@@ -483,7 +504,7 @@ begin
     if PtInRect(ArrowRect(False), P) then
       Exit(dthArrowRight);
   end;
-  if (X < 0) or (X >= TabsRight) or (Y < Height - DocTabHeight) or (Y >= Height) then
+  if (X < 0) or (X >= TabsRight) or (Y < Height - TabH) or (Y >= Height) then
     Exit;
   for i := 0 to High(FLeft) do
     if PtInRect(TabRect(i), P) then
@@ -628,6 +649,8 @@ var
   I: Integer;
   Hit: TDocTabHit;
 begin
+  if Assigned(FOnBeforeAction) then
+    FOnBeforeAction(Self);
   inherited MouseDown(Button, Shift, X, Y);
   Hit := HitTest(X, Y, I);
   if Hit in [dthTab, dthClose] then
@@ -652,9 +675,9 @@ begin
             end;
           end;
         dthArrowLeft:
-          ScrollTabs(-DocTabScrollStep);
+          ScrollTabs(-ScrollStepPx);
         dthArrowRight:
-          ScrollTabs(DocTabScrollStep);
+          ScrollTabs(ScrollStepPx);
       end;
     mbRight:
       if (Hit in [dthTab, dthClose]) and (I <> FTabIndex) then
@@ -713,7 +736,7 @@ end;
   Returns:
     Boolean
   Notes:
-    Turning the wheel over the strip scrolls the tabs by DocTabScrollStep a notch (towards the
+    Turning the wheel over the strip scrolls the tabs by ScrollStepPx a notch (towards the
     left for a turn away).
   =========================================================================== }
 function TDocTabStrip.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean;
@@ -734,7 +757,7 @@ end;
 procedure TDocTabStrip.Wheel(WheelDelta: Integer);
 begin
   if ArrowsShown then
-    ScrollTabs(-Sign(WheelDelta) * DocTabScrollStep);
+    ScrollTabs(-Sign(WheelDelta) * ScrollStepPx);
 end;
 
 { ===========================================================================
@@ -909,7 +932,7 @@ begin
     end;
     C.Brush.Style := bsClear;
     C.Font.Color := clWindowText;
-    R := Rect(T.Left + DocTabPadLeft, T.Top, T.Right - DocTabPadRight - G - DocTabGap, T.Bottom);
+    R := Rect(T.Left + PadL, T.Top, T.Right - PadR - G - GapW, T.Bottom);
     C.TextRect(R, R.Left, R.Top, FNames[i], Style);
     C.Brush.Style := bsSolid;
     GI := GlyphIndexFor(i);

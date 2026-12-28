@@ -17,7 +17,7 @@ unit UUndo;
 interface
 
 uses
-  Classes, SysUtils, UDesign;
+  Classes, SysUtils, contnrs, UDesign, UDrawingObjects;
 
 type
   TIntArray = array of Integer;
@@ -28,6 +28,7 @@ type
       TSnap = record
         Text: String;
         Sel: TIntArray;
+        BorderMargins: array of Double;
         Sheet: Integer;
         Caption: String;
       end;
@@ -212,12 +213,19 @@ end;
     TSnap - the snapshot
   Notes:
     Captures the whole design as the text a save would write, together with the selection and
-    sheet to restore.
+    sheet to restore. Stores margins separately because the drawing XML omits them
+    when sheet borders are hidden.
   =========================================================================== }
 function TUndoManager.Take(const ACaption: String; const ASel: TIntArray; ASheet: Integer): TSnap;
 var
   MS: TStringStream;
+  i: Integer;
 begin
+  { Drawing XML omits the margin when the border is hidden. Keep it across
+    undo and redo even when an unrelated command restores the whole design. }
+  SetLength(Result.BorderMargins, FDesign.SheetCount);
+  for i := 0 to FDesign.SheetCount - 1 do
+    Result.BorderMargins[i] := FDesign.Sheets[i].Details.BorderMargin;
   MS := TStringStream.Create('');
   try
     FDesign.SaveToStream(MS);
@@ -238,22 +246,55 @@ end;
     out ASheet: Integer - set to the sheet to show afterwards
   Notes:
     Reloads the design in place from a snapshot. Object ids only ever go up across a restore, so
-    ids of deleted objects are not reused; the file name is kept.
+    deleted object IDs stay reserved. Preserves the file name and restores the saved
+    margins even on sheets with hidden borders.
   =========================================================================== }
 procedure TUndoManager.Restore(const S: TSnap; out ASel: TIntArray; out ASheet: Integer);
 var
   MS: TStringStream;
-  Keep: Integer;
+  Keep, i, k: Integer;
   Name: String;
+  Stencils: TObjectList;
+  StencilSheet: TList;
 begin
   Keep := FDesign.LastAssignedId;   // ids only ever go up, even across undo
   Name := FDesign.FileName;
-  MS := TStringStream.Create(S.Text);
+  { stencils are not in the snapshot: they are taken off their sheets first and put on the rebuilt sheets after }
+  Stencils := TObjectList.Create(False);
+  StencilSheet := TList.Create;
   try
-    MS.Position := 0;
-    FDesign.LoadFromStream(MS);
+    for i := 0 to FDesign.SheetCount - 1 do
+      for k := FDesign.Sheets[i].Drawing.Count - 1 downto 0 do
+        if FDesign.Sheets[i].Drawing[k] is TDrawStencil then
+        begin
+          Stencils.Insert(0, FDesign.Sheets[i].Drawing[k]);
+          StencilSheet.Insert(0, Pointer(PtrInt(i)));
+          FDesign.Sheets[i].Drawing.Extract(FDesign.Sheets[i].Drawing[k]);
+        end;
+    MS := TStringStream.Create(S.Text);
+    try
+      MS.Position := 0;
+      FDesign.LoadFromStream(MS);
+    finally
+      MS.Free;
+    end;
+    for i := 0 to FDesign.SheetCount - 1 do
+      if i < Length(S.BorderMargins) then
+        FDesign.Sheets[i].Details.BorderMargin := S.BorderMargins[i];
+    for k := Stencils.Count - 1 downto 0 do
+    begin
+      i := PtrInt(StencilSheet[k]);
+      if i < FDesign.SheetCount then
+      begin
+        TDrawStencil(Stencils[k]).Adopt(FDesign.Sheets[i].Options);
+        FDesign.Sheets[i].Drawing.Insert(0, Stencils[k]);
+      end
+      else
+        Stencils[k].Free;
+    end;
   finally
-    MS.Free;
+    StencilSheet.Free;
+    Stencils.Free;
   end;
   FDesign.FileName := Name;
   if FDesign.LastAssignedId < Keep then

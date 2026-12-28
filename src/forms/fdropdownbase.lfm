@@ -1,4 +1,4 @@
-object frmDropDownBase: TfrmDropDownBase
+inherited frmDropDownBase: TfrmDropDownBase
   Left = 490
   Height = 200
   Top = 250

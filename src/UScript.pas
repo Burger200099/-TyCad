@@ -33,12 +33,53 @@ unit UScript;
 interface
 
 uses
-  Classes, SysUtils, TypInfo, UStrings, QPropFrame, LMessages, Math, Menus, LCLProc, StdCtrls, ExtCtrls, Dialogs, Forms, Controls, LCLType, Graphics, StrUtils, UDPoint, UDrawTypes, UGeometry, UResources, UDrawingObjects, UDesign, UPaper, ULinks,
-  UView, UPainter, MainForm, UDialogs, Fnewdoc, Fdetails, Fpagesetup, Finput, Fbase, USettings, UProps, UUndo, UEdit, Foptions, Fpartslist, UPartsList, Fnetlist, UNetWriters, USpiceVhdl, Fercopts, UErc, UAnnotate, Fannotate, Fprint, Fpreview, Fexport, Flibraries, ULibManager, USymEdit, Fsymprops, Fsymparts, ULibrary, QLibPanel, UDocs, UTextMetrics, UViewRulers, UPrintRun, UOptions, URepeat, UOrient, FSharedCtls, QPropFrameList, QDemoWireProps, QDemoBadProps, consts, UDocTabs, UPartsDb, UPartData, Fproductpick, USymbols, CFontNameCombo, ComCtrls, crc, QPartsEditor, Fpartedit, Fclassedit, Ffieldedit, Fratingedit, Fobjectedit, Fswitching, Fpartwizard, UPartPresets, Fproductedit, Fvalueedit, Fsymbolinfo;
+  ActnList, LCLIntf, Classes, SysUtils, TypInfo, Clipbrd, UStrings, QPropFrame, LMessages, Math, Menus, LCLProc, StdCtrls, ExtCtrls, Dialogs, Forms, Controls, LCLType, Graphics, StrUtils, UDPoint, UDrawTypes, UGeometry, UResources, UDrawingObjects, UTable, UTableLinks, UDesign, UPaper, ULinks,
+  UView, UPainter, MainForm, UDialogs, Fnewdoc, Fdetails, Fpagesetup, Finput, FDlgBase, UAppSettings, UProps, UUndo, UEdit, Foptions, Fpartslist, UPartsList, Fnetlist, UNetWriters, USpiceVhdl, Fercopts, UErc, UAnnotate, Fannotate, Fprint, Fpreview, Fexport, Flibraries, ULibManager, USymEdit, Fsymprops, Fsymparts, ULibrary, QLibPanel, UDocs, UTextMetrics, UViewRulers, UPrintRun, UOptions, URepeat, UOrient, FSharedCtls, QPropFrameList, QDemoWireProps, QDemoBadProps, consts, UDocTabs, UPartsDb, UPartData, Fproductpick, USymbols, CFontNameCombo, ComCtrls, crc, QPartsEditor, Fpartedit, Fclassedit, Ffieldedit, Fratingedit, Fobjectedit, Fswitching, Fpartwizard, UPartPresets, UStarterParts, Fproductedit, Fvalueedit, Fmeasurescale, Ftable, FtablePick, Fsymbolinfo, UTableExport, UCSVExport, UXLSXExport, UODSExport, UPartsIntegrity, Fintegrity, Fprogress, UNetAttrs, UDxf, UTitleBlock, UBlockLayout, UCustomFields, Fdetailsblockeditor, UPartPreview, Fnetattr, CSheetTabs, UEnclosure, UEnclLib, Fenclpick, FTyBase, Fdxfimport, Fmodelpick, UCursors, USubpanel, QEnclPanel, Fsheetpick, Ftermblocks, UTermStrip, Fprodpick, ImgList;
 
 procedure RunScript(Form: TfrmMain; const FileName: String);
 
 implementation
+
+type
+  { to press a mouse button on the sheet tabs from a script (MouseDown is protected) }
+  TSheetTabsAccess = class(TSheetTabStrip);
+
+{ ===========================================================================
+  HasCommand  (function)
+  Parameters:
+    Item: TMenuItem - Menu item under test
+    Handler: TNotifyEvent - Expected command handler
+  Notes:
+    Return true when the menu item has an action bound to the expected execution handler.
+  =========================================================================== }
+function HasCommand(Item: TMenuItem; Handler: TNotifyEvent): Boolean;
+begin
+  Result := (Item.Action is TCustomAction) and
+    (TCustomAction(Item.Action).OnExecute = Handler);
+end;
+
+{ ===========================================================================
+  FindChildControl  (function)
+  Parameters:
+    Root: TWinControl - Container to search
+    const AName: String - Component name to match without regard to case
+  Notes:
+    Search a control and its descendants for a named child and return nil when there is no match.
+  =========================================================================== }
+function FindChildControl(Root: TWinControl; const AName: String): TControl;
+var
+  i: Integer;
+begin
+  Result := nil;
+  for i := 0 to Root.ControlCount - 1 do
+    if Result = nil then
+    begin
+      if SameText(Root.Controls[i].Name, AName) then
+        Result := Root.Controls[i]
+      else if Root.Controls[i] is TWinControl then
+        Result := FindChildControl(TWinControl(Root.Controls[i]), AName);
+    end;
+end;
 
 { ===========================================================================
   FindDeepComponent  (function)
@@ -168,6 +209,39 @@ begin
     B.SaveToFile(FileName);
   finally
     B.Free;
+  end;
+end;
+
+{ ===========================================================================
+  FormDefaults  (procedure)
+  Parameters:  none
+  Notes:
+    Inspect the initial state of the supported dialog classes for the script's form checks.
+  =========================================================================== }
+procedure FormDefaults;
+const
+  { (not TfrmAbout: its OnCreate reads the program's icon, which a script run has not got -- the test reads its .lfm instead) }
+  Classes_: array[0..30] of TComponentClass = (TfrmModelPick, TfrmEnclPick, TfrmAnnotate, TfrmClassEdit, TfrmDetails, TfrmDetailsBlockEditor, TfrmErcOptions, TfrmExportImage,
+    TfrmFieldEdit, TfrmNumInput, TfrmIntegrity, TfrmLibraries, TfrmMeasureScale, TfrmNetAttr, TfrmNetlist, TfrmNewDoc, TfrmObjectEdit, TfrmOptions, TfrmPageSetup,
+    TfrmPartEdit, TfrmPartsList, TfrmPartWizard, TfrmPrint, TfrmProductEdit, TfrmProductPick, TfrmRatingEdit, TfrmSwitching, TfrmSymbolInfo, TfrmSymbolParts,
+    TfrmSymbolProps, TfrmValueEdit);
+var
+  i: Integer;
+  F: TfrmDialogBase;
+begin
+  for i := 0 to High(Classes_) do
+  begin
+    try
+      F := TfrmDialogBase(Classes_[i].Create(nil));
+      try
+        WriteLn('FORMDEF ', Classes_[i].ClassName, ' ok=', Ord(F.btnOK.Default), ' cancel=', Ord(F.btnCancel.Default), ' apply=', Ord(F.btnApply.Default));
+      finally
+        F.Free;
+      end;
+    except
+      on E: Exception do
+        WriteLn('FORMDEF ', Classes_[i].ClassName, ' error ', E.Message);
+    end;
   end;
 end;
 
@@ -327,9 +401,18 @@ begin
       Result := Result + '|';
     Result := Result + F.ItemText(i);
   end;
-  Result := Result + '] sel=[' + F.lbLibs.GetSelectedText + '] file=[' + ExtractFileName(F.SelectedFile) + '] add=' + IntToStr(Ord(F.btnAdd.Enabled)) +
-    ' remove=' + IntToStr(Ord(F.btnRemove.Enabled)) + ' new=' + IntToStr(Ord(F.btnNew.Enabled)) + ' edit=' + IntToStr(Ord(F.btnEdit.Enabled)) +
-    ' cleanup=' + IntToStr(Ord(F.btnCleanup.Enabled)) + ' upgrade=' + IntToStr(Ord(F.btnUpgrade.Enabled));
+  Result := Result + '] parts=[';
+  for i := 0 to F.lbParts.Items.Count - 1 do
+  begin
+    if i > 0 then
+      Result := Result + '|';
+    Result := Result + F.lbParts.Items[i];
+  end;
+  Result := Result + '] sel=[' + F.lbLibs.GetSelectedText + '] psel=[' + F.lbParts.GetSelectedText + '] file=[' + ExtractFileName(F.SelectedFile) + '] add=' +
+    IntToStr(Ord(F.btnAdd.Enabled)) + ' remove=' + IntToStr(Ord(F.btnRemove.Enabled)) + ' new=' + IntToStr(Ord(F.btnNew.Enabled)) + ' edit=' +
+    IntToStr(Ord(F.btnPartsEdit.Enabled)) + ' cleanup=' + IntToStr(Ord(F.btnCleanup.Enabled)) + ' upgrade=' + IntToStr(Ord(F.btnUpgrade.Enabled)) + ' rename=' +
+    IntToStr(Ord(F.btnRename.Enabled)) + ' padd=' + IntToStr(Ord(F.btnPartsAdd.Enabled)) + ' premove=' + IntToStr(Ord(F.btnPartsRemove.Enabled)) + ' pnew=' +
+    IntToStr(Ord(F.btnPartsNew.Enabled)) + ' prename=' + IntToStr(Ord(F.btnPartsRename.Enabled));
 end;
 
 { ===========================================================================
@@ -557,10 +640,7 @@ begin
     for k := 0 to Lib.PartCount - 1 do
       if SameText(Lib.Parts[k].Name, A[1]) then
         Id := Lib.Parts[k].ID;
-    for k := 0 to Ed.cbRatPart.Items.Count - 1 do
-      if PtrInt(Ed.cbRatPart.Items.Objects[k]) = Id then
-        Ed.cbRatPart.ItemIndex := k;
-    Ed.cbRatPart.OnChange(Ed.cbRatPart);
+    Ed.SelectPartByID(Id);
     WriteLn('PE rat part ok id=', Ed.CurrentRatPartID, ' rows=', Ed.lvRatings.Items.Count);
   end
   else if Sub = 'rows' then
@@ -568,7 +648,7 @@ begin
     for k := 0 to Ed.lvRatings.Items.Count - 1 do
       with Ed.lvRatings.Items[k] do
         WriteLn('PERAT ', Caption, '|', SubItems[0], '|', SubItems[1], '|', SubItems[2], '|', SubItems[3], '|', SubItems[4], '|', SubItems[5]);
-    WriteLn('PERATINFO part=', Ed.cbRatPart.Text, ' rows=', Ed.lvRatings.Items.Count);
+    WriteLn('PERATINFO part=', Ed.SelectedPartName, ' rows=', Ed.lvRatings.Items.Count);
   end
   else if Sub = 'select' then
   begin
@@ -705,28 +785,87 @@ begin
   end;
 end;
 
+{ ===========================================================================
+  TableExportDemo  (procedure)
+  Parameters:
+    const AFile: String - Output file path including the format extension
+  Notes:
+    Create a sample table and write it through the export writer chosen for the destination file.
+  =========================================================================== }
+procedure TableExportDemo(const AFile: String);
+var
+  T: TExportTable;
+  Sh: TExportSheet;
+  W: TExportWriter;
+begin
+  T := TExportTable.Create;
+  try
+    Sh := T.AddSheet('Parts & <things>');
+    Sh.AddHeaderRow(['Name', 'Qty', 'Value', 'Note']);
+    Sh.SetColWidth(0, 20);
+    Sh.SetColWidth(3, 40);
+    Sh.AddRow(['plain', 3, 1.5, 'ok']);
+    Sh.AddRow(['a,b', 10, 0.1, 'say "hi"']);
+    Sh.AddRow(['two' + LineEnding + 'lines', -4, 1234567.125, '  leading and  double']);
+    Sh.AddRow(['Ω µ é 日本', 0, 2, 'tab' + #9 + 'here']);
+    Sh.AddCells([TextCell('fixed'), IntCell(7), FloatCell(3.14159, 2), TextCell('')]);
+    Sh.AddRow(['<&>', 1, 1e-7, 'semi;colon']);
+    Sh := T.AddSheet('Sheet/2?');
+    Sh.AddHeaderRow(['A', 'B']);
+    Sh.AddRow(['x', 1]);
+    W := ExportWriterFor(AFile, T);
+    if W = nil then
+    begin
+      WriteLn('TABLEEXPORT error no writer for ', ExtractFileExt(AFile));
+      Exit;
+    end;
+    try
+      try
+        W.SaveToFile(AFile);
+        WriteLn('TABLEEXPORT ok ', W.SaveToString.Length);
+      except
+        on E: Exception do WriteLn('TABLEEXPORT error ', E.Message);
+      end;
+    finally
+      W.Free;
+    end;
+  finally
+    T.Free;
+  end;
+end;
+
+{ ===========================================================================
+  PeSwCommand  (procedure)
+  Parameters:
+    Form: TfrmMain - Main application window
+    Ed: TfrPartsEditor - Parts editor being tested
+    A: TStringList - Command tokens and arguments
+  Notes:
+    Interpret a scripted switching editor operation and report its result for parts library tests.
+  =========================================================================== }
 procedure PeSwCommand(Form: TfrmMain; Ed: TfrPartsEditor; A: TStringList);
 var
   Sub: String;
   Dlg: TfrmSwitching;
-  k: Integer;
+  k, c: Integer;
   OK: Boolean;
+  ScrB: TBitmap;
+  ScrDC: HDC;
 
-  procedure Choose(const AName: String);
+  { the row of the dialog named AName (-1 = the part, for '' or no such row) }
+  function RowOf(const AName: String): Integer;
   var
     j: Integer;
   begin
-    Dlg.SelectRow(-1);
+    Result := -1;
     for j := 0 to High(Dlg.Rows) do
       if SameText(Dlg.Rows[j].Name, AName) then
-        Dlg.SelectRow(j);
+        Result := j;
   end;
 
-  procedure Entries(const AForm, ADelay, ASecs: String);
+  procedure Choose(const AName: String);
   begin
-    Dlg.cbForm.ItemIndex := Dlg.cbForm.Items.IndexOf(AForm);
-    Dlg.cbDelay.ItemIndex := Dlg.cbDelay.Items.IndexOf(ADelay);
-    Dlg.edSecs.Text := ASecs;
+    Dlg.SelectRow(RowOf(AName));
   end;
 
   procedure Report(const What: String);
@@ -735,6 +874,16 @@ var
       WriteLn('PESW ', What, ' ok')
     else
       WriteLn('PESW ', What, ' error ', Dlg.LastError);
+  end;
+
+  { the tree: PESWTREE <depth>|<text> for every node }
+  procedure Tree;
+  var
+    j: Integer;
+  begin
+    for j := 0 to Dlg.tvParts.Items.Count - 1 do
+      WriteLn('PESWTREE ', Dlg.tvParts.Items[j].Level, '|', Dlg.tvParts.Items[j].Text);
+    WriteLn('PESWTREE end ', Dlg.tvParts.Items.Count);
   end;
 
 begin
@@ -749,41 +898,117 @@ begin
         WriteLn('PESW ', Dlg.Rows[k].Kind, '|', Dlg.Rows[k].Name, '|', Dlg.Rows[k].Designator, '|', Dlg.Rows[k].Form, '|', Dlg.Rows[k].Delay, '|', FloatToStr(Dlg.Rows[k].DelaySecs), '|', Dlg.Rows[k].ID);
       WriteLn('PESW end ', Length(Dlg.Rows));
     end
+    else if Sub = 'tree' then
+      Tree
     else if Sub = 'addpole' then
     begin
-      Entries(A[1], A[2], A[3]);
-      OK := Dlg.DoAddPole;
+      { pe sw addpole|<form>|<delay>|<seconds> }
+      OK := Dlg.DoAddPole(A[1], A[2], A[3]);
       Report('addpole');
+    end
+    else if Sub = 'add' then
+    begin
+      { pe sw add|<row or ''> : the Add button with that row chosen (Add Pole or Add Contact, NO without a delay); PESW add ok caption=<the button's caption before> }
+      Choose(A[1]);
+      WriteLn('PESW add caption=', StringReplace(Dlg.btnAdd.Caption, '&', '', [rfReplaceAll]));
+      Dlg.AddClick(nil);
     end
     else if Sub = 'addcontact' then
     begin
+      { pe sw addcontact|<pole or contact>|<form>|<delay>|<seconds> }
       Choose(A[1]);
-      Entries(A[2], A[3], A[4]);
-      OK := Dlg.DoAddContact;
+      OK := Dlg.DoAddContact(A[2], A[3], A[4]);
       Report('addcontact');
     end
     else if Sub = 'set' then
     begin
+      { pe sw set|<contact>|<designator>|<form>|<delay>|<seconds> }
       Choose(A[1]);
-      Dlg.edDesignator.Text := A[2];
-      Entries(A[3], A[4], A[5]);
-      OK := Dlg.DoChange;
+      OK := Dlg.DoSetContact(A[2], A[3], A[4], A[5]);
       Report('set');
     end
     else if Sub = 'setpole' then
     begin
       { pe sw setpole|<pole name>|<standard|virtual> }
       Choose(A[1]);
-      Dlg.cbPoleForm.ItemIndex := Dlg.cbPoleForm.Items.IndexOf(A[2]);
-      OK := Dlg.DoChangePole;
+      OK := Dlg.DoSetPole(A[2]);
       Report('setpole');
     end
-    else if Sub = 'boxes' then
+    else if Sub = 'grid' then
     begin
-      { pe sw boxes|<row name or empty> : which box is shown for the row (PESWBOX contact=<0|1> pole=<0|1> change=<0|1> changepole=<0|1> poleform=<form> form=<form>) }
+      { pe sw grid|<row or ''> : the grid with that row chosen in the tree: PESWGRID <cells separated by |> and which can be edited (e = editable, - = not), then PESWGRID end }
       Choose(A[1]);
-      WriteLn('PESWBOX contact=', Ord(Dlg.gbContact.Visible), ' pole=', Ord(Dlg.gbPole.Visible), ' change=', Ord(Dlg.btnChange.Enabled), ' changepole=', Ord(Dlg.btnChangePole.Enabled),
-        ' poleform=', Dlg.cbPoleForm.Text, ' form=', Dlg.cbForm.Text, ' designator=[', Dlg.edDesignator.Text, ']');
+      for k := 1 to Dlg.sgItems.RowCount - 1 do
+      begin
+        Sub := '';
+        for c := 0 to Dlg.sgItems.ColCount - 1 do
+          if Dlg.CellEditable(k, c) then
+            Sub := Sub + Dlg.sgItems.Cells[c, k] + '(e)|'
+          else
+            Sub := Sub + Dlg.sgItems.Cells[c, k] + '|';
+        WriteLn('PESWGRID ', Sub);
+      end;
+      WriteLn('PESWGRID end ', Dlg.sgItems.RowCount - 1, ' add=', StringReplace(Dlg.btnAdd.Caption, '&', '', [rfReplaceAll]), ' delete=', Ord(Dlg.btnDelete.Enabled));
+    end
+    else if Sub = 'edit' then
+    begin
+      { pe sw edit|<row chosen in the tree or ''>|<row in the grid>|<column 0..5>|<text> : a cell edited as a person does }
+      Choose(A[1]);
+      OK := Dlg.EditCell(Dlg.GridRowOf(RowOf(A[2])), StrToIntDef(A[3], -1), A[4]);
+      Report('edit');
+    end
+    else if Sub = 'leave' then
+    begin
+      { pe sw leave|<row chosen in the tree or ''>|<row in the grid>|<column>|<text>|<row chosen next> : the grid shows the text in the cell (as when a value is chosen
+        from a cell's list and the grid has put it there), nothing else happens, then another row is chosen in the tree: what the grid shows must be stored }
+      Choose(A[1]);
+      Dlg.sgItems.Cells[StrToIntDef(A[3], -1), Dlg.GridRowOf(RowOf(A[2]))] := A[4];
+      Choose(A[5]);
+      WriteLn('PESW leave done');
+    end
+    else if Sub = 'move' then
+    begin
+      { pe sw move|<row dragged>|<row dropped on, '' = the part> }
+      Choose(A[1]);
+      OK := Dlg.DoDrop(RowOf(A[1]), RowOf(A[2]));
+      Report('move');
+      Tree;
+    end
+    else if (Sub = 'up') or (Sub = 'down') then
+    begin
+      { pe sw up|<row>, pe sw down|<row> : Move Up / Move Down of the tree's menu }
+      Choose(A[1]);
+      if Sub = 'up' then
+        OK := Dlg.DoMoveUp
+      else
+        OK := Dlg.DoMoveDown;
+      Report(Sub);
+      Tree;
+    end
+    else if Sub = 'seconds' then
+    begin
+      { pe sw seconds|<contact>[|<file>] : a try to type into the contact's Seconds cell: PESWNOTE shown=<0|1> visible=<0|1> title=<..> (the note when it has no delay);
+        with a file the screen is saved while the note shows }
+      Dlg.Show;
+      Choose(A[1]);
+      Application.ProcessMessages;
+      OK := Dlg.NoteNoDelay(Dlg.GridRowOf(RowOf(A[1])), SW_COL_SECONDS);
+      Application.ProcessMessages;
+      WriteLn('PESWNOTE shown=', Ord(OK), ' visible=', Ord(Dlg.pnNoDelay.Visible), ' title=', Dlg.pnNoDelay.Title, ' text=', Dlg.pnNoDelay.Text);
+      if A[2] <> '' then
+      begin
+        Sleep(300);
+        Application.ProcessMessages;
+        ScrB := TBitmap.Create;
+        try
+          ScrDC := LCLIntf.GetDC(0);
+          ScrB.LoadFromDevice(ScrDC);
+          LCLIntf.ReleaseDC(0, ScrDC);
+          ScrB.SaveToFile(A[2]);
+        finally
+          ScrB.Free;
+        end;
+      end;
     end
     else if Sub = 'del' then
     begin
@@ -793,21 +1018,21 @@ begin
     end
     else if Sub = 'shot' then
     begin
+      { pe sw shot|<file>|<row or ''> }
       Dlg.Show;
-      Dlg.SelectRow(Length(Dlg.Rows) - 1);
+      if A[2] <> '' then
+        Choose(A[2])
+      else
+        Dlg.SelectRow(Length(Dlg.Rows) - 1);
       Application.ProcessMessages;
       SaveForm(Dlg, A[1]);
       WriteLn('PESW shot ', A[1]);
     end
     else if Sub = 'dlg' then
     begin
-      WriteLn('PESWDLG forms=', StringReplace(Dlg.cbForm.Items.CommaText, ',', '/', [rfReplaceAll]), ' delays=', StringReplace(Dlg.cbDelay.Items.CommaText, ',', '/', [rfReplaceAll]),
-        ' rows=', Dlg.lvRows.Items.Count, ' addpole=', Ord(Dlg.btnAddPole.Enabled), ' addcontact=', Ord(Dlg.btnAddContact.Enabled), ' change=', Ord(Dlg.btnChange.Enabled), ' delete=', Ord(Dlg.btnDelete.Enabled));
-      if Dlg.lvRows.Items.Count > 0 then
-      begin
-        Dlg.SelectRow(0);
-        WriteLn('PESWDLG first=', Dlg.Rows[0].Name, ' addcontact=', Ord(Dlg.btnAddContact.Enabled), ' change=', Ord(Dlg.btnChange.Enabled), ' delete=', Ord(Dlg.btnDelete.Enabled));
-      end;
+      Choose('');
+      WriteLn('PESWDLG rows=', Length(Dlg.Rows), ' tree=', Dlg.tvParts.Items.Count, ' root=', Dlg.tvParts.Items.GetFirstNode.Text, ' grid=', Dlg.sgItems.RowCount - 1,
+        ' add=', StringReplace(Dlg.btnAdd.Caption, '&', '', [rfReplaceAll]), ' delete=', Ord(Dlg.btnDelete.Enabled));
     end;
   finally
     Dlg.Free;
@@ -887,16 +1112,13 @@ begin
     for k := 0 to Lib.PartCount - 1 do
       if SameText(Lib.Parts[k].Name, A[1]) then
         Id := Lib.Parts[k].ID;
-    for k := 0 to Ed.cbObjPart.Items.Count - 1 do
-      if PtrInt(Ed.cbObjPart.Items.Objects[k]) = Id then
-        Ed.cbObjPart.ItemIndex := k;
-    Ed.cbObjPart.OnChange(Ed.cbObjPart);
+    Ed.SelectPartByID(Id);
     WriteLn('PE obj part ok id=', Ed.CurrentObjPartID, ' rows=', Ed.tvObjects.Items.Count);
   end
   else if Sub = 'rows' then
   begin
     Walk(Ed.tvObjects.Items.GetFirstNode, 0);
-    WriteLn('PEOBJINFO part=', Ed.cbObjPart.Text, ' rows=', Ed.tvObjects.Items.Count, ' addenabled=', Ord(Ed.btnObjAdd.Enabled), ' editenabled=', Ord(Ed.btnObjEdit.Enabled),
+    WriteLn('PEOBJINFO part=', Ed.SelectedPartName, ' rows=', Ed.tvObjects.Items.Count, ' addenabled=', Ord(Ed.btnObjAdd.Enabled), ' editenabled=', Ord(Ed.btnObjEdit.Enabled),
       ' deleteenabled=', Ord(Ed.btnObjDelete.Enabled));
   end
   else if Sub = 'select' then
@@ -959,10 +1181,16 @@ end;
   Notes:
     The script side of the Products page (rows are the list's, counted from 0; numbers typed as a person types them, '' = not given):
       pe prod part|<part name or ''>               PE prod part ok id=<PartID> rows=<n>
+      (J58) pe prod new | copy | revert            the Properties tab: a new product / a copy of the chosen one / back to what is stored: PE prod <cmd> ok mode=<0|1|2>
+      pe prod set|<manufacturer|mpn|series|description|status|class>|<value>; pe prod apply (PE prod apply ok id= | error <message>)
+      pe prod props                                PEPRODPROPS mode= apply= revert= tab= parts= fpparts= fit=..|part=..|partbox=..|fppart=..|manufacturer=..|mpn=..|..
+      pe prod ppart|<part name>; pe prod links (PEPRODLINK <part>|<link>|<fit> per row, PEPRODLINKINFO rows= unlink=); pe prod unlink|<row>
       pe prod rows                                 PEPROD <manufacturer>|<model>|<series>|<class>|<status>|<rev>|<fit>|<suggested>|<description> per row, then PEPRODINFO part=<..> rows=<n> ...enabled flags
       pe prod select|<row>                         PE prod select ok id=<ProductID>
       pe prod add|<manufacturer>|<model>|<series>|<class>|<status>|<description>         PE prod add ok id=<ProductID> | PE prod add error <message>
       pe prod prop|<row>|<manufacturer>|<model>|<series>|<class>|<status>|<description>, pe prod del|<row>, pe prod sug|<row>|<state -1,0,1>
+      pe prod dup|<row>|<manufacturer>|<model>|<series>|<class>|<status>|<description>   Duplicate Product: PE prod dup ok id=<new ProductID> rows=<n> | error <message>
+      pe prod dupdlg|<row>                         the Duplicate Product dialog as it opens: PEDLG caption=.. manufacturer=.. model=.. ... focus=<the control first>
       pe prod rrows                                PEPRODRAT <applies to>|<quantity>|<min>|<typ>|<max>|<unit>|<condition> of the chosen product, then PEPRODRATINFO rows=<n>
       pe prod radd|<applies to>|<quantity>|<unit>|<min>|<typ>|<max>|<condition>, rprop|<row>|<applies to>|<quantity>|<unit>|<min>|<typ>|<max>|<condition>, rdel|<row>, rselect|<row>
       pe prod dlg|<row or -1>                      PEDLG caption=.. classes=<n> manufacturer=.. model=.. series=.. class=.. status=.. description=..
@@ -970,7 +1198,7 @@ end;
   =========================================================================== }
 procedure PeProdCommand(Form: TfrmMain; Ed: TfrPartsEditor; A: TStringList);
 var
-  Sub, Msg: String;
+  Sub, Msg, Txt: String;
   Lib: TPartsLibrary;
   k, Row: Integer;
   OK: Boolean;
@@ -1006,18 +1234,140 @@ begin
     for k := 0 to Lib.PartCount - 1 do
       if SameText(Lib.Parts[k].Name, A[1]) then
         Id := Lib.Parts[k].ID;
-    for k := 0 to Ed.cbProdPart.Items.Count - 1 do
-      if PtrInt(Ed.cbProdPart.Items.Objects[k]) = Id then
-        Ed.cbProdPart.ItemIndex := k;
-    Ed.cbProdPart.OnChange(Ed.cbProdPart);
+    { (J58: the part the Products page judges the products against) }
+    Ed.SetProdPart(Id);
     WriteLn('PE prod part ok id=', Ed.CurrentProdPartID, ' rows=', Ed.lvProducts.Items.Count);
+  end
+  else if (Sub = 'new') or (Sub = 'copy') or (Sub = 'revert') then
+  begin
+    { (J58: the Properties tab: a new product, a copy of the chosen one, or back to what is stored) }
+    if Sub = 'new' then
+      Ed.CmdAddProduct
+    else if Sub = 'copy' then
+      Ed.CmdDuplicateProduct
+    else
+      Ed.ProdRevertClick(nil);
+    WriteLn('PE prod ', Sub, ' ok mode=', Ed.ProdMode);
+  end
+  else if Sub = 'set' then
+  begin
+    { (typed into a box of the Properties tab: manufacturer, mpn, series, description, status, class) }
+    Txt := LowerCase(A[1]);
+    if Txt = 'manufacturer' then
+      Ed.edProdManufacturer.Text := A[2]
+    else if Txt = 'mpn' then
+      Ed.edProdMPN.Text := A[2]
+    else if Txt = 'series' then
+      Ed.edProdSeries.Text := A[2]
+    else if Txt = 'description' then
+      Ed.edProdDescription.Text := A[2]
+    else if Txt = 'status' then
+      Ed.cbProdStatus.ItemIndex := Ed.cbProdStatus.Items.IndexOf(A[2])
+    else if Txt = 'class' then
+    begin
+      for k := 0 to Ed.cbProdClass.Items.Count - 1 do
+        if SameText(Ed.cbProdClass.Items[k], A[2]) or SameText(Copy(Ed.cbProdClass.Items[k], Length(Ed.cbProdClass.Items[k]) - Length(A[2]) + 1, MaxInt), A[2]) then
+          Ed.cbProdClass.ItemIndex := k;
+    end;
+    Ed.ProdFieldChange(nil);
+    WriteLn('PE prod set ok');
+  end
+  else if Sub = 'mount' then
+  begin
+    { (J70) pe prod mount|<names, ; between> : those mounting types checked, the others not; pe prod form|<name or empty> : the form factor;
+      pe prod base|add|<part number> / pe prod base|del|<part number> : Add Base... (the dialog answered) / Remove Base; pe prod mounting : PEPRODMOUNT
+      checked=[..] form=[..] bases=[..] add=<0|1> remove=<0|1> }
+    Txt := ';' + LowerCase(A[1]) + ';';
+    for k := 2 to A.Count - 1 do
+      Txt := Txt + LowerCase(A[k]) + ';';
+    for k := 0 to Ed.clbProdMounting.Items.Count - 1 do
+      Ed.clbProdMounting.Checked[k] := Pos(';' + LowerCase(Ed.clbProdMounting.Items[k]) + ';', Txt) > 0;
+    Ed.ProdMountingCheck(nil);
+    WriteLn('PE prod mount ok');
+  end
+  else if Sub = 'form' then
+  begin
+    Ed.cbProdFormFactor.ItemIndex := 0;
+    for k := 1 to Ed.cbProdFormFactor.Items.Count - 1 do
+      if (A.Count > 1) and SameText(Ed.cbProdFormFactor.Items[k], A[1]) then
+        Ed.cbProdFormFactor.ItemIndex := k;
+    Ed.ProdFormFactorChange(nil);
+    WriteLn('PE prod form ok ', Ed.cbProdFormFactor.Text);
+  end
+  else if Sub = 'base' then
+  begin
+    if LowerCase(A[1]) = 'add' then
+    begin
+      ProdPickAuto := A[2];
+      try
+        Ed.ProdBaseAddClick(nil);
+      finally
+        ProdPickAuto := '';
+      end;
+    end
+    else
+    begin
+      Ed.lstProdBases.ItemIndex := -1;
+      for k := 0 to Ed.lstProdBases.Items.Count - 1 do
+        if SameText(Copy(Ed.lstProdBases.Items[k], 1, Length(A[2])), A[2]) then
+          Ed.lstProdBases.ItemIndex := k;
+      Ed.ProdBaseRemoveClick(nil);
+    end;
+    WriteLn('PE prod base ok bases=', Ed.lstProdBases.Items.Count);
+  end
+  else if Sub = 'mounting' then
+  begin
+    Ed.pcProduct.ActivePage := Ed.tsProdMounting;      // (the Mounting tab shown)
+    Txt := '';
+    for k := 0 to Ed.clbProdMounting.Items.Count - 1 do
+      if Ed.clbProdMounting.Checked[k] then
+        Txt := Txt + Ed.clbProdMounting.Items[k] + ';';
+    Msg := '';
+    for k := 0 to Ed.lstProdBases.Items.Count - 1 do
+      Msg := Msg + Ed.lstProdBases.Items[k] + ';';
+    WriteLn('PEPRODMOUNT checked=[', Txt, '] types=', Ed.clbProdMounting.Items.Count, ' form=[', Ed.cbProdFormFactor.Text, '] forms=', Ed.cbProdFormFactor.Items.Count,
+      ' bases=[', Msg, '] add=', Ord(Ed.btnProdBaseAdd.Enabled), ' remove=', Ord(Ed.btnProdBaseRemove.Enabled));
+  end
+  else if Sub = 'apply' then
+  begin
+    if Ed.ApplyProduct then
+      WriteLn('PE prod apply ok id=', Ed.SelectedProductID, ' rows=', Ed.lvProducts.Items.Count)
+    else
+      WriteLn('PE prod apply error ', Ed.LastError);
+  end
+  else if Sub = 'props' then
+    WriteLn('PEPRODPROPS mode=', Ed.ProdMode, ' apply=', Ord(Ed.btnProdApply.Enabled), ' revert=', Ord(Ed.btnProdRevert.Enabled), ' tab=', Ed.pcProduct.ActivePage.Name,
+      ' parts=', Ed.cbProdPart.Items.Count, ' fpparts=', Ed.cbFpPart.Items.Count, ' fit=', Ed.lbProdFit.Caption, '|part=', Ed.ProdPartName, '|partbox=', Ed.cbProdPart.Text,
+      '|fppart=', Ed.cbFpPart.Text, '|manufacturer=', Ed.edProdManufacturer.Text, '|mpn=', Ed.edProdMPN.Text, '|series=', Ed.edProdSeries.Text, '|class=', Ed.cbProdClass.Text,
+      '|status=', Ed.cbProdStatus.Text, '|description=', Ed.edProdDescription.Text)
+  else if Sub = 'ppart' then
+  begin
+    { (a part chosen in the Part box of the Properties tab) }
+    Ed.cbProdPart.ItemIndex := Ed.cbProdPart.Items.IndexOf(A[1]);
+    Ed.ProdPartChange(Ed.cbProdPart);
+    WriteLn('PE prod ppart ok part=', Ed.ProdPartName);
+  end
+  else if Sub = 'links' then
+  begin
+    for k := 0 to Ed.lvProdLinks.Items.Count - 1 do
+      with Ed.lvProdLinks.Items[k] do
+        WriteLn('PEPRODLINK ', Caption, '|', SubItems[0], '|', SubItems[1]);
+    WriteLn('PEPRODLINKINFO rows=', Ed.lvProdLinks.Items.Count, ' unlink=', Ord(Ed.btnProdUnlink.Enabled));
+  end
+  else if Sub = 'unlink' then
+  begin
+    k := StrToIntDef(A[1], -1);
+    if (k >= 0) and (k < Ed.lvProdLinks.Items.Count) then
+      Ed.lvProdLinks.Selected := Ed.lvProdLinks.Items[k];
+    Ed.ProdUnlinkClick(nil);
+    WriteLn('PE prod unlink ok links=', Ed.lvProdLinks.Items.Count);
   end
   else if Sub = 'rows' then
   begin
     for k := 0 to Ed.lvProducts.Items.Count - 1 do
       with Ed.lvProducts.Items[k] do
         WriteLn('PEPROD ', Caption, '|', SubItems[0], '|', SubItems[1], '|', SubItems[2], '|', SubItems[3], '|', SubItems[4], '|', SubItems[5], '|', SubItems[6], '|', SubItems[7]);
-    WriteLn('PEPRODINFO part=', Ed.cbProdPart.Text, ' rows=', Ed.lvProducts.Items.Count, ' addenabled=', Ord(Ed.btnProdAdd.Enabled), ' editenabled=', Ord(Ed.btnProdEdit.Enabled),
+    WriteLn('PEPRODINFO part=', Ed.ProdPartName, ' rows=', Ed.lvProducts.Items.Count, ' addenabled=', Ord(Ed.btnProdAdd.Enabled), ' editenabled=', Ord(Ed.SelectedProductID <> 0), ' dupenabled=', Ord(Ed.btnProdDuplicate.Enabled), ' dupmenu=', Ord(Ed.miProdDuplicate.Enabled),
       ' suggestenabled=', Ord(Ed.btnProdSuggest.Enabled), ' suggestcaption=', StringReplace(Ed.btnProdSuggest.Caption, '&', '', []), ' preferredcaption=', StringReplace(Ed.btnProdPreferred.Caption, '&', '', []));
   end
   else if Sub = 'select' then
@@ -1043,6 +1393,25 @@ begin
       WriteLn('PE prod prop ok')
     else
       WriteLn('PE prod prop error ', Ed.LastError);
+  end
+  else if Sub = 'dup' then
+  begin
+    OK := Ed.DuplicateProductRow(Ed.ProductIDOfRow(StrToInt(A[1])), ClassId(A[5]), A[2], A[3], A[4], A[7], A[6]);
+    if OK then
+      WriteLn('PE prod dup ok id=', Ed.SelectedProductID, ' rows=', Ed.lvProducts.Items.Count)
+    else
+      WriteLn('PE prod dup error ', Ed.LastError);
+  end
+  else if Sub = 'dupdlg' then
+  begin
+    Dlg := TfrmProductEdit.Create(Form);
+    try
+      Dlg.SetupCopy(Lib, Ed.ProductIDOfRow(StrToInt(A[1])));
+      WriteLn('PEDLG caption=', Dlg.Caption, ' manufacturer=', Dlg.edManufacturer.Text, ' model=', Dlg.edMPN.Text, ' series=', Dlg.edSeries.Text,
+        ' class=', Dlg.cbClass.Text, ' status=', Dlg.cbStatus.Text, ' focus=', Dlg.ActiveControl.Name, ' description=', Dlg.edDescription.Text);
+    finally
+      Dlg.Free;
+    end;
   end
   else if Sub = 'del' then
   begin
@@ -1182,10 +1551,7 @@ begin
     for k := 0 to Lib.PartCount - 1 do
       if SameText(Lib.Parts[k].Name, A[1]) then
         Id := Lib.Parts[k].ID;
-    for k := 0 to Ed.cbValPart.Items.Count - 1 do
-      if PtrInt(Ed.cbValPart.Items.Objects[k]) = Id then
-        Ed.cbValPart.ItemIndex := k;
-    Ed.cbValPart.OnChange(Ed.cbValPart);
+    Ed.SelectPartByID(Id);
     WriteLn('PE val part ok id=', Ed.CurrentValPartID, ' rows=', Ed.lvValues.Items.Count);
   end
   else if Sub = 'rows' then
@@ -1193,7 +1559,7 @@ begin
     for k := 0 to Ed.lvValues.Items.Count - 1 do
       with Ed.lvValues.Items[k] do
         WriteLn('PEVAL ', Caption, '|', SubItems[0], '|', SubItems[1], '|', SubItems[2], '|', SubItems[3], '|', SubItems[4], '|', SubItems[5]);
-    WriteLn('PEVALINFO part=', Ed.cbValPart.Text, ' rows=', Ed.lvValues.Items.Count, ' editenabled=', Ord(Ed.btnValEdit.Enabled), ' clearenabled=', Ord(Ed.btnValClear.Enabled));
+    WriteLn('PEVALINFO part=', Ed.SelectedPartName, ' rows=', Ed.lvValues.Items.Count, ' editenabled=', Ord(Ed.btnValEdit.Enabled), ' clearenabled=', Ord(Ed.btnValClear.Enabled));
   end
   else if Sub = 'select' then
   begin
@@ -1236,6 +1602,374 @@ begin
 end;
 
 { ===========================================================================
+  ProdText  (function)
+  Parameters:
+    const P: TProductInfo - Product information to display
+  Notes:
+    Format the manufacturer and part number, adding a warning when the product fails the fit check.
+  =========================================================================== }
+function ProdText(const P: TProductInfo): String;
+begin
+  Result := P.Manufacturer + ' ' + P.MPN;
+  if P.Verdict = 'does_not_fit' then
+    Result := Result + '  ' + rsFpDoesNotFit;
+end;
+
+{ ===========================================================================
+  PeMdCommand  (procedure)
+  Parameters:
+    Ed: TfrPartsEditor - the parts editor shown
+    A: TStringList - the '|' separated arguments (the first is the sub-command)
+  Notes:
+    The script side of the 3D Model page (B9d; rows counted from 0):
+      pe md rows                              PEMDPROD <i>|<text>, PEMD <i>|<file>|<format>|<w x h x d>|<mounting>|<kept> per model, then PEMDINFO product= products= rows= sel=
+                                              add= replace= save= delete= measure= (enabled) shown= format= units= w= h= d= mounting= origin= file=<the file line> info=<the line under the page>
+      pe md product|<i>; pe md select|<row>   PE md <cmd> ok rows=<n> sel=<row>
+      pe md all                               PEMDALL <modelid>|<product>|<file>|<kept> per model of the other products, then PEMDALLINFO count=
+      pe md from|<modelid>|<link|copy>        (J57) a model from another product's
+      pe md add|<file>|<embed|link>; pe md replace|<file>|<embed|link>; pe md set|<field>|<value>; pe md measure; pe md save|<file>; pe md del|<row>
+                                              PE md <cmd> ok rows=<n> sel=<row> | error <message>
+    B9d2, the 3D view and the terminals on the model:
+      pe md view|<front|top|right|iso|fit>; pe md shaded|<0|1>; pe md side|<details|terms>   PE md <cmd> ok ...
+      pe md state3d                           PEMD3D points= triangles= edges= box=<w>x<h>x<d> yaw= pitch= zoom= shaded= view=<w>x<h>
+      pe md shot|<file.png>                   the view drawn into a picture: PE md shot ok
+      pe md mterms                            PEMDTERM <i>|<name>|<designator>|<x, y, z or ->|<faces> per terminal, then PEMDTERMINFO sel= place= clear= x= y= z=
+      pe md mterm|<row>; pe md mplace|<x>|<y>|<z>; pe md mclick|<x>|<y>|<z>|<dx>|<dy> (a click at the pixel of that point, moved); pe md mclear;
+      pe md mnext|<0|1>; pe md msnap|<0|1>   PE md <cmd> ok rows=<n> sel=<row> | error <message>
+  =========================================================================== }
+procedure PeMdCommand(Ed: TfrPartsEditor; A: TStringList);
+var
+  PP: TProductInfoArray;
+  AllM: TModelInfoArray;
+  Sub: String;
+  k: Integer;
+  OK: Boolean;
+  P: TPoint;
+  ScriptFS: TFormatSettings;
+begin
+  ScriptFS := DefaultFormatSettings;
+  ScriptFS.DecimalSeparator := '.';
+  Sub := LowerCase(A[0]);
+  OK := True;
+  if Sub = 'state3d' then
+    WriteLn('PEMD3D ', Ed.ModelViewState)
+  else if Sub = 'mterms' then
+  begin
+    for k := 0 to Ed.lvMdTerminals.Items.Count - 1 do
+      WriteLn('PEMDTERM ', k, '|', Ed.lvMdTerminals.Items[k].Caption, '|', Ed.lvMdTerminals.Items[k].SubItems[0], '|', Ed.lvMdTerminals.Items[k].SubItems[1], '|',
+        Ed.lvMdTerminals.Items[k].SubItems[2]);
+    WriteLn('PEMDTERMINFO sel=', Ed.SelectedMdTermRow, ' place=', Ord(Ed.btnMdPlace.Enabled), ' clear=', Ord(Ed.btnMdTClear.Enabled), ' x=', Ed.edMdTX.Text, ' y=', Ed.edMdTY.Text,
+      ' z=', Ed.edMdTZ.Text, ' terms=', Ed.lvMdTerminals.Items.Count);
+  end
+  else if Sub = 'all' then
+  begin
+    { (J57: the models of the other products: what Link to / Copy of an existing model offers) }
+    AllM := Ed.Lib.AllModels(Ed.MdProductID);
+    for k := 0 to High(AllM) do
+      WriteLn('PEMDALL ', AllM[k].ModelID, '|', AllM[k].ProductName, '|', ExtractFileName(AllM[k].FileName), '|', ModelKeptText(AllM[k]));
+    WriteLn('PEMDALLINFO count=', Length(AllM));
+  end
+  else if Sub = 'rows' then
+  begin
+    PP := Ed.PartProducts;
+    for k := 0 to High(PP) do
+      WriteLn('PEMDPROD ', k, '|', ProdText(PP[k]));
+    for k := 0 to Ed.lvModels.Items.Count - 1 do
+      WriteLn('PEMD ', k, '|', Ed.lvModels.Items[k].Caption, '|', Ed.lvModels.Items[k].SubItems[0], '|', StringReplace(Ed.lvModels.Items[k].SubItems[1], ' ', '', [rfReplaceAll]), '|',
+        Ed.lvModels.Items[k].SubItems[2], '|', Ed.lvModels.Items[k].SubItems[3]);
+    WriteLn('PEMDINFO product=', Ed.PartProductIndex, ' products=', Length(PP), ' rows=', Ed.lvModels.Items.Count, ' sel=', Ed.SelectedModelRow,
+      ' add=', Ord(Ed.btnMdAdd.Enabled), ' replace=', Ord(Ed.btnMdReplace.Enabled), ' save=', Ord(Ed.btnMdSave.Enabled), ' delete=', Ord(Ed.btnMdDelete.Enabled),
+      ' measure=', Ord(Ed.btnMdMeasure.Enabled), ' shown=', Ord(Ed.ModelPageShown), ' format=', Ed.cbMdFormat.Text, ' units=', Ed.cbMdUnits.Text, ' w=', Ed.edMdWidth.Text,
+      ' h=', Ed.edMdHeight.Text, ' d=', Ed.edMdDepth.Text, ' mounting=', StringReplace(Ed.cbMdMounting.Text, ' ', '_', [rfReplaceAll]),
+      ' origin=', StringReplace(Ed.mmMdOrigin.Text, ' ', '_', [rfReplaceAll]), ' file=', Ed.lbMdFile.Caption, ' info=', Ed.lbMdInfo.Caption);
+  end
+  else
+  begin
+    if Sub = 'product' then
+    begin
+      Ed.SelectPartProduct(StrToIntDef(A[1], -1));
+    end
+    else if Sub = 'select' then
+    begin
+      k := StrToIntDef(A[1], -1);
+      if (k >= 0) and (k < Ed.lvModels.Items.Count) then
+        Ed.lvModels.Selected := Ed.lvModels.Items[k]
+      else
+        Ed.lvModels.Selected := nil;
+    end
+    else if Sub = 'view' then
+      Ed.SetModelViewName(A[1])
+    else if Sub = 'shaded' then
+      Ed.cbMdShaded.Checked := A[1] = '1'
+    else if Sub = 'side' then
+    begin
+      if LowerCase(A[1]) = 'terms' then
+        Ed.pcMdSide.ActivePage := Ed.tsMdTerms
+      else
+        Ed.pcMdSide.ActivePage := Ed.tsMdDetails;
+    end
+    else if Sub = 'shot' then
+      OK := Ed.SaveModelView(A[1])
+    else if Sub = 'mterm' then
+    begin
+      k := StrToIntDef(A[1], -1);
+      if (k >= 0) and (k < Ed.lvMdTerminals.Items.Count) then
+        Ed.lvMdTerminals.Selected := Ed.lvMdTerminals.Items[k]
+      else
+        Ed.lvMdTerminals.Selected := nil;
+    end
+    else if Sub = 'mplace' then
+    begin
+      Ed.edMdTX.Text := A[1];
+      Ed.edMdTY.Text := A[2];
+      Ed.edMdTZ.Text := A[3];
+      OK := (Ed.SelectedMdTermRow >= 0) and Ed.PlaceMdTerminal(Ed.MdTermID(Ed.SelectedMdTermRow), StrToFloatDef(A[1], 0, ScriptFS), StrToFloatDef(A[2], 0, ScriptFS),
+        StrToFloatDef(A[3], 0, ScriptFS), 0, 0, 1);
+    end
+    else if Sub = 'mclick' then
+      OK := Ed.MdPixelOf(StrToFloatDef(A[1], 0, ScriptFS), StrToFloatDef(A[2], 0, ScriptFS), StrToFloatDef(A[3], 0, ScriptFS), P) and
+        Ed.PlaceMdAtPixel(P.X + StrToIntDef(A[4], 0), P.Y + StrToIntDef(A[5], 0))
+    else if Sub = 'mclear' then
+      OK := (Ed.SelectedMdTermRow >= 0) and Ed.ClearMdTerminal(Ed.MdTermID(Ed.SelectedMdTermRow))
+    else if Sub = 'mnext' then
+      Ed.cbMdNext.Checked := A[1] = '1'
+    else if Sub = 'msnap' then
+      Ed.cbMdSnap.Checked := A[1] = '1'
+    else if Sub = 'add' then
+      OK := Ed.AddModelFile(A[1], LowerCase(A[2]) <> 'link')
+    else if Sub = 'from' then
+      OK := Ed.AddModelFrom(StrToInt64Def(A[1], 0), LowerCase(A[2]) = 'link')
+    else if Sub = 'replace' then
+      OK := Ed.ReplaceModelWith(A[1], LowerCase(A[2]) <> 'link')
+    else if Sub = 'set' then
+      OK := Ed.SetModelField(A[1], A[2])
+    else if Sub = 'measure' then
+      OK := Ed.MeasureModel
+    else if Sub = 'save' then
+      OK := Ed.SaveModelTo(A[1])
+    else if Sub = 'del' then
+    begin
+      k := StrToIntDef(A[1], -1);
+      if (k >= 0) and (k < Ed.lvModels.Items.Count) then
+        Ed.lvModels.Selected := Ed.lvModels.Items[k];
+      OK := Ed.RemoveModel(Ed.SelectedModelID);
+    end
+    else
+      OK := False;
+    if OK then
+      WriteLn('PE md ', Sub, ' ok rows=', Ed.lvModels.Items.Count, ' sel=', Ed.SelectedModelRow, ' term=', Ed.SelectedMdTermRow)
+    else
+      WriteLn('PE md ', Sub, ' error ', Ed.LastError);
+  end;
+end;
+
+{ ===========================================================================
+  ScriptPointFS  (function)
+  Parameters:  none
+  Notes:
+    Return numeric formatting settings with a decimal point so script output is independent of the
+    regional decimal separator.
+  =========================================================================== }
+function ScriptPointFS: TFormatSettings;
+begin
+  Result := DefaultFormatSettings;
+  Result.DecimalSeparator := '.';
+end;
+
+{ ===========================================================================
+  PeFpCommand  (procedure)
+  Parameters:
+    Ed: TfrPartsEditor - the parts editor shown
+    A: TStringList - the '|' separated arguments (at least 12, the first is the sub-command)
+  Notes:
+    The script side of the Footprint page (B9c; rows counted from 0):
+      pe fp rows                                   PEFPPROD <i>|<text> per product, PEFP <i>|<name>|<w>x<h>|<terminals> per footprint, then
+                                                   PEFPINFO product=<i> products=<n> rows=<n> sel=<row> import= replace= rename= delete= (enabled 0|1) preview=<0|1> info=<the line under the page>
+      pe fp product|<i>                            the product box set to item i: PE fp product ok rows=<n>
+      pe fp select|<row>                           PE fp select ok row=<row>
+      pe fp dlg|<file>|<layers or ->|<units index>|<mm per unit>|<name>|<ok or cancel>|<replace>
+                                                   the Import DXF dialog on a file with these choices: PEFPDLG <its state>; ok adds the footprint (replace: in place of the
+                                                   chosen one's drawing): PE fp dlg ok rows=<n> | error <message>
+      pe fp rename|<row>|<name>; pe fp del|<row>   PE fp <cmd> ok | error <message>
+    B9c2, the terminals of the chosen part on the chosen footprint:
+      pe fp terms                                  PEFPTERM <i>|<name>|<designator>|<x>|<y> (- when not placed) per terminal, then
+                                                   PEFPTERMINFO sel=<row> place= clear= (enabled) x=<box> y=<box> snaps=<circles> zoom=<preview zoom>
+      pe fp term|<row>                             chooses a terminal: PE fp term ok sel=<row>
+      pe fp place|<x>|<y>                          the boxes typed and Place: PE fp place ok sel=<row chosen after> | error <message>
+      pe fp click|<xmm>|<ymm>|<dx>|<dy>            a left click at the pixel of that place, moved by dx, dy pixels: PE fp click ok sel=<row> | error
+      pe fp clear                                  PE fp clear ok | error <message>
+      pe fp next|<0|1>; pe fp snap|<0|1>           the two check boxes: PE fp next ok
+  =========================================================================== }
+procedure PeFpCommand(Ed: TfrPartsEditor; A: TStringList);
+var
+  PP: TProductInfoArray;
+  Sub, Txt: String;
+  k: Integer;
+  P: TPoint;
+  ScriptFS: TFormatSettings;
+  Dlg: TfrmDxfImport;
+  OK: Boolean;
+begin
+  ScriptFS := DefaultFormatSettings;
+  ScriptFS.DecimalSeparator := '.';
+  Sub := LowerCase(A[0]);
+  if Sub = 'rows' then
+  begin
+    PP := Ed.PartProducts;
+    for k := 0 to High(PP) do
+      WriteLn('PEFPPROD ', k, '|', ProdText(PP[k]));
+    for k := 0 to Ed.lvFootprints.Items.Count - 1 do
+      WriteLn('PEFP ', k, '|', Ed.lvFootprints.Items[k].Caption, '|', StringReplace(Ed.lvFootprints.Items[k].SubItems[0], ' ', '', [rfReplaceAll]), '|',
+        Ed.lvFootprints.Items[k].SubItems[1], '|', Ed.lvFootprints.Items[k].SubItems[2]);
+    WriteLn('PEFPINFO product=', Ed.PartProductIndex, ' products=', Length(PP), ' rows=', Ed.lvFootprints.Items.Count, ' sel=', Ed.SelectedFootprintRow,
+      ' import=', Ord(Ed.btnFpImport.Enabled), ' replace=', Ord(Ed.btnFpReplace.Enabled), ' rename=', Ord(Ed.btnFpRename.Enabled), ' delete=', Ord(Ed.btnFpDelete.Enabled),
+      ' shown=', Ord(Ed.FootprintPageShown), ' preview=', Ord(Ed.FootprintPreviewShown), ' info=', Ed.lbFpInfo.Caption);
+  end
+  else if Sub = 'mount' then
+  begin
+    { (J70) pe fp mount|<base part number or empty> : the chosen footprint's Fitted on box set; PE fp mount ok items=[..] chosen=[..] enabled= }
+    Ed.cbFpMount.ItemIndex := 0;
+    for k := 1 to Ed.cbFpMount.Items.Count - 1 do
+      if (A.Count > 1) and SameText(Ed.cbFpMount.Items[k], A[1]) then
+        Ed.cbFpMount.ItemIndex := k;
+    Ed.FpMountChange(nil);
+    Txt := '';
+    for k := 0 to Ed.cbFpMount.Items.Count - 1 do
+      Txt := Txt + Ed.cbFpMount.Items[k] + ';';
+    WriteLn('PE fp mount ok items=[', Txt, '] chosen=[', Ed.cbFpMount.Text, '] enabled=', Ord(Ed.cbFpMount.Enabled));
+  end
+  else if Sub = 'product' then
+  begin
+    Ed.SelectPartProduct(StrToIntDef(A[1], -1));
+    WriteLn('PE fp product ok rows=', Ed.lvFootprints.Items.Count);
+  end
+  else if Sub = 'select' then
+  begin
+    k := StrToIntDef(A[1], -1);
+    if (k >= 0) and (k < Ed.lvFootprints.Items.Count) then
+      Ed.lvFootprints.Selected := Ed.lvFootprints.Items[k]
+    else
+      Ed.lvFootprints.Selected := nil;
+    WriteLn('PE fp select ok row=', Ed.SelectedFootprintRow);
+  end
+  else if Sub = 'dlg' then
+  begin
+    Dlg := TfrmDxfImport.Create(nil);
+    try
+      if not Dlg.LoadFile(A[1]) then
+        WriteLn('PE fp dlg error ', Dlg.LastError)
+      else
+      begin
+        Dlg.Show;
+        if (A[2] <> '') and (A[2] <> '-') then
+          Dlg.SetLayers(A[2]);
+        if A[3] <> '' then
+          Dlg.SetUnits(StrToIntDef(A[3], 0), StrToFloatDef(A[4], 0, DefaultFormatSettings));
+        if A[5] <> '' then
+          Dlg.edName.Text := A[5];
+        WriteLn('PEFPDLG ', Dlg.State);
+        if LowerCase(A[6]) = 'ok' then
+        begin
+          if not Dlg.btnOK.Enabled then
+            WriteLn('PE fp dlg error OK is not enabled')
+          else
+          begin
+            if LowerCase(A[7]) = 'replace' then
+              OK := Ed.ReplaceFootprint(Ed.SelectedFootprintID, Dlg.Xml, Dlg.WidthMm, Dlg.HeightMm)
+            else
+              OK := Ed.AddFootprint(Trim(Dlg.edName.Text), Dlg.Xml, Dlg.WidthMm, Dlg.HeightMm);
+            if OK then
+              WriteLn('PE fp dlg ok rows=', Ed.lvFootprints.Items.Count, ' sel=', Ed.SelectedFootprintRow)
+            else
+              WriteLn('PE fp dlg error ', Ed.LastError);
+          end;
+        end
+        else
+          WriteLn('PE fp dlg cancel');
+        Dlg.Hide;
+      end;
+    finally
+      Dlg.Free;
+    end;
+  end
+  else if (Sub = 'rename') or (Sub = 'del') then
+  begin
+    k := StrToIntDef(A[1], -1);
+    if (k >= 0) and (k < Ed.lvFootprints.Items.Count) then
+      Ed.lvFootprints.Selected := Ed.lvFootprints.Items[k];
+    if Sub = 'rename' then
+      OK := Ed.RenameFootprint(Ed.SelectedFootprintID, A[2])
+    else
+    begin
+      Ed.NoConfirm := True;
+      try
+        Txt := IntToStr(Ed.lvFootprints.Items.Count);
+        Ed.CmdFpDelete;
+        OK := Txt <> IntToStr(Ed.lvFootprints.Items.Count);
+      finally
+        Ed.NoConfirm := False;
+      end;
+    end;
+    if OK then
+      WriteLn('PE fp ', Sub, ' ok rows=', Ed.lvFootprints.Items.Count)
+    else
+      WriteLn('PE fp ', Sub, ' error ', Ed.LastError);
+  end
+  else if Sub = 'terms' then
+  begin
+    for k := 0 to Ed.lvFpTerminals.Items.Count - 1 do
+      WriteLn('PEFPTERM ', k, '|', Ed.lvFpTerminals.Items[k].Caption, '|', Ed.lvFpTerminals.Items[k].SubItems[0], '|', Ed.lvFpTerminals.Items[k].SubItems[1], '|',
+        Ed.lvFpTerminals.Items[k].SubItems[2]);
+    WriteLn('PEFPTERMINFO sel=', Ed.SelectedFpTermRow, ' place=', Ord(Ed.btnFpPlace.Enabled), ' clear=', Ord(Ed.btnFpClear.Enabled), ' x=', Ed.edFpX.Text, ' y=', Ed.edFpY.Text,
+      ' snaps=', Ed.FpSnapCount, ' terms=', Ed.lvFpTerminals.Items.Count);
+  end
+  else if Sub = 'term' then
+  begin
+    k := StrToIntDef(A[1], -1);
+    if (k >= 0) and (k < Ed.lvFpTerminals.Items.Count) then
+      Ed.lvFpTerminals.Selected := Ed.lvFpTerminals.Items[k]
+    else
+      Ed.lvFpTerminals.Selected := nil;
+    WriteLn('PE fp term ok sel=', Ed.SelectedFpTermRow);
+  end
+  else if Sub = 'place' then
+  begin
+    Ed.edFpX.Text := A[1];
+    Ed.edFpY.Text := A[2];
+    OK := (Ed.SelectedFpTermRow >= 0) and Ed.PlaceFpTerminal(Ed.FootprintTermID(Ed.SelectedFpTermRow), StrToFloatDef(A[1], -1, ScriptFS), StrToFloatDef(A[2], -1, ScriptFS));
+    if OK then
+      WriteLn('PE fp place ok sel=', Ed.SelectedFpTermRow)
+    else
+      WriteLn('PE fp place error ', Ed.LastError);
+  end
+  else if Sub = 'click' then
+  begin
+    if Ed.FpPixelOfMm(StrToFloatDef(A[1], 0, ScriptFS), StrToFloatDef(A[2], 0, ScriptFS), P) and
+       Ed.PlaceFpAtPixel(P.X + StrToIntDef(A[3], 0), P.Y + StrToIntDef(A[4], 0)) then
+      WriteLn('PE fp click ok sel=', Ed.SelectedFpTermRow, ' px=', P.X, ',', P.Y)
+    else
+      WriteLn('PE fp click error ', Ed.LastError);
+  end
+  else if Sub = 'clear' then
+  begin
+    if (Ed.SelectedFpTermRow >= 0) and Ed.ClearFpTerminal(Ed.FootprintTermID(Ed.SelectedFpTermRow)) then
+      WriteLn('PE fp clear ok')
+    else
+      WriteLn('PE fp clear error ', Ed.LastError);
+  end
+  else if (Sub = 'next') or (Sub = 'snap') then
+  begin
+    if Sub = 'next' then
+      Ed.cbFpNext.Checked := A[1] = '1'
+    else
+      Ed.cbFpSnap.Checked := A[1] = '1';
+    WriteLn('PE fp ', Sub, ' ok');
+  end
+  else
+    WriteLn('PE fp ', Sub, ' error unknown');
+end;
+
+{ ===========================================================================
   PeSymCommand  (procedure)
   Parameters:
     Form: TfrmMain - the main window
@@ -1273,18 +2007,76 @@ begin
     for k := 0 to Lib.PartCount - 1 do
       if SameText(Lib.Parts[k].Name, A[1]) then
         Id := Lib.Parts[k].ID;
-    for k := 0 to Ed.cbSymPart.Items.Count - 1 do
-      if PtrInt(Ed.cbSymPart.Items.Objects[k]) = Id then
-        Ed.cbSymPart.ItemIndex := k;
-    Ed.cbSymPart.OnChange(Ed.cbSymPart);
+    Ed.SelectPartByID(Id);
     WriteLn('PE sym part ok id=', Ed.CurrentSymPartID, ' rows=', Ed.lvSymbols.Items.Count);
+  end
+  else if Sub = 'popup' then
+  begin
+    { pe sym popup : the pop-up menu of the Symbols list as it opens (each item enabled, Default ticked) }
+    Ed.SymPopup(Ed.pmSymbols);
+    WriteLn('PESYMPOPUP new=', Ord(Ed.miSymbolNew.Enabled), ' edit=', Ord(Ed.miSymbolEdit.Enabled), ' import=', Ord(Ed.miSymbolImport.Enabled),
+      ' delete=', Ord(Ed.miSymbolDelete.Enabled), ' default=', Ord(Ed.miSymbolDefault.Enabled), ' defaultticked=', Ord(Ed.miSymbolDefault.Checked),
+      ' props=', Ord(Ed.miSymbolProperties.Enabled), ' wired=', Ord(Assigned(Ed.miSymbolNew.OnClick) and Assigned(Ed.miSymbolEdit.OnClick) and
+      Assigned(Ed.miSymbolImport.OnClick) and Assigned(Ed.miSymbolDelete.OnClick) and Assigned(Ed.miSymbolDefault.OnClick) and Assigned(Ed.miSymbolProperties.OnClick)),
+      ' listmenu=', Ord(Ed.lvSymbols.PopupMenu = Ed.pmSymbols), ' copy=', Ord(Ed.miSymbolCopy.Enabled), ' paste=', Ord(Ed.miSymbolPaste.Enabled));
+  end
+  else if Sub = 'sort' then
+  begin
+    { pe sym sort|<column 0..5> : a click on that heading of the symbols list }
+    Ed.SymColumnClick(Ed.lvSymbols, Ed.lvSymbols.Columns[StrToInt(A[1])]);
+    Txt := '';
+    for k := 0 to Ed.lvSymbols.Columns.Count - 1 do
+      Txt := Txt + IntToStr(Ord(Ed.lvSymbols.Columns[k].SortIndicator));
+    WriteLn('PE sym sort indicators=', Txt);
+  end
+  else if Sub = 'delkey' then
+  begin
+    { pe sym delkey|<focus: list or other> : the Del key with the focus in the symbols list (or elsewhere), through Edit > Delete as the key does; no question is asked }
+    if (A.Count > 1) and (LowerCase(A[1]) = 'list') then
+      Form.ActiveControl := Ed.lvSymbols
+    else
+      Form.ActiveControl := Ed.edLibName;
+    Ed.NoConfirm := (A.Count < 3) or (LowerCase(A[2]) <> 'ask');   { pe sym delkey|list|ask : the question is left to the settings (it would stop the script) }
+    try
+      Form.DoDelete(nil);
+    finally
+      Ed.NoConfirm := False;
+    end;
+    WriteLn('PE sym delkey focus=', Form.ActiveControl.Name, ' rows=', Ed.lvSymbols.Items.Count);
+  end
+  else if Sub = 'new' then
+  begin
+    { pe sym new|<std>|<purpose>|<name> : the Symbols page's New after OK in its properties dialog (the symbol is added at once, then opened) }
+    Doc := Form.NewPartSymbol(Ed, Ed.CurrentSymPartID, A[1], A[2], A[3], 0);
+    WriteLn('PE sym new ', IfThen(Doc <> nil, 'ok', 'error'), ' docs=', Form.DocumentCount, ' status=', Form.sbMainBar.Panels[0].Text);
+  end
+  else if (Sub = 'copy') or (Sub = 'paste') or (Sub = 'cut') then
+  begin
+    { pe sym copy | paste | cut : Edit > Copy / Paste / Cut as the main window does them (the Symbols page must be showing) }
+    Form.sbMainBar.Panels[0].Text := '';
+    if Sub = 'copy' then
+      Form.DoCopy(nil)
+    else if Sub = 'paste' then
+      Form.DoPaste(nil)
+    else
+      Form.DoCut(nil);
+    WriteLn('PE sym ', Sub, ' shown=', Ord(Ed.SymbolsPageShown), ' copied=', Ord(TfrPartsEditor.HasCopiedSymbol), ' name=', TfrPartsEditor.CopiedSymbolName,
+      ' rows=', Ed.lvSymbols.Items.Count, ' status=', Form.sbMainBar.Panels[0].Text);
+  end
+  else if Sub = 'popdefault' then
+  begin
+    { pe sym popdefault : the Default item of the pop-up menu, clicked }
+    Ed.SymPopup(Ed.pmSymbols);
+    if Ed.miSymbolDefault.Enabled then
+      Ed.miSymbolDefault.Click;
+    WriteLn('PE sym popdefault ok');
   end
   else if Sub = 'rows' then
   begin
     for k := 0 to Ed.lvSymbols.Items.Count - 1 do
       with Ed.lvSymbols.Items[k] do
         WriteLn('PESYM ', Caption, '|', SubItems[0], '|', SubItems[1], '|', SubItems[2], '|', SubItems[3]);
-    WriteLn('PESYMINFO part=', Ed.cbSymPart.Text, ' rows=', Ed.lvSymbols.Items.Count, ' new=', Ord(Ed.btnSymNew.Enabled), ' edit=', Ord(Ed.btnSymEdit.Enabled), ' import=', Ord(Ed.btnSymImport.Enabled),
+    WriteLn('PESYMINFO part=', Ed.SelectedPartName, ' rows=', Ed.lvSymbols.Items.Count, ' new=', Ord(Ed.btnSymNew.Enabled), ' edit=', Ord(Ed.btnSymEdit.Enabled), ' import=', Ord(Ed.btnSymImport.Enabled),
       ' props=', Ord(Ed.btnSymProps.Enabled), ' default=', Ord(Ed.btnSymDefault.Enabled), ' delete=', Ord(Ed.btnSymDelete.Enabled));
   end
   else if Sub = 'select' then
@@ -1369,12 +2161,20 @@ begin
     try
       with Ed.SymbolRowAt(Row) do
         if (A.Count > 2) and (A[2] = 'shows') then
-          Dlg.Setup(Standard, Purpose, Name, Ed.Lib.UnshownObjects(Ed.CurrentSymPartID, ID), ShowsID)       { as Part Symbol Properties offers it }
+          Dlg.SetupShows(Standard, Purpose, Name, Ed.Lib.PlaceableObjects(Ed.CurrentSymPartID), Ed.Lib.ShowsInUse(Ed.CurrentSymPartID, ID), ShowsID)       { as Part Symbol Properties offers it }
         else if (A.Count > 2) and (A[2] = 'newshows') then
-          Dlg.Setup(Standard, Purpose, Name, Ed.Lib.UnshownObjects(Ed.CurrentSymPartID, 0), 0)               { as New... offers it }
+          Dlg.SetupShows(Standard, Purpose, Name, Ed.Lib.PlaceableObjects(Ed.CurrentSymPartID), Ed.Lib.ShowsInUse(Ed.CurrentSymPartID, 0), 0)               { as New... offers it }
         else
           Dlg.Setup(Standard, Purpose, Name);
-      WriteLn('PEDLG caption=', Dlg.Caption, ' standard=', Dlg.Standard, ' purpose=', Dlg.Purpose, ' name=', Dlg.SymName, ' purposes=', Dlg.cbPurpose.Items.Count,
+      Dlg.LimitPurposes(Ed.Lib.SymbolPurposes(Ed.CurrentSymPartID));      { (as the program offers them: an enclosure's are cabinet and subpanel) }
+      if (A.Count > 3) and (A[3] <> '') then
+      begin
+        { pe sym dlg|<row>|shows|<standard> : the standard chosen in the dialog afterwards (the Shows list follows it) }
+        Dlg.cbStandard.ItemIndex := Dlg.cbStandard.Items.IndexOf(A[3]);
+        if Assigned(Dlg.cbStandard.OnChange) then
+          Dlg.cbStandard.OnChange(Dlg.cbStandard);
+      end;
+      WriteLn('PEDLG caption=', Dlg.Caption, ' standard=', Dlg.Standard, ' purpose=', Dlg.Purpose, ' name=', Dlg.SymName, ' purposes=', Dlg.cbPurpose.Items.Count, ' purposelist=', StringReplace(Dlg.cbPurpose.Items.CommaText, '"', '', [rfReplaceAll]),
         ' stdstyle=', Ord(Dlg.cbStandard.Style = csDropDownList), ' shows=[', StringReplace(Dlg.cbShows.Items.CommaText, '"', '', [rfReplaceAll]), '] showsvisible=', Ord(Dlg.cbShows.Visible));
     finally
       Dlg.Free;
@@ -1478,6 +2278,33 @@ begin
 end;
 
 { ===========================================================================
+  ScriptIconList  (procedure)
+  Parameters:
+    const AName: String - the list's name, as printed
+    AList: TCustomImageList - the list the controls use
+    ALight: TCustomImageList - its light set
+    ADark: TCustomImageList - its dark set
+  Notes:
+    Prints ICONLIST <name> count= lt= dk= holds=lt|dk|? differ=<0|1>: which set the list holds now, by the sum of the colours of its pictures.
+  =========================================================================== }
+procedure ScriptIconList(const AName: String; AList, ALight, ADark: TCustomImageList);
+var
+  S, L, D: Int64;
+  Holds: String;
+begin
+  S := frmSharedControls.ListSum(AList);
+  L := frmSharedControls.ListSum(ALight);
+  D := frmSharedControls.ListSum(ADark);
+  if (AList.Count = ALight.Count) and (S = L) and (S <> D) then
+    Holds := 'lt'
+  else if (AList.Count = ADark.Count) and (S = D) and (S <> L) then
+    Holds := 'dk'
+  else
+    Holds := '?';
+  WriteLn('ICONLIST ', AName, ' count=', AList.Count, ' lt=', ALight.Count, ' dk=', ADark.Count, ' holds=', Holds, ' differ=', Ord(L <> D));
+end;
+
+{ ===========================================================================
   ScriptMenu  (procedure)
   Parameters:
     AItem: TMenuItem
@@ -1521,7 +2348,7 @@ begin
   else
     Head := APath;
   for i := 0 to AItem.Count - 1 do
-    if SameText(AItem[i].Caption, Head) then
+    if AItem[i].Visible and SameText(AItem[i].Caption, Head) then
     begin
       if p > 0 then
         Result := ScriptMenuClick(AItem[i], Copy(APath, p + 1, MaxInt))
@@ -1546,6 +2373,27 @@ end;
   =========================================================================== }
 procedure RunScript(Form: TfrmMain; const FileName: String);
 var
+  CtlFound: TControl;
+  EnclList: TEnclosureInfoArray;
+  EnclInfo: TEnclosureInfo;
+  EnclOK: Boolean;
+  EnclTxt, EnclS: String;
+  EnclClient: TComponent;
+  EnclAction: TBasicAction;
+  EnclCh: Char;
+  EnclK: Integer;
+  EnclPt: TDPoint;
+  Cov: TDrawEnclCover;
+  SubP: TDrawSubpanel;
+  Rail: TDrawDinRail;
+  SubNo: Boolean;
+  SubDlg: TfrmEnclPick;
+  TbDlg: TfrmTermBlocks;
+  EnclTxt2: String;
+  Strip: TDrawTermStrip;
+  SubSc: Double;
+  EnclI: Integer;
+  EnclMs: TEnclMeasureArray;
   Lines, T, Lines2, ListAny: TStringList;
   WireN: Integer;
   Fr: TFrame;
@@ -1553,6 +2401,8 @@ var
   PeEd: TfrPartsEditor;
   PeArgs: TStringList;
   PeDlg: TfrmPartEdit;
+  PeDoc: TDocument;
+  ScW, ScH, ScM: Double;
   PeCls, PeId: Int64;
   PeRest: String;
   i, k: Integer;
@@ -1562,6 +2412,11 @@ var
   PL: TPartsLibrary;
   Pi: Integer;
   PSteps: array of String;
+  StBmp: TBitmap;
+  StErr: String;
+  StI, StN, StJ: Integer;
+  StBool: Boolean;
+  PL0: TPartsLibrary;
   Cmd, S: String;
   Lad: TDrawLadder;
   Rg: TDrawRungGrid;
@@ -1569,6 +2424,7 @@ var
   RgR: TDRect;
   P, Fp, Fq: TPoint;
   Before, After: TDPoint;
+  GBox: TDRect;
   F: TfrmNewDoc;
   LF: TLadderForm;
   O: TDrawingObject;
@@ -1580,11 +2436,37 @@ var
   Kc: Word;
   FTCombo: TFontNameCombo;
   KMsg: TLMKey;
+  KeyItem: TMenuItem;
+  KeyCode: TShortCut;
   FS: TFileStream;
   Txt, Txt2, Txt3: String;
+  Lib: TPartsLibrary;
+  SR: TStarterResult;
+  PrgF: TfrmProgress;
+  PrgLine: String;
+  Pt0, Pt1: TPoint;
+  DxfD: TDxfDrawing;
+  DxfOpt: TDxfImportOptions;
+  DxfW, DxfH: Double;
+  DxfXml: String;
+  DxfPv: TSymbolPreview;
+  OlI: TOutlineInfo;
+  OlT: TOutlineTerminal;
+  DxfSl: TStringList;
+  PrgK: Integer;
+  PrgT: QWord;
+  NSL: TStringList;
   RI: TRungInfo;
   RPi: Integer;
   DF: TfrmDetails;
+  BL: TBlockLayout;
+  BE: TfrmDetailsBlockEditor;
+  CK: TCustomFieldKind;
+  CF: TCustomFields;
+  MP, MP2: TPoint;
+  SS: TShiftState;
+  Handled: Boolean;
+  WheelDir: Integer;
   ApplyAll: Boolean;
   PF: TfrmPageSetup;
   Err, FrameValue, Arg: String;
@@ -1611,7 +2493,9 @@ var
   FitOk: Boolean;
   Src, Dst: TFileStream;
   OptOk: Boolean;
-  OptI: Integer;
+  OptI, OptPts: Integer;
+  OptFace: String;
+  OptB, OptIt: Boolean;
   GmJ: Integer;
   GmS: String;
   FontB, FontI: Boolean;
@@ -1628,7 +2512,7 @@ var
   LibF: TfrmLibraries;
   NdF: TfrmNewDoc;
   LibList: TStringList;
-  SavedSettings: TProgramSettings;
+  SavedSettings: TAppSettings;
   ErcF: TfrmErcOptions;
   AnnoOpts: TStringList;
   BomOk: Boolean;
@@ -1637,6 +2521,10 @@ var
   ColId: Integer;
   ColV: Int64;
   CqOk: Boolean;
+  IntIssues: TIntegrityIssueArray;
+  MgR: TMergeResult;
+  MgMsg: String;
+  IntDlg: TfrmIntegrity;
   FSize: TDSize;
   SnapP: TDPoint;
   Total, Hits: Integer;
@@ -1708,11 +2596,11 @@ begin
           begin
             { libraries <name>=<value> ... : Library > Libraries... worked step by step as a person would: select=<name> (click a library), add=<file>|<file> (the files the
               Add dialog returns), new=<file> (the name the New dialog returns), remove=1, cleanup=1, inuse=<file>|<file> (these libraries count as being edited; empty for none)
-              and ok=1 (close). Prints LIBRARIES start ... (what the dialog shows first) and after each step LIBRARIES <step> ... <list, selection, buttons> status=<first status panel> }
+              shot=<file> (a picture of the dialog), the parts list: pselect=<name>, padd=<file>, pnew=<file>, premove=1, prename=<name>, pedit=1, and ok=1 (close). Prints LIBRARIES start ... (what the dialog shows first) and after each step LIBRARIES <step> ... <list, selection, buttons> status=<first status panel> }
             LibF := Form.BeginLibraries;
             LibList := TStringList.Create;
             try
-              WriteLn('LIBRARIES start caption=', LibF.Caption, ' ', LibrariesState(LibF), ' hint_edit=', LibF.btnEdit.Hint <> '', ' ok=', LibF.btnOK.Caption, ' cancel=',
+              WriteLn('LIBRARIES start caption=', LibF.Caption, ' ', LibrariesState(LibF), ' hint_edit=', LibF.btnPartsEdit.Hint <> '', ' ok=', LibF.btnOK.Caption, ' cancel=',
                 Ord(LibF.btnCancel.Visible));
               for OptI := 1 to T.Count - 1 do
               begin
@@ -1735,6 +2623,31 @@ begin
                   LibF.RemoveSelected
                 else if OptKey = 'cleanup' then
                   LibF.CleanupSelected
+                else if OptKey = 'shot' then
+                begin
+                  LibF.Show;
+                  Settle;
+                  SaveForm(LibF, OptVal);
+                end
+                else if OptKey = 'rename' then
+                  WriteLn('LIBRARIES rename done=', Ord(LibF.RenameSelected(OptVal)))
+                else if OptKey = 'pselect' then
+                  WriteLn('LIBRARIES pselect found=', Ord(LibF.SelectPartsByName(OptVal)))
+                else if OptKey = 'padd' then
+                  WriteLn('LIBRARIES padd done=', Ord(LibF.AddPartsFile(OptVal)))
+                else if OptKey = 'pmissing' then
+                  LibF.CreateMissing := StrToIntDef(OptVal, -1)
+                else if OptKey = 'pnew' then
+                  WriteLn('LIBRARIES pnew made=', Ord(LibF.NewPartsLibrary(OptVal)))
+                else if OptKey = 'premove' then
+                  LibF.RemoveSelectedParts
+                else if OptKey = 'prename' then
+                  WriteLn('LIBRARIES prename done=', Ord(LibF.RenameSelectedParts(OptVal)))
+                else if OptKey = 'pedit' then
+                begin
+                  LibF.PartsEditClick(nil);
+                  WriteLn('LIBRARIES pedit result=', LibF.ModalResult, ' docs=', Form.DocumentCount);
+                end
                 else if OptKey = 'inuse' then
                 begin
                   FreeAndNil(Form.TestLibInUse);
@@ -1766,17 +2679,62 @@ begin
           WriteLn('LIBRESTORE ', Form.RestoreLibraries);
           Settle;
         end
+        else if Cmd = 'apptheme' then
+          begin
+            { apptheme dark|light : TfrmMain.ApplyTheme (the menu's caption, the ribbon, then every open TfrmBase form's SetTheme); APPTHEME forms=<how many
+              open forms are TfrmBase> dark=<how many of them have the dark theme> left=<colour of the library panel> caption=<the Theme menu item> }
+            Form.ApplyTheme(SameText(T[1], 'dark'));
+            if SameText(T[1], 'dark') then
+              AppSettings.Theme := themeDark        { (as DoTheme keeps it; not saved) }
+            else
+              AppSettings.Theme := themeLight;
+            k := 0;
+            OptI := 0;
+            for EnclK := 0 to Screen.FormCount - 1 do
+              if Screen.Forms[EnclK] is TfrmBase then
+              begin
+                Inc(k);
+                if TfrmBase(Screen.Forms[EnclK]).Theme = themeDark then
+                  Inc(OptI);
+              end;
+            WriteLn('APPTHEME forms=', k, ' dark=', OptI, ' left=', IntToHex(Form.pnlLeft.Color, 8), ' caption=', StringReplace(Form.mTheme.Caption, ' ', '_', [rfReplaceAll]),
+              ' icons=', Ord(frmSharedControls.IconsDark), ' pic=', frmSharedControls.IconSum(44));      { (icons: the button pictures are the dark set; pic: picture 44 of them, one that differs between the sets) }
+          end
+        else if Cmd = 'iconlists' then
+          begin
+            { iconlists : for each list SetIconTheme fills, ICONLIST <name> count=<pictures> lt=<count of its light list> dk=<of its dark one> holds=lt|dk|? (which set
+              its pictures are, by the sum of their colours) differ=<0|1> (the light and the dark set are not the same pictures) }
+            with frmSharedControls do
+            begin
+              ScriptIconList('ilSpeedBtn', ilSpeedBtn, ilSpeedBtnLt, ilSpeedBtnDk);
+              ScriptIconList('ilPowerGlyph', ilPowerGlyph, ilPowerGlyphLt, ilPowerGlyphDk);
+              ScriptIconList('ilFontGlyphs', ilFontGlyphs, ilFontGlyphsLt, ilFontGlyphsDk);
+              ScriptIconList('ilListBoxImages', ilListBoxImages, ilListBoxImagesLt, ilListBoxImagesDk);
+              ScriptIconList('ilFillStyles', ilFillStyles, ilFillStylesLt, ilFillStylesDk);
+            end;
+          end
+        else if Cmd = 'settheme' then
+          begin
+            { settheme dark|light : TfrmBase.SetTheme on the main window; SETTHEME left=<colour of the library panel> edit=<colour of the parts filter box>
+              button=<colour of the Recent... button> (hex, $ = clDefault) }
+            if SameText(T[1], 'dark') then
+              TfrmBase(Form).SetTheme(themeDark)
+            else
+              TfrmBase(Form).SetTheme(themeLight);
+            WriteLn('SETTHEME left=', IntToHex(Form.pnlLeft.Color, 8), ' edit=', IntToHex(Form.frameLibraryPanel.edPartsFilter.Color, 8), ' button=',
+              IntToHex(Form.frameLibraryPanel.btnPartsRecent.Color, 8));
+          end
         else if Cmd = 'libregistry' then
           begin
             { the libraries as the registry holds them now (read afresh, the settings in memory left as they are): LIBREGISTRY <n> <file> ... and LIBREGISTRY done }
-            SavedSettings := ProgramSettings;
+            SavedSettings := TAppSettings.Create;
             try
-              LoadSettings;
+              SavedSettings.Load;
               for k := 0 to LIBRARY_MAX - 1 do
-                if ProgramSettings.LibraryFiles[k] <> '' then
-                  WriteLn('LIBREGISTRY ', k + 1, ' ', ProgramSettings.LibraryFiles[k]);
+                if SavedSettings.LibraryFiles[k] <> '' then
+                  WriteLn('LIBREGISTRY ', k + 1, ' ', SavedSettings.LibraryFiles[k]);
             finally
-              ProgramSettings := SavedSettings;
+              SavedSettings.Free;
             end;
             WriteLn('LIBREGISTRY done');
           end
@@ -1784,8 +2742,8 @@ begin
           begin
             { the libraries in the settings, in order }
             for k := 0 to LIBRARY_MAX - 1 do
-              if ProgramSettings.LibraryFiles[k] <> '' then
-                WriteLn('LIBSETTING ', k + 1, ' ', ProgramSettings.LibraryFiles[k]);
+              if AppSettings.LibraryFiles[k] <> '' then
+                WriteLn('LIBSETTING ', k + 1, ' ', AppSettings.LibraryFiles[k]);
             WriteLn('LIBSETTINGS done');
           end
         else if Cmd = 'libfilter' then
@@ -1815,6 +2773,12 @@ begin
             WriteLn('LIBXML ', T[1], ' ok=', Ord(OptOk), ' msg=[', StringReplace(OptKey, LineEnding, ' / ', [rfReplaceAll]), ']');
             Settle;
           end
+        else if Cmd = 'tableexport' then
+          begin
+            { tableexport <file> : writes a test table (two sheets, awkward text, numbers, a bold heading, column widths) with the writer the file's extension names (.csv .xlsx .ods):
+              TABLEEXPORT ok <bytes> or TABLEEXPORT error <message> }
+            TableExportDemo(T[1]);
+          end
         else if Cmd = 'ctxmenu' then
           begin
             { ctxmenu <x mm> <y mm> : right click at a point of the sheet: the object there is chosen, and the menu that would open is listed:
@@ -1823,6 +2787,75 @@ begin
             Form.View.ContextSelectAt(Before);
             ScriptMenu(Form.BuildContextMenu(Before).Items, 0);
             WriteLn('CTX done sel=', Form.View.SelectedCount);
+          end
+        else if Cmd = 'editctx' then
+          begin
+            { editctx : the right click commands copied to the top of the Edit menu for the chosen objects: EDITCTX <caption> for each item above Undo, then EDITCTX sep=<0|1> count=<n> }
+            k := 0;
+            while (k < Form.mEdit.Count) and (Form.mEdit[k] <> Form.mEditCtxSep) do
+            begin
+              WriteLn('EDITCTX ', Form.mEdit[k].Caption);
+              Inc(k);
+            end;
+            WriteLn('EDITCTX sep=', Ord(Form.mEditCtxSep.Visible), ' count=', k);
+          end
+        else if Cmd = 'editctxclick' then
+          begin
+            { editctxclick <caption> : does one of those Edit menu commands (_ for a space) }
+            OptKey := StringReplace(T[1], '_', ' ', [rfReplaceAll]);
+            WriteLn('EDITCTXCLICK ', T[1], ' ok=', Ord(ScriptMenuClick(Form.mEdit, OptKey)));
+            Settle;
+          end
+        else if Cmd = 'viewopt' then
+          begin
+            { viewopt textalign|posbars on|off : View > Show Text Alignment / Show Position Bars }
+            if SameText(T[1], 'textalign') and (ViewShowTextAlignment <> SameText(T[2], 'on')) then
+              Form.DoShowTextAlignment(nil)
+            else if SameText(T[1], 'posbars') and (ViewShowPositionBars <> SameText(T[2], 'on')) then
+              Form.DoShowPositionBars(nil)
+            else if SameText(T[1], 'mousebars') and (ViewShowMouseBars <> SameText(T[2], 'on')) then
+              Form.DoShowMouseBars(nil);
+            WriteLn('VIEWOPT textalign=', Ord(ViewShowTextAlignment), ' posbars=', Ord(ViewShowPositionBars), ' mousebars=', Ord(ViewShowMouseBars));
+          end
+        else if Cmd = 'measure' then
+          begin
+            { measure shift on|off | setscale <actual mm> | reset | info : the Measure A-B ruler. shift: counts Shift as held while it is drawn; setscale: starts Set Scale, and the next
+              ruler drawn is taken to be <actual mm> long (instead of the dialog); reset: Reset Scale; info: MEASURE scale=<n> (this sheet's) and the last ruler's text }
+            S := LowerCase(T[1]);
+            if S = 'shift' then
+              Form.View.TestShift := SameText(T[2], 'on')
+            else if S = 'setscale' then
+            begin
+              MeasureTestActualMm := Num(T[2]);
+              Form.DoMeasureSetScale(nil);
+            end
+            else if S = 'reset' then
+              Form.DoMeasureResetScale(nil)
+            else if S = 'popup' then
+            begin
+              Form.MeasureScalePopup(nil);
+              WriteLn('MEASUREMENU ', Form.miMeasureScaleInfo.Caption, ' | set=', Ord(Form.miMeasureSetScale.Enabled), ' reset=', Ord(Form.miMeasureResetScale.Enabled));
+            end;
+            if S = 'text' then
+              for k := Form.View.Sheet.Drawing.Count - 1 downto 0 do
+                if Form.View.Sheet.Drawing[k] is TDrawMeasure then
+                begin
+                  WriteLn('MEASURETEXT ', TDrawMeasure(Form.View.Sheet.Drawing[k]).DisplayText);
+                  with TDrawMeasure(Form.View.Sheet.Drawing[k]) do
+                    WriteLn('MEASURETEXTPOS shown=', Ord(TextShown), ' cx=', FormatFloat('0.###', TextC.x / 5), ' cy=', FormatFloat('0.###', TextC.y / 5),
+                            ' offx=', FormatFloat('0.###', TextOff.x / 5), ' offy=', FormatFloat('0.###', TextOff.y / 5));
+                  Break;
+                end;
+            if Form.View.Sheet <> nil then
+              WriteLn('MEASURE scale=', FormatFloat('0.#####', Form.View.Sheet.Options.MeasureScale), ' tool=', Ord(Form.View.Tool = vtMeasure), ' ab=', Ord(Form.sbDrawMeasureRulerAB.Checked));
+          end
+        else if Cmd = 'grp' then
+          begin
+            { grp : Resize All state: GRP on=<0|1> left top right bottom (mm) }
+            if Form.View.GroupBounds(GBox) then
+              WriteLn('GRP on=', Ord(Form.View.GroupResizing), ' ', FormatFloat('0.###', GBox.Left / 5), ' ', FormatFloat('0.###', GBox.Top / 5), ' ', FormatFloat('0.###', GBox.Right / 5), ' ', FormatFloat('0.###', GBox.Bottom / 5))
+            else
+              WriteLn('GRP on=', Ord(Form.View.GroupResizing), ' none');
           end
         else if Cmd = 'ctxclick' then
           begin
@@ -1859,12 +2892,59 @@ begin
                 PeArgs.Text := StringReplace(PeRest, '|', LineEnding, [rfReplaceAll]);
                 while PeArgs.Count < 12 do
                   PeArgs.Add('');
-                if S = 'rows' then
+                if S = 'enclclasses' then
+                begin
+                  { pe enclclasses : Enclosure Classes; PE enclclasses added=<0|1> classes=<the class names, |> }
+                  PeEd.Quiet := True;
+                  k := Ord(PeEd.CmdEnclosureClasses);
+                  PeRest := '';
+                  for OptI := 0 to PeEd.Lib.ClassCount - 1 do
+                    PeRest := PeRest + '|' + PeEd.Lib.Classes[OptI].Name;
+                  WriteLn('PE enclclasses added=', k, ' classes=', Copy(PeRest, 2, MaxInt));
+                end
+                else if S = 'rows' then
                 begin
                   for k := 0 to PeEd.Lib.PartCount - 1 do
                     with PeEd.Lib.Parts[k] do
                       WriteLn('PEROW ', k, '|', Name, '|', ClassName, '|', RefPrefix, '|', Status, '|', Revision, '|', Modified, '|', Description);
                   WriteLn('PEINFO ', PeEd.Lib.LibraryName, '|', PeEd.Lib.LibraryDescription, '|', PeEd.Lib.LibraryAuthor);
+                end
+                else if S = 'merge' then
+                begin
+                  { pe merge <file>|preview|yes|no : B13, Parts > Merge Parts File... without windows (answer yes or no to the question; "preview" only works out the counts); prints PEMERGE <result>
+                    and, for preview, PEMERGE parts=.. products=.. classes=.. kinds=.. fields=.. same=<parts>/<products> terminals=.. conflicts=<n>, then CONFLICT <area>|<item>|<reason> each }
+                  if (PeArgs.Count > 1) and (LowerCase(PeArgs[1]) = 'preview') then
+                  begin
+                    if PeEd.MergeFile(PeArgs[0], False, MgR, MgMsg) then
+                    begin
+                      WriteLn('PEMERGE parts=', MgR.PartsAdded, ' products=', MgR.ProductsAdded, ' classes=', MgR.ClassesAdded, ' kinds=', MgR.KindsAdded, ' fields=', MgR.FieldsAdded, ' same=',
+                        MgR.PartsSame, '/', MgR.ProductsSame, ' terminals=', MgR.TerminalsSkipped, ' conflicts=', Length(MgR.Conflicts));
+                      for k := 0 to High(MgR.Conflicts) do
+                        WriteLn('CONFLICT ', MgR.Conflicts[k].Area, '|', MgR.Conflicts[k].Item, '|', MgR.Conflicts[k].Reason);
+                    end
+                    else
+                      WriteLn('PEMERGE error ', MgMsg);
+                  end
+                  else
+                  begin
+                    if PeArgs.Count > 1 then
+                      WriteLn('PEMERGE ', Form.MergePartsFile(PeArgs[0], LowerCase(PeArgs[1])))
+                    else
+                      WriteLn('PEMERGE ', Form.MergePartsFile(PeArgs[0], 'yes'));
+                    Form.UpdateRibbonStateForScript;
+                  end;
+                end
+                else if (S = 'undo') or (S = 'redo') then
+                begin
+                  { pe undo | pe redo | pe undo info : B11, Edit > Undo / Redo of the library tab; prints PEUNDO undo=<0|1>:<name> redo=<0|1>:<name> problem=<text> (after the call too) }
+                  if PeEd.Lib <> nil then
+                  begin
+                    if (S = 'undo') and (PeArgs[0] <> 'info') then PeEd.CmdUndo
+                    else if (S = 'redo') and (PeArgs[0] <> 'info') then PeEd.CmdRedo;
+                    Form.UpdateRibbonStateForScript;
+                    WriteLn('PEUNDO undo=', Ord(PeEd.Lib.CanUndo), ':', PeEd.Lib.UndoName, ' redo=', Ord(PeEd.Lib.CanRedo), ':', PeEd.Lib.RedoName, ' problem=', PeEd.Lib.UndoProblem,
+                      ' buttons=', Ord(Form.sbHomeEditUndo.Enabled), Ord(Form.sbHomeEditRedo.Enabled), ' hint=', Form.sbHomeEditUndo.Hint);
+                  end;
                 end
                 else if S = 'menu' then
                 begin
@@ -1897,6 +2977,34 @@ begin
                   PeValCommand(Form, PeEd, PeArgs)
                 else if S = 'sym' then
                   PeSymCommand(Form, PeEd, PeArgs)
+                else if (S = 'fp') and ((LowerCase(PeArgs[0]) = 'new') or (LowerCase(PeArgs[0]) = 'edit')) then
+                begin
+                  { pe fp new <name> / pe fp edit : New... (without the name question) and Edit of the Footprint page: the footprint opened in the symbol editor }
+                  try
+                    if LowerCase(PeArgs[0]) = 'new' then
+                      PeDoc := Form.StartFootprintDoc(PeEd, PeEd.FpProductID, 0, PeArgs[1])
+                    else if PeEd.SelectedFootprintID <> 0 then
+                      PeDoc := Form.StartFootprintDoc(PeEd, PeEd.FpProductID, PeEd.SelectedFootprintID, PeEd.FootprintRowAt(PeEd.SelectedFootprintRow).Name)
+                    else
+                      PeDoc := nil;
+                  except
+                    on E: Exception do
+                    begin
+                      WriteLn('PE fp ', PeArgs[0], ' error ', E.Message);
+                      PeDoc := nil;
+                    end;
+                  end;
+                  Settle;
+                  if PeDoc <> nil then
+                    WriteLn('PE fp ', LowerCase(PeArgs[0]), ' ok source=', PeDoc.Symbol.SourceID, ' objects=', Form.View.Sheet.Drawing.Count, ' docs=', Form.DocumentCount,
+                      ' new=', Ord(PeEd.btnFpNew.Enabled), ' edit=', Ord(PeEd.btnFpEdit.Enabled))
+                  else
+                    WriteLn('PE fp ', LowerCase(PeArgs[0]), ' error nothing opened');
+                end
+                else if S = 'fp' then
+                  PeFpCommand(PeEd, PeArgs)
+                else if S = 'md' then
+                  PeMdCommand(PeEd, PeArgs)
                 else if S = 'select' then
                 begin
                   PeEd.lvParts.Selected := nil;
@@ -2001,7 +3109,7 @@ begin
                       S := S + '|';
                     with PopM.Items[k] do
                       S := S + StringReplace(Caption, ' ', '_', [rfReplaceAll]) + ':' + IntToStr(Tag) + ':' + IntToStr(Ord(RadioItem)) + ':' + IntToStr(Ord(Checked)) + ':' +
-                        IntToStr(Ord(Visible)) + ':' + IntToStr(Ord(Enabled)) + ':' + IntToStr(Ord(Assigned(OnClick) or (Caption = '-')));
+                        IntToStr(Ord(Visible)) + ':' + IntToStr(Ord(Enabled)) + ':' + IntToStr(Ord(Assigned(OnClick) or (Action <> nil) or (Caption = '-')));
                   end;
                 WriteLn('POPUP ', T[1], ' ', S);
               end;
@@ -2016,9 +3124,9 @@ begin
             for k := 0 to Form.pmSheetTabs.Items.Count - 1 do
               OptKey := OptKey + Form.pmSheetTabs.Items[k].Caption + ':' + IntToStr(Ord(Form.pmSheetTabs.Items[k].Enabled)) + '|';
             WriteLn('TABMENU current=', Form.View.SheetIndex, ' items=', OptKey, ' wired=',
-              Ord(Form.pmTabInsert.OnClick = @Form.DoInsertSheet), Ord(Form.pmTabDelete.OnClick = @Form.DoRemoveSheet), Ord(Form.pmTabRename.OnClick = @Form.DoRenameSheet),
-              Ord(Form.pmTabMoveLeft.OnClick = @Form.DoMoveSheetLeft), Ord(Form.pmTabMoveRight.OnClick = @Form.DoMoveSheetRight),
-              Ord(Form.pmTabHier.OnClick = @Form.DoAddHierarchicalSymbol), ' popup=', Ord(Form.tcSheetTabs.PopupMenu = Form.pmSheetTabs));
+              Ord(HasCommand(Form.pmTabInsert, @Form.DoInsertSheet)), Ord(HasCommand(Form.pmTabDelete, @Form.DoRemoveSheet)), Ord(HasCommand(Form.pmTabRename, @Form.DoRenameSheet)),
+              Ord(HasCommand(Form.pmTabMoveLeft, @Form.DoMoveSheetLeft)), Ord(HasCommand(Form.pmTabMoveRight, @Form.DoMoveSheetRight)),
+              Ord(HasCommand(Form.pmTabHier, @Form.DoAddHierarchicalSymbol)), ' popup=', Ord(Form.tcSheetTabs.PopupMenu = Form.pmSheetTabs));
           end
         else if Cmd = 'tabclick' then
           begin
@@ -2097,6 +3205,12 @@ begin
                 SymOk := Form.OpenSymbolDoc(StrToInt(Copy(OptVal, 1, Pos(':', OptVal) - 1)), StrToInt(Copy(OptVal, Pos(':', OptVal) + 1, MaxInt))) <> nil
               else if OptKey = 'store' then
                 SymOk := Form.StoreSymbolDoc(Form.CurrentDocument, SymMsg)
+              else if OptKey = 'storemenu' then
+              begin
+                { Library > Store in library as the menu does it (a dialog shown here would stop the script) }
+                Form.DoStoreSymbol(nil);
+                SymMsg := Form.sbMainBar.Panels[0].Text;
+              end
               else if OptKey = 'delete' then
                 SymOk := Form.DeleteLibrarySymbol(StrToInt(Copy(OptVal, 1, Pos(':', OptVal) - 1)), StrToInt(Copy(OptVal, Pos(':', OptVal) + 1, MaxInt)), SymMsg)
               else if OptKey = 'dup' then
@@ -2476,6 +3590,16 @@ begin
             end;
             WriteLn('SEL ', Form.View.SelectedCount, ' [', S, ']');
           end
+        else if Cmd = 'fpu' then
+          begin
+            { fpu strict|lax : strict lets the floating point exceptions (invalid operation, division by zero, overflow) be raised as Windows does by default; lax masks them, as the
+              Linux widget set does. For finding a calculation on a NaN, which only strict stops at }
+            if LowerCase(T[1]) = 'strict' then
+              SetExceptionMask([exDenormalized, exUnderflow, exPrecision])
+            else
+              SetExceptionMask([exInvalidOp, exDenormalized, exZeroDivide, exOverflow, exUnderflow, exPrecision]);
+            WriteLn('FPU ', LowerCase(T[1]));
+          end
         else if Cmd = 'metrics' then
           begin
             { metrics real|table : what the sheets made from now on measure text with (the real fonts, or the table of Arial widths, which is the default in scripts) }
@@ -2509,6 +3633,117 @@ begin
           Settle;
           WriteLn('SELECTALIKE ', Form.View.SelectedCount);
         end
+        else if Cmd = 'table' then
+          begin
+            { table new : Insert > Insert Table (the table floats; a mouse click places it)
+              table cell <row> <col> <text...> : types the text into a cell of the table editor (row 0 holds the titles)
+              table row ins|del <n> / table col ins|del <n> / table titles on|off / table grid solid|dashed|hidden
+              table info : TABLE editor=<0|1> cols= rows= titles= grid= auto= w= h= (mm) font=<n>, then TABLECELL r c text for each cell }
+            if SameText(T[1], 'new') then
+              Form.DoInsertTable(nil)
+            else if Form.TableForm <> nil then
+              with Form.TableForm do
+              begin
+                if SameText(T[1], 'cell') then
+                  begin
+                    S := '';
+                    for k := 4 to T.Count - 1 do
+                      S := S + IfThen(k > 4, ' ', '') + T[k];
+                    EditCell(Round(Num(T[2])), Round(Num(T[3])), S);
+                    FinishEdit;
+                  end
+                else if SameText(T[1], 'row') then
+                  begin
+                    if SameText(T[2], 'ins') then DoInsertRow(Round(Num(T[3]))) else DoDeleteRow(Round(Num(T[3])));
+                  end
+                else if SameText(T[1], 'col') then
+                  begin
+                    if SameText(T[2], 'ins') then DoInsertColumn(Round(Num(T[3]))) else DoDeleteColumn(Round(Num(T[3])));
+                  end
+                else if SameText(T[1], 'titles') then
+                  DoShowTitles(SameText(T[2], 'on'))
+                else if SameText(T[1], 'sources') then
+                  begin
+                    for k := 0 to High(Sources) do
+                      WriteLn('TABLESOURCE ', k, ' ', Sources[k].Caption);
+                  end
+                else if SameText(T[1], 'link') then
+                  begin
+                    { table link <row> <col> <number in the list, or the start of its caption...> }
+                    S := '';
+                    for k := 4 to T.Count - 1 do
+                      S := S + IfThen(k > 4, ' ', '') + T[k];
+                    for k := 0 to High(Sources) do
+                      if (S = IntToStr(k)) or ((Length(S) > 0) and (not (S[1] in ['0'..'9'])) and (Pos(LowerCase(StringReplace(S, '"', '', [rfReplaceAll])), LowerCase(StringReplace(Sources[k].Caption, '"', '', [rfReplaceAll]))) = 1)) then
+                      begin
+                        DoLinkCell(Round(Num(T[2])), Round(Num(T[3])), Sources[k]);
+                        Break;
+                      end;
+                  end
+                else if SameText(T[1], 'unlink') then
+                  DoUnlinkCell(Round(Num(T[2])), Round(Num(T[3])))
+                else if SameText(T[1], 'close') then
+                  Close
+                else if SameText(T[1], 'closequery') then
+                  begin
+                    { the start of closing the program: while the question about the designs is open the editor must not come up }
+                    Form.CloseQueryForScript;
+                    Form.UpdateTableEditor;
+                    Form.ViewSelection(nil);
+                  end
+                else if SameText(T[1], 'pickauto') then
+                  TablePickAuto := Round(Num(T[2]))
+                else if SameText(T[1], 'arrow') then
+                  begin
+                    { table arrow <row> <col> [editor]: the press and release on the arrow of that cell (with 'editor' the grid has opened its cell editor by the release) }
+                    sgTable.Row := Round(Num(T[2]));
+                    sgTable.Col := Round(Num(T[3]));
+                    k := sgTable.CellRect(sgTable.Col, sgTable.Row).Right - 4;
+                    sgTableMouseDown(nil, mbLeft, [], k, sgTable.CellRect(sgTable.Col, sgTable.Row).Top + 4);
+                    if (T.Count > 4) then
+                      sgTable.EditorMode := True;
+                    sgTableMouseUp(nil, mbLeft, [], k, sgTable.CellRect(sgTable.Col, sgTable.Row).Top + 4);
+                    Settle;
+                    WriteLn('TABLEPICK ', TablePickShown, ' ', TablePickX, ' ', TablePickY, ' ',
+                      ClientToScreen(Point(0, 0)).x + sgTable.ClientToParent(Point(sgTable.CellRect(sgTable.Col, sgTable.Row).Left, sgTable.CellRect(sgTable.Col, sgTable.Row).Bottom)).x, ' ',
+                      ClientToScreen(Point(0, 0)).y + sgTable.ClientToParent(Point(sgTable.CellRect(sgTable.Col, sgTable.Row).Left, sgTable.CellRect(sgTable.Col, sgTable.Row).Bottom)).y);
+                  end
+                else if SameText(T[1], 'bounds') then
+                  begin
+                    { table bounds l t w h: the editor window is hidden, given that place, shown again (it is moved back on screen) }
+                    Form.UpdateTableEditor;
+                    Hide;
+                    SetBounds(Round(Num(T[2])), Round(Num(T[3])), Round(Num(T[4])), Round(Num(T[5])));
+                    Show;
+                    WriteLn('TABLEBOUNDS ', Left, ' ', Top, ' ', Width, ' ', Height);
+                  end
+                else if SameText(T[1], 'ontop') then
+                  DoAlwaysOnTop(SameText(T[2], 'on'))
+                else if SameText(T[1], 'grid') then
+                  DoGridStyle(IfThen(SameText(T[2], 'dashed'), 1, IfThen(SameText(T[2], 'hidden'), 2, 0)));
+              end;
+            Settle;
+            if SameText(T[1], 'info') then
+              begin
+                Form.UpdateTableEditor;
+                if (Form.TableForm <> nil) and (Form.TableForm.Table <> nil) then
+                  with Form.TableForm.Table do
+                  begin
+                    WriteLn('TABLE editor=', Ord(Form.TableForm.Visible), ' system=', Ord(Form.TableForm.FormStyle = fsSystemStayOnTop), ' ontop=', Ord((Form.TableForm.PopupParent = Form) and (Form.TableForm.PopupMode = pmExplicit) and not (Form.TableForm.FormStyle in [fsStayOnTop, fsSystemStayOnTop])), ' cols=', Cols, ' rows=', Rows, ' titles=', ShowTitles, ' grid=', GridStyle,
+                            ' auto=', Ord(AutoSize), ' w=', FormatFloat('0.##', Abs(PointB.x - PointA.x) / 5), ' h=', FormatFloat('0.##', Abs(PointB.y - PointA.y) / 5), ' font=', FontStyle,
+                            ' pasting=', Ord(Form.View.Pasting));
+                    for k := 0 to Rows - 1 do
+                      for m := 0 to Cols - 1 do
+                      begin
+                        WriteLn('TABLECELL ', k, ' ', m, ' ', Cells[k][m]);
+                        if IsLinked(k, m) then
+                          WriteLn('TABLELINK ', k, ' ', m, ' ', LinkAt(k, m).ObjId, ' ', LinkAt(k, m).Field);
+                      end;
+                  end
+                else
+                  WriteLn('TABLE editor=', Ord((Form.TableForm <> nil) and Form.TableForm.Visible), ' none');
+              end;
+          end
         else if Cmd = 'selectall' then begin
           Form.View.SelectAll;
           Settle;
@@ -2570,7 +3805,7 @@ begin
           end
         else if Cmd = 'arrowkey' then
           begin
-            { arrowkey left|right|up|down : the key pressed on the sheet; prints ARROWKEY <name> moved=<0|1> }
+            { arrowkey left|right|up|down [shift] : the key pressed on the sheet (with Shift the grid is ignored); prints ARROWKEY <name> moved=<0|1> }
             Kc := 0;
             if T[1] = 'left' then
               Kc := VK_LEFT else if T[1] = 'right' then
@@ -2578,12 +3813,69 @@ begin
             else if T[1] = 'up' then
               Kc := VK_UP else if T[1] = 'down' then
               Kc := VK_DOWN;
-            Form.View.ArrowKey(Kc, []);
+            if (T.Count >= 3) and (T[2] = 'shift') then
+              Form.View.ArrowKey(Kc, [ssShift])
+            else
+              Form.View.ArrowKey(Kc, []);
             Settle;
             WriteLn('ARROWKEY ', T[1], ' moved=', Ord(Kc = 0));
           end
+        else if (Cmd = 'shortcut') or (Cmd = 'shortcutinfo') then
+          begin
+            { LCL reads physical modifier keys in IsShortcut. Resolve the supplied
+              combination with the same menu lookup without injecting OS keys. }
+            KeyCode := TextToShortCutRaw(T[1]);
+            if KeyCode = 0 then
+              raise Exception.Create('Invalid shortcut ' + T[1]);
+            KeyItem := Form.mMain.FindItem(KeyCode, fkShortCut);
+            if KeyItem = nil then
+              WriteLn('SHORTCUT ', T[1], ' unbound')
+            else
+            begin
+              WriteLn('SHORTCUT ', T[1], ' item=', KeyItem.Name, ' enabled=', Ord(KeyItem.Enabled),
+                ' action=', Ord((KeyItem.Action is TCustomAction) and
+                  (TCustomAction(KeyItem.Action).ShortCut = KeyCode)));
+              if Cmd = 'shortcut' then
+              begin
+                ShortCutToKey(KeyCode, Kc, SS);
+                Form.FormKeyDown(Form, Kc, SS);
+                if (Kc <> 0) and KeyItem.Enabled then
+                  KeyItem.Click;
+                Form.FormKeyUp(Form, Kc, SS);
+                Settle;
+              end;
+            end;
+          end
+        else if Cmd = 'formkey' then
+          begin
+            { formkey f2 [onsheet] : a key pressed with the focus where it is (on the sheet, say), as the form gets it; prints FORMKEY <key> handled=<0|1> active=<class of the control with the focus> text=<its text> }
+            Kc := 0;
+            if LowerCase(T[1]) = 'f2' then
+              Kc := VK_F2;
+            if (T.Count >= 3) and (T[2] = 'onsheet') and Form.View.CanFocus then
+              Form.View.SetFocus;      { (the sheet has the focus, as after a click on it) }
+            Form.FormKeyDown(Form, Kc, []);
+            Settle;
+            if (Form.ActiveControl is TCustomEdit) then
+              WriteLn('FORMKEY ', T[1], ' handled=', Ord(Kc = 0), ' active=', Form.ActiveControl.ClassName, ' sel=[', TCustomEdit(Form.ActiveControl).SelText, ']')
+            else if Form.ActiveControl <> nil then
+              WriteLn('FORMKEY ', T[1], ' handled=', Ord(Kc = 0), ' active=', Form.ActiveControl.ClassName)
+            else
+              WriteLn('FORMKEY ', T[1], ' handled=', Ord(Kc = 0), ' active=none');
+          end
         else if Cmd = 'zoomfactor' then
           WriteLn('ZOOMFACTOR ', FormatFloat('0.#####', Form.View.Zoom, FmtDot))
+        else if Cmd = 'viewpos' then
+          WriteLn('VIEWPOS zoom=', FormatFloat('0.####', Form.View.Zoom, FmtDot), ' x=', FormatFloat('0.##', Form.View.Origin.x, FmtDot), ' y=', FormatFloat('0.##', Form.View.Origin.y, FmtDot))
+        else if Cmd = 'scrollbars' then
+          begin
+            { scrollbars [h|v <position>] : SCROLLBARS h=<shown>:<min>:<max>:<page>:<position> v=... origin=<x>,<y> zoom=<percent> (design units); with h or v that bar is moved
+              first, as a drag of its thumb would }
+            if T.Count > 2 then
+              Form.MoveScrollBar(LowerCase(T[1]) = 'h', StrToInt(T[2]));
+            Settle;
+            WriteLn('SCROLLBARS ', Form.ScrollBarsText, ' origin=', System.Round(Form.View.Origin.x), ',', System.Round(Form.View.Origin.y), ' zoom=', Form.View.ZoomPercent);
+          end
         else if Cmd = 'zoompercent' then
           WriteLn('ZOOMPERCENT ', Form.View.ZoomPercent)
         else if Cmd = 'save' then
@@ -2647,6 +3939,12 @@ begin
             Form.View.BeginTool(vtNote)
           else if S = 'cloud' then
             Form.View.BeginTool(vtCloud)
+          else if S = 'arrow' then
+            Form.View.BeginTool(vtArrow)
+          else if S = 'distance' then
+            Form.View.BeginTool(vtDistance)
+          else if S = 'dinrail' then
+            Form.View.BeginTool(vtDinRail)
           else if S = 'label' then
             Form.View.BeginTool(vtLabel)
           else if S = 'junction' then
@@ -2692,12 +3990,22 @@ begin
             P := Form.View.DesignToScreen(DPoint(Num(T[2]) * UNITS_PER_MM, Num(T[3]) * UNITS_PER_MM));
             S := LowerCase(T[1]);
             if S = 'down' then
-              Form.View.SimMouse(0, P.x, P.y, [ssLeft], mbLeft)
+              begin
+                { mouse down <x> <y> [alt] }
+                if (T.Count > 4) and (LowerCase(T[4]) = 'alt') then
+                  Form.View.SimMouse(0, P.x, P.y, [ssLeft, ssAlt], mbLeft)
+                else
+                  Form.View.SimMouse(0, P.x, P.y, [ssLeft], mbLeft);
+              end
             else if S = 'move' then
               begin
                 { mouse move <x> <y> [ctrl] : the pointer moves (with the Ctrl key held if asked) }
                 if (T.Count > 4) and (LowerCase(T[4]) = 'ctrl') then
                   Form.View.SimMouse(1, P.x, P.y, [ssCtrl], mbLeft)
+                else if (T.Count > 4) and (LowerCase(T[4]) = 'plain') then
+                  Form.View.SimMouse(1, P.x, P.y, [ssLeft], mbLeft)      { (the button held) }
+                else if (T.Count > 4) and (LowerCase(T[4]) = 'shift') then
+                  Form.View.SimMouse(1, P.x, P.y, [ssLeft, ssShift], mbLeft)
                 else
                   Form.View.SimMouse(1, P.x, P.y, [], mbLeft);
               end
@@ -2718,9 +4026,24 @@ begin
               begin
                 Form.View.SimMouse(0, P.x, P.y, [ssRight], mbRight);
                 Form.View.SimMouse(2, P.x, P.y, [], mbRight);
+              end
+            else if S = 'rpress' then
+              begin
+                { mouse rpress <x> <y> : a right click while the left button is held (a drag goes on) }
+                Form.View.SimMouse(0, P.x, P.y, [ssLeft, ssRight], mbRight);
+                Form.View.SimMouse(2, P.x, P.y, [ssLeft], mbRight);
               end;
             Settle;
           end
+        else if Cmd = 'commandinfo' then
+          WriteLn('COMMANDINFO undo_shared=', Ord((Form.mUndo.Action <> nil) and
+            (Form.mUndo.Action = Form.sbHomeEditUndo.Action) and (Form.mUndo.Action = Form.pmSheetUndo.Action)),
+            ' history=', Ord(Form.sbHomeEditUndo.Enabled), Ord(Form.sbHomeEditRedo.Enabled),
+            ' duplicate=', Ord(Form.miDupe.Enabled), Ord(Form.sbHomeEditDupe.Enabled), Ord(Form.pmSheetDuplicate.Enabled),
+            ' rotate=', Ord(Form.miRotateL.Enabled), Ord(Form.sbHomeSelectRLeft.Enabled), Ord(Form.pmSheetRotateLeft.Enabled),
+            ' zoom=', Ord(Form.mZoomIn.Enabled), Ord(Form.sbViewViewZoomIn.Enabled), Ord(Form.pmSheetZoomIn.Enabled),
+            ' print=', Ord(Form.mPrint.Enabled), Ord(Form.sbHomeFilePrint.Enabled),
+            ' keys=', Form.mUndo.ShortCut, ',', Form.miDupe.ShortCut, ',', Form.pmSheetDuplicate.ShortCut)
         else if Cmd = 'ribbon' then
           begin
             if Form.PressRibbon(T[1]) then
@@ -2734,6 +4057,16 @@ begin
             Form.ShowRibbonTab(T[1]);
             Settle;
             WriteLn('RIBBONTAB ', Form.RibbonTabTitle);
+          end
+        else if Cmd = 'ribbontabs' then
+          begin
+            { ribbontabs : RIBBONTABS active=<caption> shown=<caption>|<caption>... (the tabs shown in the strip) }
+            Settle;
+            Txt := '';
+            for k := 0 to Form.FRibbon.PageCount - 1 do
+              if Form.FRibbon.Pages[k].TabVisible then
+                Txt := Txt + '|' + Form.FRibbon.Pages[k].Caption;
+            WriteLn('RIBBONTABS active=', Form.RibbonTabTitle, ' shown=', Copy(Txt, 2, MaxInt));
           end
         else if Cmd = 'ribbonclick' then
           begin
@@ -2759,7 +4092,7 @@ begin
                 else if OptKey = 'ok' then
                 begin
                   NdF.RememberChoice;
-                  WriteLn('NEWDOCDIALOG remembered paper=', ProgramSettings.NewDocPaper, ' landscape=', Ord(ProgramSettings.NewDocLandscape));
+                  WriteLn('NEWDOCDIALOG remembered paper=', AppSettings.NewDocPaper, ' landscape=', Ord(AppSettings.NewDocLandscape));
                 end
                 else
                   WriteLn('NEWDOCDIALOG unknown name: ', OptKey);
@@ -2771,10 +4104,19 @@ begin
           end
         else if Cmd = 'ribbonstate' then
           WriteLn('RIBBONSTATE tab=', Form.RibbonTabTitle, ' tool=', Ord(Form.View.Tool))
+        else if Cmd = 'formdefaults' then
+          begin
+            { formdefaults : every dialog made from TfrmDialogBase, made and freed: FORMDEF <class> ok=<0|1> cancel=<0|1> apply=<0|1> (which of its buttons is the default) }
+            FormDefaults;
+          end
         else if Cmd = 'setprop' then
           begin
-            if Form.SetPropertyText(T[1], T[2]) then
-              WriteLn('SETPROP ', T[1], '=', T[2])
+            { setprop <name> <value> : the value is the rest of the line (a choice may have a space: Dash 50%) }
+            Arg := T[2];
+            for k := 3 to T.Count - 1 do
+              Arg := Arg + ' ' + T[k];
+            if Form.SetPropertyText(T[1], Arg) then
+              WriteLn('SETPROP ', T[1], '=', Arg)
             else
               WriteLn('SETPROP no such property on the selection: ', T[1]);
             Settle;
@@ -2887,10 +4229,28 @@ begin
             else
               WriteLn('FILLDROPSHOT none');
           end
+        else if Cmd = 'ctlcaption' then
+          begin
+            { ctlcaption <name> : CTLCAPTION <name> <the caption of a label (or any control) on the window, the ribbon's frames included>, none when there is none }
+            CtlFound := FindChildControl(Form, T[1]);
+            if CtlFound <> nil then
+              WriteLn('CTLCAPTION ', T[1], ' ', CtlFound.Caption)
+            else
+              WriteLn('CTLCAPTION ', T[1], ' none');
+          end
         else if Cmd = 'frameglyph' then
           WriteLn('FRAMEGLYPH ', T[2], ' ', Form.FrameGlyph(LowerCase(T[1]) = 'tool', T[2]))      { frameglyph tool|sel <button> : the pixels of the picture on a Fill button }
         else if Cmd = 'comboitems' then
           WriteLn('COMBOITEMS ', T[2], ' ', Form.FrameComboItems(LowerCase(T[1]) = 'tool', T[2]))      { comboitems tool|sel <control> : the items of a combo box of the frame }
+        else if Cmd = 'tooltextdone' then
+          begin
+            { tooltextdone [text] : the tool's text box gives up the focus, as a click on the sheet makes it do (with text: typed into it first); prints TOOLTEXTDONE "<its text>" }
+            if T.Count > 1 then
+              WriteLn('TOOLTEXTDONE "', Form.ToolTextDone(True, T[1]), '"')
+            else
+              WriteLn('TOOLTEXTDONE "', Form.ToolTextDone(False, ''), '"');
+            Settle;
+          end
         else if Cmd = 'wireinfo' then
           WriteLn('WIREINFO angle=', Ord(Form.View.WireAngleNow))      { wireinfo : the angle mode the wire tool is using (0 free, 1 90, 2 45), -1 when no wire tool }
         else if Cmd = 'sharedinfo' then
@@ -2989,10 +4349,477 @@ begin
             WriteLn('TYPENUMBER ', T[2], ' ', Ord(Form.TypeNumber(T[2], StrToFloat(T[3], DefaultFormatSettings), LowerCase(T[1]) = 'tool', (T.Count > 4) and (LowerCase(T[4]) = 'done'))));
             Settle;
           end
+        else if Cmd = 'sheettabs' then
+          begin
+            { sheettabs down <x> <y> : the left mouse button goes down on the strip of sheet tabs (x and y in the strip) }
+            if LowerCase(T[1]) = 'down' then
+              TSheetTabsAccess(Form.tcSheetTabs).MouseDown(mbLeft, [ssLeft], StrToInt(T[2]), StrToInt(T[3]));
+            WriteLn('SHEETTABS ', T[1]);
+            Settle;
+          end
+        else if Cmd = 'subpanel' then
+          begin
+            { J64. subpanel none <scale> | custom <w> <h> <in|mm> <scale> | lib <scale> <enclosure name> : Insert Enclosure > Subpanel... chosen that way
+              (the plate floats until "mouse down"); subpanel scale <n> : the Subpanel pane's scale box set to 1:n; subpanel dialog : the dialog's
+              rows (SUBDLG rows= first=[..] scale=[..] caption=[..]) without showing it; subpanel state : SUBPANEL scale= count= rails= tab=<0|1> front=<0|1> pane=[scale text]
+              then a SUBP line per subpanel and a RAIL line per rail }
+            EnclS := LowerCase(T[1]);
+            EnclInfo := Default(TEnclosureInfo);
+            if EnclS = 'none' then
+              Form.InsertSubpanelOf(EnclInfo, True, Num(T[2]))
+            else if EnclS = 'custom' then
+            begin
+              EnclInfo.SubW := Num(T[2]);
+              EnclInfo.SubH := Num(T[3]);
+              EnclInfo.HasSubpanel := True;
+              if LowerCase(T[4]) = 'mm' then
+                EnclInfo.Units := ENCL_UNIT_MM
+              else
+                EnclInfo.Units := ENCL_UNIT_IN;
+              Form.InsertSubpanelOf(EnclInfo, False, Num(T[5]));
+            end
+            else if EnclS = 'lib' then
+            begin
+              EnclList := EnclosuresOf(Form.OpenPartsLibraries);
+              EnclTxt := '';
+              for EnclK := 3 to T.Count - 1 do
+                EnclTxt := Trim(EnclTxt + ' ' + T[EnclK]);
+              EnclOK := False;
+              for EnclK := 0 to High(EnclList) do
+                if SameText(EnclList[EnclK].Name, EnclTxt) then
+                begin
+                  EnclInfo := EnclList[EnclK];
+                  EnclOK := True;
+                end;
+              if EnclOK then
+                Form.InsertSubpanelOf(EnclInfo, False, Num(T[2]));
+              WriteLn('SUBPANEL lib ok=', Ord(EnclOK), ' has=', Ord(EnclInfo.HasSubpanel), ' w=', FormatFloat('0.##', EnclInfo.SubW, ScriptPointFS), ' h=',
+                FormatFloat('0.##', EnclInfo.SubH, ScriptPointFS), ' symbol=', Ord(EnclInfo.SubpanelDrawing <> ''));
+            end
+            else if EnclS = 'scale' then
+            begin
+              for EnclK := 0 to High(LAYOUT_SCALES) do
+                if Abs(LAYOUT_SCALES[EnclK] - Num(T[2])) < 1E-6 then
+                  Form.EnclPanelFrame.cbScale.ItemIndex := EnclK;
+              Form.EnclPanelFrame.ScaleChange(nil);
+            end
+            else if EnclS = 'dialog' then
+            begin
+              SubDlg := TfrmEnclPick.Create(Form);
+              with SubDlg do
+              try
+                SetupSubpanel(EnclosuresOf(Form.OpenPartsLibraries), 4);
+                Show;
+                Settle;
+                WriteLn('SUBDLG rows=', lvEncl.Items.Count, ' first=[', lvEncl.Items[0].Caption, '] second=[', IfThen(lvEncl.Items.Count > 1, lvEncl.Items[Min(1, lvEncl.Items.Count - 1)].Caption, ''),
+                  '] scale=[', cbDisplay.Text, '] scales=', cbDisplay.Items.Count, ' caption=[', Caption, ']');
+                if ChosenSubpanel(EnclInfo, SubNo, SubSc) then
+                  WriteLn('SUBDLG chosen none=', Ord(SubNo), ' scale=', FormatFloat('0.##', SubSc, ScriptPointFS));
+                if T.Count > 2 then
+                  SaveForm(SubDlg, T[2]);
+                Hide;
+              finally
+                Free;
+              end;
+            end;
+            Settle;
+            if EnclS = 'state' then
+            begin
+              EnclI := 0;
+              EnclK := 0;
+              for k := 0 to Form.View.Sheet.Drawing.Count - 1 do
+                if Form.View.Sheet.Drawing[k] is TDrawSubpanel then
+                  Inc(EnclI)
+                else if Form.View.Sheet.Drawing[k] is TDrawDinRail then
+                  Inc(EnclK);
+              WriteLn('SUBPANEL scale=', FormatFloat('0.##', Form.View.Sheet.Options.LayoutScale, ScriptPointFS), ' count=', EnclI, ' rails=', EnclK, ' tab=',
+                Ord(Form.EnclTab.TabVisible), ' front=', Ord(Form.FRibbon.ActivePage = Form.EnclTab), ' pane=[', Form.EnclPanelFrame.cbScale.Text, '] placing=',
+                Ord(Form.View.PlacingSubpanel <> nil));
+              for k := 0 to Form.View.Sheet.Drawing.Count - 1 do
+                if Form.View.Sheet.Drawing[k] is TDrawSubpanel then
+                begin
+                  SubP := TDrawSubpanel(Form.View.Sheet.Drawing[k]);
+                  WriteLn('SUBP name=[', SubP.EnclName, '] w=', FormatFloat('0.##', SubP.PlateW, ScriptPointFS), ' h=', FormatFloat('0.##', SubP.PlateH, ScriptPointFS), ' a=',
+                    FormatFloat('0.##', SubP.PointA.x / UNITS_PER_MM, ScriptPointFS), ',', FormatFloat('0.##', SubP.PointA.y / UNITS_PER_MM, ScriptPointFS), ' b=',
+                    FormatFloat('0.##', SubP.PointB.x / UNITS_PER_MM, ScriptPointFS), ',', FormatFloat('0.##', SubP.PointB.y / UNITS_PER_MM, ScriptPointFS), ' symbol=', Ord(SubP.Drawing <> ''));
+                end
+                else if Form.View.Sheet.Drawing[k] is TDrawDinRail then
+                begin
+                  Rail := TDrawDinRail(Form.View.Sheet.Drawing[k]);
+                  WriteLn('RAIL profile=', RailProfileInfo(Rail.Profile).Key, ' len=', FormatFloat('0.##', Rail.LengthMm, ScriptPointFS), ' vertical=', Ord(Rail.Vertical),
+                    ' slotted=', Ord(Rail.Slotted), ' a=', FormatFloat('0.##', Rail.PointA.x / UNITS_PER_MM, ScriptPointFS), ',', FormatFloat('0.##', Rail.PointA.y / UNITS_PER_MM, ScriptPointFS),
+                    ' b=', FormatFloat('0.##', Rail.PointB.x / UNITS_PER_MM, ScriptPointFS), ',', FormatFloat('0.##', Rail.PointB.y / UNITS_PER_MM, ScriptPointFS));
+                end;
+            end;
+          end
+        else if Cmd = 'toolhost' then
+          begin
+            { toolhost : TOOLHOST <the ribbon page the tool's Properties panel is on> }
+            Settle;
+            WriteLn('TOOLHOST ', Form.ToolPanelHost.Name);
+          end
+        else if Cmd = 'termblocks' then
+          begin
+            { J67. termblocks set <list> | add <list> : the Terminal Blocks... button pressed and the window answered with the list (part numbers,
+              space:<mm>, space:<n>in; comma between): set replaces the rows there, add puts them after; termblocks dialog [file] : the window for the
+              chosen rail (its rows: TBDLG avail= note=[..]) saved to the file; termblocks state : TBSTATE button=<enabled 0|1> strips=<n> then a TBSTRIP
+              line per strip: rail=<0|1 found> off= len= width= raillen= vertical= items=[..] a= b= (mm) }
+            EnclS := LowerCase(T[1]);
+            EnclTxt := '';
+            for EnclK := 2 to T.Count - 1 do
+              EnclTxt := Trim(EnclTxt + ' ' + T[EnclK]);
+            if (EnclS = 'set') or (EnclS = 'add') then
+            begin
+              TermBlocksAuto := EnclTxt;
+              TermBlocksAutoKeep := EnclS = 'add';
+              try
+                Form.DoTermBlocks(nil);
+              finally
+                TermBlocksAuto := '';
+                TermBlocksAutoKeep := False;
+              end;
+            end
+            else if EnclS = 'dialog' then
+            begin
+              TbDlg := TfrmTermBlocks.Create(Form);
+              try
+                TbDlg.Setup(TermBlockProductsOf(Form.OpenPartsLibraries), nil, 500);
+                TbDlg.Show;
+                Settle;
+                TbDlg.edGap.Text := '5';
+                TbDlg.AddAvail(Min(1, TbDlg.lvAvail.Items.Count - 1));
+                TbDlg.AddAvail(Min(1, TbDlg.lvAvail.Items.Count - 1));     // (the same again: its quantity 2)
+                TbDlg.AddAvail(0);
+                TbDlg.AddAvail(TbDlg.lvAvail.Items.Count - 1);
+                Settle;                                                       // (the rows laid out, as when the person clicks one)
+                TbDlg.BeginQtyEdit(2);                                        // (the third row's quantity typed: 3)
+                Settle;
+                EnclK := Ord(TbDlg.seQty.Visible);
+                if EnclTxt <> '' then
+                  SaveForm(TbDlg, ChangeFileExt(EnclTxt, '') + '_qty.png');      // (the quantity being typed)
+                TbDlg.seQty.Value := 3;
+                TbDlg.EndQtyEdit(True);
+                TbDlg.BeginQtyEdit(0);                                        // (and one typed and dropped with Esc)
+                TbDlg.seQty.Value := 9;
+                TbDlg.EndQtyEdit(False);
+                TbDlg.ChooseRow(1);
+                Settle;
+                EnclTxt2 := '';
+                for k := 0 to TbDlg.lvStrip.Items.Count - 1 do
+                  EnclTxt2 := EnclTxt2 + '|' + TbDlg.lvStrip.Items[k].Caption + ';' + TbDlg.lvStrip.Items[k].SubItems[0] + ';' + TbDlg.lvStrip.Items[k].SubItems[1];
+                WriteLn('TBDLG avail=', TbDlg.lvAvail.Items.Count, ' first=[', TbDlg.lvAvail.Items[0].Caption, '] cols=', TbDlg.lvAvail.Columns.Count, '/', TbDlg.lvStrip.Columns.Count,
+                  ' rows=', TbDlg.lvStrip.Items.Count, ' items=', Length(TbDlg.Items), ' qtybox=', EnclK, ' list=[', EnclTxt2, '] note=[', TbDlg.lblNote.Caption, '] total=[', TbDlg.lblTotal.Caption, ']');
+                if EnclTxt <> '' then
+                  SaveForm(TbDlg, EnclTxt);
+                TbDlg.Hide;
+              finally
+                TbDlg.Free;
+              end;
+            end;
+            Settle;
+            if EnclS = 'state' then
+            begin
+              EnclI := 0;
+              for k := 0 to Form.View.Sheet.Drawing.Count - 1 do
+                if Form.View.Sheet.Drawing[k] is TDrawTermStrip then
+                  Inc(EnclI);
+              WriteLn('TBSTATE button=', Ord(Form.EnclPanelFrame.sbTermBlocks.Enabled), ' strips=', EnclI, ' sel=', Ord(Form.View.SelectedTermStrip <> nil));
+              for k := 0 to Form.View.Sheet.Drawing.Count - 1 do
+                if Form.View.Sheet.Drawing[k] is TDrawTermStrip then
+                begin
+                  Strip := TDrawTermStrip(Form.View.Sheet.Drawing[k]);
+                  EnclTxt := '';
+                  for EnclK := 0 to High(Strip.Items) do
+                  begin
+                    if EnclK > 0 then
+                      EnclTxt := EnclTxt + ',';
+                    if Strip.Items[EnclK].Kind = TB_SPACE then
+                      EnclTxt := EnclTxt + 'space' + FormatFloat('0.##', Strip.Items[EnclK].AlongMm, ScriptPointFS)
+                    else
+                      EnclTxt := EnclTxt + Strip.Items[EnclK].MPN;
+                  end;
+                  WriteLn('TBSTRIP rail=', Ord(Strip.RailOK), ' off=', FormatFloat('0.##', Strip.OffsetMm, ScriptPointFS), ' len=', FormatFloat('0.##', Strip.LengthMm, ScriptPointFS),
+                    ' width=', FormatFloat('0.##', Strip.WidthMm, ScriptPointFS), ' raillen=', FormatFloat('0.##', Strip.RailLengthMm, ScriptPointFS), ' vertical=', Ord(Strip.RailVertical),
+                    ' fps=', Strip.FootprintCount, ' items=[', EnclTxt, '] a=', FormatFloat('0.##', Strip.PointA.x / UNITS_PER_MM, ScriptPointFS), ',',
+                    FormatFloat('0.##', Strip.PointA.y / UNITS_PER_MM, ScriptPointFS), ' b=', FormatFloat('0.##', Strip.PointB.x / UNITS_PER_MM, ScriptPointFS), ',',
+                    FormatFloat('0.##', Strip.PointB.y / UNITS_PER_MM, ScriptPointFS));
+                end;
+            end;
+          end
+        else if Cmd = 'dinrail' then
+          begin
+            { dinrail : the DIN Rail tool's state: DINRAIL stage= a= b= (mm) tool=<0|1> button=<0|1> tab=<0|1> front=<0|1> }
+            Settle;
+            WriteLn('DINRAIL ', Form.View.RailDrawState, ' tool=', Ord(Form.View.Tool = vtDinRail), ' button=', Ord(Form.EnclPanelFrame.sbDinRail.Down), ' tab=',
+              Ord(Form.EnclTab.TabVisible), ' front=', Ord(Form.FRibbon.ActivePage = Form.EnclTab));
+          end
+        else if Cmd = 'enclaction' then
+          begin
+            if T.Count > 1 then
+            begin
+              EnclClient := Form.EnclCoverFrame.FindComponent(T[1]);
+              if EnclClient is TMenuItem then
+                EnclAction := TMenuItem(EnclClient).Action
+              else
+                EnclAction := (EnclClient as TControl).Action;
+              if (EnclAction is TCustomAction) and TCustomAction(EnclAction).Enabled then
+                EnclAction.Execute;
+              Settle;
+            end;
+            with Form.EnclCoverFrame do
+              WriteLn('ENCLACTION cover=', Ord(btnChange.Enabled), Ord(sbCircleCutout.Enabled),
+                Ord(mi22mm.Enabled), Ord(sbCutSheet.Enabled), ' pen=', Ord(sbDetailsDown.Enabled),
+                Ord(sbDelete.Enabled), Ord(btnLink.Enabled), Ord(btnUnlink.Enabled),
+                ' checked=', Ord(sbBack.Down), Ord(sbDimensions.Down),
+                ' shared=', Ord((sbCutSheet.Action <> nil) and (sbCutSheet.Action = Form.pmSheetCutSheet.Action)),
+                ' circle=', sbCircleCutout.Caption, ' square=', sbSquareCutout.Caption);
+          end
+        else if Cmd = 'enclcover' then
+          begin
+            { enclcover custom <w> <h> <in|mm> [stencil] : a cover of that size; enclcover lib <enclosure name> [stencil] : an enclosure of the open parts
+              libraries; it floats until "mouse down" places it. ENCLCOVER ok|none }
+            EnclList := EnclosuresOf(Form.OpenPartsLibraries);
+            EnclInfo := Default(TEnclosureInfo);
+            EnclOK := False;
+            if LowerCase(T[1]) = 'custom' then
+            begin
+              EnclInfo.CoverW := Num(T[2]);
+              EnclInfo.CoverH := Num(T[3]);
+              if LowerCase(T[4]) = 'mm' then
+                EnclInfo.Units := ENCL_UNIT_MM
+              else
+                EnclInfo.Units := ENCL_UNIT_IN;
+              EnclOK := True;
+            end
+            else
+            begin
+              EnclTxt := '';
+              for EnclK := 2 to T.Count - 1 do
+                if LowerCase(T[EnclK]) <> 'stencil' then
+                  EnclTxt := Trim(EnclTxt + ' ' + T[EnclK]);
+              for EnclK := 0 to High(EnclList) do
+                if SameText(EnclList[EnclK].Name, EnclTxt) then
+                begin
+                  EnclInfo := EnclList[EnclK];
+                  EnclOK := True;
+                end;
+            end;
+            if EnclOK then
+            begin
+              if LowerCase(T[T.Count - 1]) = 'stencil' then
+                Form.InsertEnclCoverOf(EnclInfo, ENCL_STENCIL)
+              else
+                Form.InsertEnclCoverOf(EnclInfo, ENCL_LAYOUT);
+              WriteLn('ENCLCOVER ok enclosures=', Length(EnclList));
+            end
+            else
+              WriteLn('ENCLCOVER none enclosures=', Length(EnclList));
+            Settle;
+          end
+        else if Cmd = 'encl' then
+          begin
+            { encl state | add <16|22|30|din16|din8|din4|hole|square|label|rotsq|rotpistol> | set <name|x|y|cw|ch|color|legend> <value> | del | display <0|1> | pick <i> | pos <i>
+              | cover <n> (the n-th cover of the sheet is chosen) | mirror | back <0|1> | safety <i> | legend <n> [text] | link | unlink | dxf <file> | count | none (nothing chosen) | dims <0|1> | dimlist | cutsheet (the table floats until mouse down)
+              | details (the Details panel dropped down: ENCLDET) | dtype <name|x|y|cw|ch|color> <value> (typed in the Details panel, Enter)
+              (the state is of the chosen cover, else the first) }
+            EnclS := LowerCase(T[1]);
+            Cov := Form.View.SelectedEnclCover;
+            for EnclK := 0 to Form.View.Sheet.Drawing.Count - 1 do
+              if (Cov = nil) and (Form.View.Sheet.Drawing[EnclK] is TDrawEnclCover) then
+                Cov := TDrawEnclCover(Form.View.Sheet.Drawing[EnclK]);
+            if (EnclS = 'cover') or (EnclS = 'count') then
+            begin
+              EnclTxt := '';
+              EnclI := 0;
+              for EnclK := 0 to Form.View.Sheet.Drawing.Count - 1 do
+                if Form.View.Sheet.Drawing[EnclK] is TDrawEnclCover then
+                begin
+                  if (EnclS = 'cover') and (EnclI = StrToIntDef(T[2], 0)) then
+                  begin
+                    Cov := TDrawEnclCover(Form.View.Sheet.Drawing[EnclK]);
+                    Form.View.SelectObject(Cov, False);
+                    Form.EnclCoverFrame.UpdateFromView;
+                  end;
+                  EnclTxt := EnclTxt + ' ' + IntToStr(EnclI) + ':' + IntToStr(TDrawEnclCover(Form.View.Sheet.Drawing[EnclK]).LinkId) + '/' +
+                    IntToStr(Length(TDrawEnclCover(Form.View.Sheet.Drawing[EnclK]).Pens));
+                  Inc(EnclI);
+                end;
+              WriteLn('ENCLCOVERS ', EnclI, EnclTxt);
+            end
+            else if EnclS = 'none' then
+            begin
+              Form.View.ClearSelection;
+              Cov := nil;
+            end
+            else if EnclS = 'mirror' then
+            begin
+              WriteLn('ENCL mirror ', Ord(Form.EnclCoverFrame.Mirror));
+              Cov := Form.View.SelectedEnclCover;
+            end
+            else if (EnclS = 'dimlist') and (Cov <> nil) then
+            begin
+              { DIM h|v <from> <to> level=<lane> value=<length> (cover units), one line each }
+              EnclMs := Cov.Measures;
+              for EnclK := 0 to High(EnclMs) do
+                if EnclMs[EnclK].Horizontal then
+                  WriteLn('DIM h ', Cov.FmtLen(EnclMs[EnclK].P1.x), ' ', Cov.FmtLen(EnclMs[EnclK].P2.x), ' level=', Cov.FmtLen(EnclMs[EnclK].Level), ' value=', Cov.FmtLen(EnclMs[EnclK].Value))
+                else
+                  WriteLn('DIM v ', Cov.FmtLen(EnclMs[EnclK].P1.y), ' ', Cov.FmtLen(EnclMs[EnclK].P2.y), ' level=', Cov.FmtLen(EnclMs[EnclK].Level), ' value=', Cov.FmtLen(EnclMs[EnclK].Value));
+            end
+            else if (EnclS = 'drawobjs') and (Cov <> nil) then
+            begin
+              { DRAWOBJ <class> type=<n> a=<x>,<y> b=<x>,<y> drawn=<0|1> (the objects read from the cover's drawing, after it was painted once) }
+              if Cov.DrawObjs <> nil then
+                for EnclK := 0 to Cov.DrawObjs.Count - 1 do
+                  WriteLn('DRAWOBJ ', Cov.DrawObjs[EnclK].ClassName, ' type=', Ord(Cov.DrawObjs[EnclK].GetType), ' a=', FormatFloat('0.##', Cov.DrawObjs[EnclK].PointA.x), ',',
+                    FormatFloat('0.##', Cov.DrawObjs[EnclK].PointA.y), ' b=', FormatFloat('0.##', Cov.DrawObjs[EnclK].PointB.x), ',', FormatFloat('0.##', Cov.DrawObjs[EnclK].PointB.y), ' drawn=', Ord(Cov.DrawKeeps(Cov.DrawObjs[EnclK])));
+              WriteLn('DRAWREF ', FormatFloat('0.##', Cov.DrawRef.Left), ',', FormatFloat('0.##', Cov.DrawRef.Top), ' ', FormatFloat('0.##', Cov.DrawRef.Right), ',',
+                FormatFloat('0.##', Cov.DrawRef.Bottom));
+            end
+            else if EnclS = 'cuttable' then
+            begin
+              { CUT <n> follows=<0|1> then CUTROW <r> <cell>|<cell>|... for each row of the n-th table of the sheet }
+              EnclI := 0;
+              for EnclK := 0 to Form.View.Sheet.Drawing.Count - 1 do
+                if Form.View.Sheet.Drawing[EnclK] is TDrawTable then
+                begin
+                  WriteLn('CUT ', EnclI, ' follows=', Ord(TDrawTable(Form.View.Sheet.Drawing[EnclK]).CutSheetOf <> 0));
+                  for k := 0 to TDrawTable(Form.View.Sheet.Drawing[EnclK]).Rows - 1 do
+                  begin
+                    EnclTxt := '';
+                    for OptI := 0 to TDrawTable(Form.View.Sheet.Drawing[EnclK]).Cols - 1 do
+                      EnclTxt := EnclTxt + IfThen(OptI > 0, '|', '') + TDrawTable(Form.View.Sheet.Drawing[EnclK]).Cell(k, OptI);
+                    WriteLn('CUTROW ', k, ' ', EnclTxt);
+                  end;
+                  Inc(EnclI);
+                end;
+            end
+            else if EnclS = 'cutsheet' then
+              WriteLn('ENCL cutsheet ', Ord(Form.View.InsertCutSheet))
+            else if EnclS = 'dims' then
+              Form.EnclCoverFrame.SetShowDims(T[2] = '1')
+            else if EnclS = 'back' then
+              Form.EnclCoverFrame.SetBackView(T[2] = '1')
+            else if EnclS = 'safety' then
+              WriteLn('ENCL safety ', Form.EnclAddSafety(StrToIntDef(T[2], -1)))
+            else if EnclS = 'legend' then
+            begin
+              EnclTxt := '';
+              for EnclK := 3 to T.Count - 1 do
+                EnclTxt := Trim(EnclTxt + ' ' + T[EnclK]);
+              WriteLn('ENCL legend ', Ord(Form.EnclCoverFrame.SetLegend(StrToIntDef(T[2], 0), EnclTxt)));
+            end
+            else if EnclS = 'link' then
+              WriteLn('ENCL link ', Ord(Form.EnclLinkChosenPart))
+            else if EnclS = 'unlink' then
+              WriteLn('ENCL unlink ', Ord(Form.EnclCoverFrame.LinkPart('', '')))
+            else if EnclS = 'dxf' then
+              WriteLn('ENCL dxf ', Ord(Form.EnclSaveDxf(T[2])))
+            else if EnclS = 'add' then
+              WriteLn('ENCL add ', Form.EnclCoverFrame.AddPen(PenKindOfKey(T[2])))
+            else if EnclS = 'set' then
+            begin
+              EnclTxt := T[3];
+              for EnclK := 4 to T.Count - 1 do
+                EnclTxt := EnclTxt + ' ' + T[EnclK];
+              if Form.EnclCoverFrame.SetPenField(T[2], EnclTxt) then
+                WriteLn('ENCL set ok')
+              else
+                WriteLn('ENCL set error ', Form.EnclCoverFrame.LastError);
+            end
+            else if EnclS = 'details' then
+            begin
+              { (the Details button pressed: its panel drops down; the self-test does not wait between clicks) }
+              Form.EnclCoverFrame.Details.ForgetClose;
+              Form.EnclCoverFrame.DetailsClick(Form.EnclCoverFrame.sbDetailsDown);
+              Settle;
+              with Form.EnclCoverFrame.Details do
+                WriteLn('ENCLDET shown=', Ord(Visible), ' button=', Ord(Form.EnclCoverFrame.sbDetailsDown.Enabled), ' pen=', lbPen.Caption, '|name=', edName.Text,
+                  '|x=', edX.Text, '|y=', edY.Text, '|cw=', edCw.Text, '|ch=', edCh.Text, '|color=', cbColor.ItemIndex, '|en=', Ord(edName.Enabled),
+                  '|cwen=', Ord(edCw.Enabled), '|chen=', Ord(edCh.Enabled), '|xcap=', lbX.Caption);
+            end
+            else if EnclS = 'dtype' then
+            begin
+              { (typed into a box of the Details panel and Enter pressed: name, x, y, cw, ch; or color <index> chosen) }
+              EnclTxt := T[3];
+              for EnclK := 4 to T.Count - 1 do
+                EnclTxt := EnclTxt + ' ' + T[EnclK];
+              with Form.EnclCoverFrame.Details do
+              begin
+                EnclCh := #13;
+                if LowerCase(T[2]) = 'name' then
+                begin
+                  edName.Text := EnclTxt;
+                  FieldKey(edName, EnclCh);
+                end
+                else if LowerCase(T[2]) = 'x' then
+                begin
+                  edX.Text := EnclTxt;
+                  FieldKey(edX, EnclCh);
+                end
+                else if LowerCase(T[2]) = 'y' then
+                begin
+                  edY.Text := EnclTxt;
+                  FieldKey(edY, EnclCh);
+                end
+                else if LowerCase(T[2]) = 'cw' then
+                begin
+                  edCw.Text := EnclTxt;
+                  FieldKey(edCw, EnclCh);
+                end
+                else if LowerCase(T[2]) = 'ch' then
+                begin
+                  edCh.Text := EnclTxt;
+                  FieldKey(edCh, EnclCh);
+                end
+                else if LowerCase(T[2]) = 'color' then
+                begin
+                  cbColor.ItemIndex := StrToIntDef(EnclTxt, -1);
+                  ColorChange(cbColor);
+                end;
+              end;
+              WriteLn('ENCL dtype ', Form.EnclCoverFrame.LastError);
+            end
+            else if EnclS = 'del' then
+              WriteLn('ENCL del ', Ord(Form.EnclCoverFrame.DeletePen))
+            else if EnclS = 'display' then
+              Form.EnclCoverFrame.SetDisplay(StrToIntDef(T[2], 0))
+            else if (EnclS = 'pick') and (Cov <> nil) then
+            begin
+              { the cover is selected and its penetration i chosen (-1 none) }
+              Form.View.SelectObject(Cov, False);
+              Cov.SelPen := StrToIntDef(T[2], -1);
+              Form.EnclCoverFrame.UpdateFromView;
+              Form.View.Invalidate;
+            end
+            else if (EnclS = 'pos') and (Cov <> nil) then
+            begin
+              { the centre of penetration i on the sheet, mm (for mouse commands) }
+              EnclK := StrToIntDef(T[2], 0);
+              EnclPt := Cov.ToSheet(Cov.Pens[EnclK].X, Cov.Pens[EnclK].Y);
+              WriteLn('ENCLPOS ', FormatFloat('0.###', EnclPt.x / UNITS_PER_MM), ' ', FormatFloat('0.###', EnclPt.y / UNITS_PER_MM), ' scale=', FormatFloat('0.####', Cov.Scale / UNITS_PER_MM));
+            end;
+            if Cov <> nil then
+              WriteLn('ENCL ', Form.EnclCoverFrame.State, ' tab=', Form.RibbonTabTitle, ' undo=', Form.View.Undo.UndoCaption)
+            else
+              WriteLn('ENCL cover=none');
+            Settle;
+          end
+        else if Cmd = 'typetext' then
+          begin
+            { typetext <name> <text> : types in the text box of a property of the selection, the focus stays there (nothing stored until the box is left) }
+            Txt := T[2];
+            for k := 3 to T.Count - 1 do
+              Txt := Txt + ' ' + T[k];
+            WriteLn('TYPETEXT ', T[1], ' ', Ord(Form.TypeText(T[1], Txt)));
+          end
         else if Cmd = 'toolprop' then
           begin
             { toolprop <name> <value> : a value chosen in the tool's Properties panel }
-            WriteLn('TOOLPROP ', T[1], ' ', Ord(Form.SetToolPropertyText(T[1], T[2])));
+            EnclTxt := T[2];
+            for EnclK := 3 to T.Count - 1 do
+              EnclTxt := EnclTxt + ' ' + T[EnclK];      // (the rest of the line: a choice may have spaces)
+            WriteLn('TOOLPROP ', T[1], ' ', Ord(Form.SetToolPropertyText(T[1], EnclTxt)));
             Settle;
           end
         else if Cmd = 'text' then
@@ -3035,7 +4862,7 @@ begin
             { propspanel : plPropsProperties: its width, the label at its foot, and the position of every other control in it }
             Settle;
             WriteLn('PROPSPANEL width=', Form.plPropsProperties.Width, ' label=[', Form.lbPropsProperties.Caption, '] labelwidth=', Form.lbPropsProperties.Width,
-              ' labelalign=', Ord(Form.lbPropsProperties.Align), ' sepleft=', Form.pnlPropsSep.Left, ' sepvisible=', Ord(Form.pnlPropsSep.Visible), ' panelleft=', Form.plPropsProperties.Left, ' controls=', Form.plPropsProperties.ControlCount - 1);
+              ' labelalign=', Ord(Form.lbPropsProperties.Align), ' sepleft=', Form.pnlPropsSep.Left, ' sepvisible=', Ord(Form.pnlPropsSep.Visible), ' panelleft=', Form.plPropsProperties.Left, ' controls=', Form.plPropsProperties.ControlCount - 1, ' host=', Form.plPropsProperties.Parent.Name);
             for k := 0 to Form.plPropsProperties.ControlCount - 1 do
               if Form.plPropsProperties.Controls[k] <> Form.lbPropsProperties then
                 with Form.plPropsProperties.Controls[k] do
@@ -3060,7 +4887,8 @@ begin
           WriteLn('UNDOINFO undo=', Form.View.Undo.UndoCount, ' redo=', Form.View.Undo.RedoCount, ' next="', Form.View.Undo.UndoCaption, '"')
         else if Cmd = 'snap' then
           begin
-            Form.View.SnapEnabled := LowerCase(T[1]) = 'on';
+            if Form.View.SnapEnabled <> (LowerCase(T[1]) = 'on') then
+              Form.DoToggleSnap(nil);      { (as the Snap to Grid button does: it also sets what depends on snap, such as Paste to Grid) }
             WriteLn('SNAP ', Ord(Form.View.SnapEnabled));
           end
         else if Cmd = 'gridmm' then
@@ -3157,11 +4985,14 @@ begin
             begin
               O := Form.View.Sheet.Drawing[k];
               if O.GetType = xWire then
-                WriteLn('OBJ wire ', O.PointA.x:0:3, ' ', O.PointA.y:0:3, ' ', O.PointB.x:0:3, ' ', O.PointB.y:0:3, ' default=', Ord((O as TDrawLine).UseDefaultStyle), ' style=', (O as TDrawLine).Style)
+                WriteLn('OBJ wire ', O.PointA.x:0:3, ' ', O.PointA.y:0:3, ' ', O.PointB.x:0:3, ' ', O.PointB.y:0:3, ' default=', Ord((O as TDrawLine).UseDefaultStyle), ' style=', (O as TDrawLine).Style, ' number=', (O as TDrawLine).WireNumber)
               else if O.GetType = xJunction then
                 WriteLn('OBJ junction ', O.PointA.x:0:3, ' ', O.PointA.y:0:3)
               else
-                WriteLn('OBJ ', O.ClassName, ' id=', O.Id);
+                if O is TDrawText then
+                  WriteLn('OBJ ', O.ClassName, ' id=', O.Id, ' kind=', Ord(O.GetType))
+                else
+                  WriteLn('OBJ ', O.ClassName, ' id=', O.Id);
             end;
             WriteLn('OBJ end ', Form.View.Sheet.Drawing.Count);
           end
@@ -3215,7 +5046,7 @@ begin
             Txt := Txt + ' closes=';
             for k := 0 to TabCount - 1 do
               Txt := Txt + Format('%d:%d:%d:%d;', [CloseRect(k).Left, CloseRect(k).Top, CloseRect(k).Right, CloseRect(k).Bottom]);
-            WriteLn(Txt, ' arrows=', Ord(ArrowsShown), ' scroll=', Scroll, ' total=', TotalWidth, ' hot=', HotTab, ' hotclose=', Ord(HotOnClose), ' pressed=', PressedClose);
+            WriteLn(Txt, ' arrows=', Ord(ArrowsShown), ' arrowwidth=', ArrowW, ' ppi=', Screen.PixelsPerInch, ' scroll=', Scroll, ' total=', TotalWidth, ' hot=', HotTab, ' hotclose=', Ord(HotOnClose), ' pressed=', PressedClose);
             if Images <> nil then
               WriteLn('DOCTABIMAGES images=', Images.Count, ' size=', Images.Width, 'x', Images.Height, ' linked=', Ord(Images = frmSharedControls.ilDocTabs))
             else
@@ -3290,6 +5121,47 @@ begin
           Form.DoPrevDocument(nil);
           Settle;
           WriteLn('PREVDOC');
+        end
+        else if Cmd = 'pdbobjxml' then
+        begin
+          { pdbobjxml <parts file> <PartID> <ObjectID> [<form>] : the drawing the Part ribbon places for that object of the part (TPartsLibrary.ObjectSymbolXml, the
+            default's standard first): PDBOBJXML len=<bytes>; with a form (NO, NC ...) also the contact symbol: contactlen=<bytes> }
+          PL0 := TPartsLibrary.Create;
+          try
+            PL0.Open(T[1]);
+            S := PL0.ObjectSymbolXml(StrToInt64(T[2]), StrToInt64(T[3]), '');
+            if T.Count > 4 then
+              WriteLn('PDBOBJXML len=', Length(S), ' contactlen=', Length(PL0.ContactSymbolXml(StrToInt64(T[2]), T[4])))
+            else
+              WriteLn('PDBOBJXML len=', Length(S));
+          finally
+            PL0.Free;
+          end;
+        end
+        else if Cmd = 'symdelwarn' then
+        begin
+          { symdelwarn on | off | show : the question before a part symbol is deleted ("Don't warn me again" ticked = off); on and off are saved in the settings }
+          if LowerCase(T[1]) = 'off' then
+            AppSettings.SymDeleteNoWarn := True
+          else if LowerCase(T[1]) = 'on' then
+            AppSettings.SymDeleteNoWarn := False;
+          if LowerCase(T[1]) <> 'show' then
+            AppSettings.Save;
+          WriteLn('SYMDELWARN asks=', Ord(not AppSettings.SymDeleteNoWarn));
+        end
+        else if Cmd = 'defaultstd' then
+        begin
+          { defaultstd <IEC|ANSI|JIC|DIN> : Parts > Change Default Standard > <standard> (the summary is printed, no message box) }
+          StErr := Form.ChangeDefaultStandard(T[1], StBool);
+          WriteLn('DEFAULTSTD ok=', Ord(StBool), ' ', StringReplace(StErr, LineEnding, ' | ', [rfReplaceAll]));
+        end
+        else if Cmd = 'defaultstdmenu' then
+        begin
+          { defaultstdmenu : the items of Parts > Change Default Standard }
+          S := '';
+          for k := 0 to Form.mPartsDefStd.Count - 1 do
+            S := S + StringReplace(Form.mPartsDefStd.Items[k].Caption, '&', '', [rfReplaceAll]) + '|';
+          WriteLn('DEFAULTSTDMENU ', StringReplace(Form.mPartsDefStd.Caption, '&', '', [rfReplaceAll]), ' items=', S, ' handler=', Ord(HasCommand(Form.mPartsDefStd.Items[0], @Form.DoDefaultStandard)));
         end
         else if Cmd = 'closedoc' then
         begin
@@ -3449,19 +5321,21 @@ begin
             S := LowerCase(T[k]);
             if S = 'rulers' then
             begin
-              Form.sbSheetDetails.Checked := T[k + 1] = '1';      // (the button turns over by itself on a click)
-              Form.DoDesignDetailsRuler(Form.sbSheetDetails);
+              if Form.sbSheetDetails.Checked <> (T[k + 1] = '1') then
+                Form.sbSheetDetails.Action.Execute;
             end
             else if S = 'border' then
             begin
-              Form.DetailsDrop.cbSheetDetailsBorder.Checked := T[k + 1] = '1';
-              Form.DoDesignDetailsBorder(Form.DetailsDrop.cbSheetDetailsBorder);
+              if Form.DetailsDrop.cbSheetDetailsBorder.Checked <> (T[k + 1] = '1') then
+                Form.DetailsDrop.cbSheetDetailsBorder.Action.Execute;
             end
             else if S = 'extended' then
             begin
-              Form.sbExtendedInfo.Down := T[k + 1] = '1';
-              Form.DoDesignDetailsExtended(Form.sbExtendedInfo);
+              if Form.sbExtendedInfo.Checked <> (T[k + 1] = '1') then
+                Form.sbExtendedInfo.Action.Execute;
             end
+            else if S = 'style' then
+              Form.SetBlockStyleChoice(TBlockStyle(StrToInt(T[k + 1])))
             else
             begin
               if RightStr(S, 3) = 'esc' then begin
@@ -3498,20 +5372,29 @@ begin
           Settle;
           WriteLn('SHEETRIBBON done');
         end
+        else if Cmd = 'sheetactions' then
+          WriteLn('SHEETACTIONS rulers=', Ord(Form.miShowRulers.Checked), Ord(Form.sbSheetDetails.Checked),
+            Ord(Form.DetailsDrop.cbSheetDetailsShowRuler.Checked),
+            ' shared=', Ord((Form.miShowRulers.Action <> nil) and
+              (Form.miShowRulers.Action = Form.DetailsDrop.cbSheetDetailsShowRuler.Action) and
+              (Form.miShowRulers.Action = Form.sbSheetDetails.Action)),
+            ' border=', Ord(Form.DetailsDrop.cbSheetDetailsBorder.Action <> nil),
+            ' enabled=', Ord(Form.miDetails.Enabled), Ord(Form.miBlockLimited.Enabled),
+            Ord(Form.miEditBlockLayout.Enabled), Ord(Form.DetailsDrop.cbSheetDetailsShowRuler.Enabled))
         else if Cmd = 'sheetribboninfo' then
         begin
           WriteLn('SHEETRIBBON rulers=', Ord(Form.sbSheetDetails.Checked), ' cols=', Form.DetailsDrop.edSheetDetailsCols.Text,
             ' rows=', Form.DetailsDrop.edSheetDetailsRows.Text, ' border=', Ord(Form.DetailsDrop.cbSheetDetailsBorder.Checked), ' margin=', Form.DetailsDrop.edSheetDetailsMargin.Text,
             ' enabled=', Ord(Form.sbSheetDetails.Enabled), Ord(Form.DetailsDrop.edSheetDetailsCols.Enabled), Ord(Form.DetailsDrop.edSheetDetailsRows.Enabled),
             Ord(Form.DetailsDrop.cbSheetDetailsBorder.Enabled), Ord(Form.DetailsDrop.edSheetDetailsMargin.Enabled), ' snap=', Ord(Form.sbViewGridSnapTo.Down),
-            ' extended=', Ord(Form.sbExtendedInfo.Down), Ord(Form.sbExtendedInfo.Enabled));
+            ' extended=', Ord(Form.sbExtendedInfo.Checked), Ord(Form.sbExtendedInfo.Enabled), ' style=', Form.BlockStyleChecked);
         end
         else if Cmd = 'ribbonpaints' then
           WriteLn('RIBBONPAINTS ', Form.RibbonPaintCount)
         else if Cmd = 'recent' then
         begin
           { RECENT n <menu entries as caption|full path;> -- the recently used files and the File menu entries made from them }
-          WriteLn('RECENT ', MRUCount, ' ', Form.RecentMenuText);
+          WriteLn('RECENT ', AppSettings.MRUCount, ' ', Form.RecentMenuText);
         end
         else if Cmd = 'openrecent' then begin
           Form.OpenRecentFile(StrToInt(T[1]));
@@ -3577,6 +5460,9 @@ begin
           Settle;
           WriteLn('FINDPREV ', Form.FindInfoText);
         end
+        else if Cmd = 'ticks' then
+          { ticks : the clock in milliseconds (to time a step of a script: TICKS <n>) }
+          WriteLn('TICKS ', GetTickCount64)
         else if Cmd = 'sleep' then
         begin
           { sleep <milliseconds> : wait, keeping the window alive and painting (to look at it from outside) }
@@ -3681,7 +5567,7 @@ begin
           begin
             { options <name>=<value> ... : the Options dialog is filled in the way a person would and then OK is pressed (nothing is applied if what is
               typed cannot be used). Names: grid (a number, in the units the dialog shows), units (mm or in), showgrid, snap, autodrag, autosnap, autojunction
-              (0 or 1), range (design units), autosave (minutes; 0 for none), symfont (a font name), symsize (points), symbold, symitalic (0 or 1), sheetborder, sheetrulers (0 or 1), sheetcols (a number), sheetrows (a letter), sheetmargin (mm: what the sheet of a new design starts with) }
+              (0 or 1), range (design units), autosave (minutes; 0 for none), symfont (a font name), symsize (points), symbold, symitalic (0 or 1), textfont, textsize, textbold, textitalic (the default text font, for designs made from now on), sheetborder, sheetrulers (0 or 1), sheetcols (a number), sheetrows (a letter), sheetmargin (mm: what the sheet of a new design starts with) }
             OptF := TfrmOptions.Create(Form);
             try
               OptF.LoadFromData(Form.CurrentOptions);
@@ -3721,6 +5607,16 @@ begin
                     OptF.cbSymbolSize.Text := OptVal;
                     OptF.SymbolFontChange(nil);
                   end
+                else if OptKey = 'textfont' then
+                  begin
+                    OptF.cbTextFont.FontName := OptVal;
+                    OptF.TextFontChange(nil);
+                  end
+                else if OptKey = 'textsize' then
+                  begin
+                    OptF.cbTextSize.Text := OptVal;
+                    OptF.TextFontChange(nil);
+                  end
                 else if OptKey = 'rulerunits' then
                 begin
                   OptF.rbRulerMM.Checked := LowerCase(OptVal) <> 'in';
@@ -3730,6 +5626,10 @@ begin
                   OptF.sbBold.Down := OptVal = '1'
                 else if OptKey = 'symitalic' then
                   OptF.sbItalic.Down := OptVal = '1'
+                else if OptKey = 'textbold' then
+                  OptF.sbTextBold.Down := OptVal = '1'
+                else if OptKey = 'textitalic' then
+                  OptF.sbTextItalic.Down := OptVal = '1'
                 else if OptKey = 'reopen' then
                   OptF.cbReopen.Checked := OptVal = '1'
                 else if OptKey = 'sheetborder' then
@@ -3766,6 +5666,32 @@ begin
               OptF.Free;
             end;
             Settle;
+          end
+        else if Cmd = 'colorsquares' then
+          begin
+            { colorsquares : the Colors page of the Options dialog shown with the sheet's colours (as the Colors menu shows it), then closed. Prints COLORSQUARES
+              <id>=<RRGGBB the square shows>/<RRGGBB of the colour> ... for every listed colour }
+            ColF := TfrmOptions.Create(Form);
+            try
+              if (Form.Design <> nil) and (Form.View.Sheet <> nil) then
+                ColF.LoadColors(Form.View.Sheet.Options.Colors)
+              else
+              begin
+                ColT := TUserColors.Create;
+                try ColF.LoadColors(ColT); finally ColT.Free; end;
+              end;
+              ColF.ShowColorsPage;
+              ColF.Show;
+              Settle;
+              OptKey := '';
+              for OptI := UC_WIRE to UC_NOTETEXT_TEXT do
+                if ColF.SwatchColor(OptI) >= 0 then
+                  OptKey := OptKey + ' ' + IntToStr(OptI) + '=' + IntToHex(ColF.SwatchColor(OptI), 6) + '/' + IntToHex(ColF.ColorOf(OptI) and $FFFFFF, 6);
+              WriteLn('COLORSQUARES', OptKey);
+              ColF.Hide;
+            finally
+              ColF.Free;
+            end;
           end
         else if Cmd = 'colors' then
           begin
@@ -3848,19 +5774,25 @@ begin
               ColT.Free;
             end;
           end
+        else if Cmd = 'optionspages' then
+          begin
+            OptF := TfrmOptions.Create(Form);
+            try
+              Form.PrepareOptions(OptF, Form.mOptions.Action);
+              WriteLn('OPTIONSPAGE grid=', Ord((OptF.pcOptions.ActivePage = OptF.tsGrid) and OptF.tbGrid.Checked));
+              Form.PrepareOptions(OptF, Form.miColors.Action);
+              WriteLn('OPTIONSPAGE colors=', Ord((OptF.pcOptions.ActivePage = OptF.tsColors) and OptF.tbColors.Checked),
+                ' wired=', Ord(HasCommand(Form.miColors, @Form.DoOptions)));
+            finally
+              OptF.Free;
+            end;
+          end
         else if Cmd = 'dialogcolors' then
           begin
             { dialogcolors <file> : a picture of the Colors dialog, as it opens now }
             ColF := TfrmOptions.Create(Form);
             try
-              if (Form.Design <> nil) and (Form.View.Sheet <> nil) then
-                ColF.LoadColors(Form.View.Sheet.Options.Colors)
-              else
-              begin
-                ColT := TUserColors.Create;
-                try ColF.LoadColors(ColT); finally ColT.Free; end;
-              end;
-              ColF.DefaultColorsTab := true;
+              Form.PrepareOptions(ColF, Form.miColors.Action);
               ColF.Show;
               Settle;
               SaveForm(ColF, T[1]);
@@ -3888,7 +5820,7 @@ begin
             end;
           end
         else if Cmd = 'themeinfo' then
-          WriteLn('THEMEINFO dark=', Ord(Form.Theme = themeDark), ' caption=', Form.mTheme.Caption, ' setting=', Ord(ProgramSettings.DarkMode))
+          WriteLn('THEMEINFO dark=', Ord(Form.Theme = themeDark), ' caption=', Form.mTheme.Caption, ' setting=', Ord(AppSettings.DarkMode))
         else if Cmd = 'dotheme' then
           begin
             { dotheme : View > Dark Mode / Light Mode chosen from the menu }
@@ -4013,7 +5945,7 @@ begin
               begin
                 Form.View.CancelTool;
                 BomF.KeepInSettings;
-                SaveSettings;
+                AppSettings.Save;
                 Form.sbMainBar.Panels[0].Text := '';
                 BomOk := Form.WritePartsList(BomF.FileName, BomF.Options);
                 WriteLn('PARTSLIST wrote=', Ord(BomOk), ' status=', Form.sbMainBar.Panels[0].Text);
@@ -4211,7 +6143,7 @@ begin
         else if Cmd = 'printdialog' then
           begin
             { printdialog <name>=<value> ... : File > Print answered as a person does (no dialog is shown). Names: scale (typed in the Scale box), bw (0 1), sheets (current all), fit
-              (0 1), from, to, copies, collate (what the system's Print dialog would give), press (ok cancel). Prints PRINTDIALOG <what it showed, the choices when the button was
+              (0 1), from, to, copies, collate (what the system's Print dialog would give), copybox (0 1: the Print copies check box) and copynum (typed in its box), press (ok cancel). Prints PRINTDIALOG <what it showed, the choices when the button was
               pressed and what happened> }
             AnnoOpts := TStringList.Create;
             try
@@ -4323,11 +6255,11 @@ begin
             try
               BomOk := True; Vhdl := False;
               WriteLn('ERCDIALOG start word=', ErcOptionsToWord(ErcF.Options), ' title=', ErcF.Caption, ' errors=', ErcF.gbErrors.Caption, ' warnings=', ErcF.gbWarnings.Caption,
-                ' button=', ErcF.btnOK.Caption, ' boxes=', Ord(ErcF.cbDupRef.Checked), Ord(ErcF.cbUnConnect.Checked), Ord(ErcF.cbNoConnect.Checked), Ord(ErcF.cbUnassigned.Checked),
-                Ord(ErcF.cbPower.Checked), Ord(ErcF.cbOutputPwr.Checked), Ord(ErcF.cbOutput.Checked), Ord(ErcF.cbNoOutput.Checked), Ord(ErcF.cbUnConnected.Checked),
-                Ord(ErcF.cbMultiple.Checked), Ord(ErcF.cbNonCase.Checked), ' captions=', ErcF.cbDupRef.Caption, '|', ErcF.cbUnConnect.Caption, '|', ErcF.cbNoConnect.Caption, '|',
-                ErcF.cbUnassigned.Caption, '|', ErcF.cbPower.Caption, '|', ErcF.cbOutputPwr.Caption, '|', ErcF.cbOutput.Caption, '|', ErcF.cbNoOutput.Caption, '|',
-                ErcF.cbUnConnected.Caption, '|', ErcF.cbMultiple.Caption, '|', ErcF.cbNonCase.Caption);
+                ' button=', ErcF.btnOK.Caption, ' boxes=', Ord(ErcF.clbErrors.Checked[deDupRef]), Ord(ErcF.clbErrors.Checked[deUnConnect]), Ord(ErcF.clbErrors.Checked[deNoConnect]), Ord(ErcF.clbErrors.Checked[deUnassigned]),
+                Ord(ErcF.clbWarnings.Checked[dwPower]), Ord(ErcF.clbWarnings.Checked[dwOutputPower]), Ord(ErcF.clbWarnings.Checked[dwOutput]), Ord(ErcF.clbWarnings.Checked[dwNoOutput]), Ord(ErcF.clbWarnings.Checked[dwUnConnected]),
+                Ord(ErcF.clbWarnings.Checked[dwMultiple]), Ord(ErcF.clbWarnings.Checked[dwNonCase]), ' captions=', ErcF.clbErrors.Items[deDupRef], '|', ErcF.clbErrors.Items[deUnConnect], '|', ErcF.clbErrors.Items[deNoConnect], '|',
+                ErcF.clbErrors.Items[deUnassigned], '|', ErcF.clbWarnings.Items[dwPower], '|', ErcF.clbWarnings.Items[dwOutputPower], '|', ErcF.clbWarnings.Items[dwOutput], '|', ErcF.clbWarnings.Items[dwNoOutput], '|',
+                ErcF.clbWarnings.Items[dwUnConnected], '|', ErcF.clbWarnings.Items[dwMultiple], '|', ErcF.clbWarnings.Items[dwNonCase]);
               for OptI := 1 to T.Count - 1 do
               begin
                 OptKey := LowerCase(Copy(T[OptI], 1, Pos('=', T[OptI]) - 1));
@@ -4338,36 +6270,43 @@ begin
                   Vhdl := OptVal = '1'
                 else if OptKey = 'cancel' then
                   BomOk := OptVal <> '1'
+                else if OptKey = 'partcheck' then
+                  ErcF.cbPartCheck.Checked := OptVal = '1'
+                else if OptKey = 'unresolved' then
+                  ErcF.cbbUnresolved.ItemIndex := StrToIntDef(OptVal, 1)
+                else if OptKey = 'oversized' then
+                  ErcF.cbOversized.Checked := OptVal = '1'
                 else if OptKey = 'dupref' then
-                  ErcF.cbDupRef.Checked := OptVal = '1'
+                  ErcF.clbErrors.Checked[deDupRef] := OptVal = '1'
                 else if OptKey = 'unconnect' then
-                  ErcF.cbUnConnect.Checked := OptVal = '1'
+                  ErcF.clbErrors.Checked[deUnConnect] := OptVal = '1'
                 else if OptKey = 'noconnect' then
-                  ErcF.cbNoConnect.Checked := OptVal = '1'
+                  ErcF.clbErrors.Checked[deNoConnect] := OptVal = '1'
                 else if OptKey = 'unassigned' then
-                  ErcF.cbUnassigned.Checked := OptVal = '1'
+                  ErcF.clbErrors.Checked[deUnassigned] := OptVal = '1'
                 else if OptKey = 'power' then
-                  ErcF.cbPower.Checked := OptVal = '1'
+                  ErcF.clbWarnings.Checked[dwPower] := OptVal = '1'
                 else if OptKey = 'outputpwr' then
-                  ErcF.cbOutputPwr.Checked := OptVal = '1'
+                  ErcF.clbWarnings.Checked[dwOutputPower] := OptVal = '1'
                 else if OptKey = 'output' then
-                  ErcF.cbOutput.Checked := OptVal = '1'
+                  ErcF.clbWarnings.Checked[dwOutput] := OptVal = '1'
                 else if OptKey = 'nooutput' then
-                  ErcF.cbNoOutput.Checked := OptVal = '1'
+                  ErcF.clbWarnings.Checked[dwNoOutput] := OptVal = '1'
                 else if OptKey = 'unconnected' then
-                  ErcF.cbUnConnected.Checked := OptVal = '1'
+                  ErcF.clbWarnings.Checked[dwUnConnected] := OptVal = '1'
                 else if OptKey = 'multiple' then
-                  ErcF.cbMultiple.Checked := OptVal = '1'
+                  ErcF.clbWarnings.Checked[dwMultiple] := OptVal = '1'
                 else if OptKey = 'nondistinct' then
-                  ErcF.cbNonCase.Checked := OptVal = '1'
+                  ErcF.clbWarnings.Checked[dwNonCase] := OptVal = '1'
                 else
                   WriteLn('ERCDIALOG unknown name: ', OptKey);
               end;
               WriteLn('ERCDIALOG pressed word=', ErcOptionsToWord(ErcF.Options), ' vhdl=', Ord(Vhdl), ' ok=', Ord(BomOk));
+              WriteLn('ERCDIALOG parts check=', Ord(ErcF.cbPartCheck.Checked), ' unresolved=', ErcF.cbbUnresolved.ItemIndex, ' oversized=', Ord(ErcF.cbOversized.Checked), ' dimmed=', Ord(not ErcF.cbbUnresolved.Enabled), ' items=', ErcF.cbbUnresolved.Items.CommaText);
               if BomOk then
               begin
                 OptI := Form.FinishErcDialog(ErcF, Vhdl);
-                WriteLn('ERCDIALOG errors=', OptI, ' word=', ProgramSettings.ErcWord);
+                WriteLn('ERCDIALOG errors=', OptI, ' word=', AppSettings.ErcWord);
               end;
             finally
               ErcF.Free;
@@ -4382,15 +6321,15 @@ begin
               OptKey := LowerCase(Copy(T[OptI], 1, Pos('=', T[OptI]) - 1));
               OptVal := Copy(T[OptI], Pos('=', T[OptI]) + 1, MaxInt);
               if OptKey = 'on' then
-                ProgramSettings.PartCheck := OptVal = '1'
+                AppSettings.PartCheck := OptVal = '1'
               else if OptKey = 'unresolved' then
-                ProgramSettings.PartCheckUnresolved := StrToIntDef(OptVal, 1)
+                AppSettings.PartCheckUnresolved := StrToIntDef(OptVal, 1)
               else if OptKey = 'oversized' then
-                ProgramSettings.PartCheckOversized := OptVal = '1'
+                AppSettings.PartCheckOversized := OptVal = '1'
               else
                 WriteLn('PARTCHECK unknown name: ', OptKey);
             end;
-            WriteLn('PARTCHECK on=', Ord(ProgramSettings.PartCheck), ' unresolved=', ProgramSettings.PartCheckUnresolved, ' oversized=', Ord(ProgramSettings.PartCheckOversized));
+            WriteLn('PARTCHECK on=', Ord(AppSettings.PartCheck), ' unresolved=', AppSettings.PartCheckUnresolved, ' oversized=', Ord(AppSettings.PartCheckOversized));
           end
         else if Cmd = 'check' then
           begin
@@ -4469,16 +6408,16 @@ begin
             { sessioninfo : what is remembered: SESSIONINFO reopen=<0|1> active=<n> files=<a>|<b>|... }
             OptKey := '';
             for OptI := 0 to SESSION_MAX - 1 do
-              if ProgramSettings.SessionFiles[OptI] <> '' then
-                OptKey := OptKey + ProgramSettings.SessionFiles[OptI] + '|';
-            WriteLn('SESSIONINFO reopen=', Ord(ProgramSettings.ReopenDesigns), ' active=', ProgramSettings.SessionActive, ' files=', OptKey);
+              if AppSettings.SessionFiles[OptI] <> '' then
+                OptKey := OptKey + AppSettings.SessionFiles[OptI] + '|';
+            WriteLn('SESSIONINFO reopen=', Ord(AppSettings.ReopenDesigns), ' active=', AppSettings.SessionActive, ' files=', OptKey);
           end
         else if Cmd = 'layoutinfo' then
           begin
             { layoutinfo : LAYOUT left= top= width= height= max= leftw= previewh= (the window and the splitters now), then SAVED left= top= width= height= max= leftw= previewh= (what was loaded from the registry) }
             WriteLn('LAYOUT left=', Form.Left, ' top=', Form.Top, ' width=', Form.Width, ' height=', Form.Height, ' max=', Ord(Form.WindowState = wsMaximized), ' leftw=', Form.pnlLeft.Width,
               ' previewh=', Form.frameLibraryPanel.pbPreview.Height);
-            with ProgramSettings do
+            with AppSettings do
               WriteLn('SAVED left=', WinLeft, ' top=', WinTop, ' width=', WinWidth, ' height=', WinHeight, ' max=', Ord(WinMaximized), ' leftw=', SplitLeftWidth, ' previewh=', SplitPreviewHeight);
           end
         else if Cmd = 'layoutset' then
@@ -4492,7 +6431,7 @@ begin
           end
         else if Cmd = 'fitwindow' then
           begin
-            { fitwindow <l> <t> <w> <h> <minw> <minh> <work areas as l,t,r,b ...> : FitSavedWindow: FITWINDOW ok=<0|1> l t r b }
+            { fitwindow <l> <t> <w> <h> <minw> <minh> <work areas as l,t,r,b ...> : TAppSettings.FitSavedWindow: FITWINDOW ok=<0|1> l t r b }
             SetLength(FitWorks, T.Count - 7);
             for k := 7 to T.Count - 1 do
               begin
@@ -4504,9 +6443,12 @@ begin
                   FitParts.Free;
                 end;
               end;
-            FitOk := FitSavedWindow(Rect(StrToInt(T[1]), StrToInt(T[2]), StrToInt(T[1]) + StrToInt(T[3]), StrToInt(T[2]) + StrToInt(T[4])), FitWorks, StrToInt(T[5]), StrToInt(T[6]), FitRect);
+            FitOk := TAppSettings.FitSavedWindow(Rect(StrToInt(T[1]), StrToInt(T[2]), StrToInt(T[1]) + StrToInt(T[3]), StrToInt(T[2]) + StrToInt(T[4])), FitWorks, StrToInt(T[5]), StrToInt(T[6]), FitRect);
             WriteLn('FITWINDOW ok=', Ord(FitOk), ' ', FitRect.Left, ' ', FitRect.Top, ' ', FitRect.Right, ' ', FitRect.Bottom);
           end
+        else if Cmd = 'settingswrites' then
+          { settingswrites : SETTINGSWRITES <how many times the settings were written to the registry this run> }
+          WriteLn('SETTINGSWRITES ', AppSettings.Writes)
         else if Cmd = 'closequery' then
           begin
             { closequery : what happens when the window is closed: the check for unsaved changes (so only with none), and the session is remembered }
@@ -4563,6 +6505,105 @@ begin
                 WriteLn('PRODUCT ', Pr.Manufacturer, '|', Pr.MPN, '|', Pr.Verdict, '|', Pr.Undersized, '|', Pr.Missing, '|', Pr.Mismatch, '|', Pr.Oversized);
             WriteLn('PRODUCT end');
           end
+        else if Cmd = 'pdbedit' then
+          begin
+            { pdbedit <file> : opens the parts file for editing; PARTSEDIT ok or PARTSEDIT error <message> }
+            FreeAndNil(ScriptParts);
+            ScriptParts := TPartsLibrary.Create;
+            try
+              ScriptParts.OpenForEdit(T[1]);
+              WriteLn('PARTSEDIT ok');
+            except
+              on E: EPartsError do
+              begin
+                FreeAndNil(ScriptParts);
+                WriteLn('PARTSEDIT error ', E.Message);
+              end;
+            end;
+          end
+        else if Cmd = 'pdbaddproduct' then
+          begin
+            { pdbaddproduct <partindex> <manufacturer> <mpn> : PRODUCTADD <id> or PRODUCTADD error <message> }
+            try
+              k := 0;
+              Txt := IntToStr(ScriptParts.AddProduct(ScriptParts.Parts[StrToInt(T[1])].ClassID, T[2], T[3], '', '', 'active'));
+              WriteLn('PRODUCTADD ', Txt);
+            except
+              on E: EPartsError do WriteLn('PRODUCTADD error ', E.Message);
+            end;
+          end
+        else if Cmd = 'pdbdelproduct' then
+          begin
+            ScriptParts.DeleteProduct(StrToInt64(T[1]));
+            WriteLn('PRODUCTDEL ok');
+          end
+        else if Cmd = 'pdboutline' then
+          begin
+            { pdboutline list <productid> | add <productid> <name> <dxf> [mm per unit] | update <outlineid> <name> <dxf> [mm per unit] | drawing <outlineid> <outfile> | delete <outlineid>
+                          | term set <outlineid> <objectid> <x> <y> | term clear <outlineid> <objectid> | term list <outlineid> ;
+              prints OUTLINE <id>|<product>|<name>|<units>|<width>|<height>|<terminals>, OUTLINEADD <id>, OUTLINETERM <object>|<x>|<y>, OUTLINE ok or OUTLINE error <message> }
+            try
+              if T[1] = 'list' then
+              begin
+                for OlI in ScriptParts.Outlines(StrToInt64(T[2])) do
+                  WriteLn('OUTLINE ', OlI.OutlineID, '|', OlI.ProductID, '|', OlI.Name, '|', OlI.Units, '|', FormatFloat('0.###', OlI.Width), '|', FormatFloat('0.###', OlI.Height), '|', OlI.TerminalCount);
+                WriteLn('OUTLINE end');
+              end
+              else if (T[1] = 'add') or (T[1] = 'update') then
+              begin
+                DxfOpt := DefaultDxfOptions;
+                if T.Count > 5 then
+                  DxfOpt.MmPerUnit := Num(T[5]);
+                DxfD := TDxfDrawing.Create;
+                try
+                  DxfD.LoadFromFile(T[4]);
+                  DxfXml := DxfToSymbolXml(DxfD, DxfOpt, DxfW, DxfH);
+                finally
+                  DxfD.Free;
+                end;
+                if T[1] = 'add' then
+                begin
+                  Txt := IntToStr(ScriptParts.AddOutline(StrToInt64(T[2]), T[3], DxfXml, DxfW, DxfH));
+                  WriteLn('OUTLINEADD ', Txt);
+                end
+                else
+                begin
+                  ScriptParts.UpdateOutline(StrToInt64(T[2]), T[3], DxfXml, DxfW, DxfH);
+                  WriteLn('OUTLINE ok');
+                end;
+              end
+              else if T[1] = 'drawing' then
+              begin
+                DxfSl := TStringList.Create;
+                try
+                  DxfSl.Text := ScriptParts.OutlineDrawing(StrToInt64(T[2]));
+                  DxfSl.SaveToFile(T[3]);
+                finally
+                  DxfSl.Free;
+                end;
+                WriteLn('OUTLINE ok');
+              end
+              else if T[1] = 'delete' then
+              begin
+                ScriptParts.DeleteOutline(StrToInt64(T[2]));
+                WriteLn('OUTLINE ok');
+              end
+              else if T[1] = 'term' then
+              begin
+                if T[2] = 'set' then
+                  ScriptParts.SetOutlineTerminal(StrToInt64(T[3]), StrToInt64(T[4]), Num(T[5]), Num(T[6]))
+                else if T[2] = 'clear' then
+                  ScriptParts.ClearOutlineTerminal(StrToInt64(T[3]), StrToInt64(T[4]))
+                else
+                  for OlT in ScriptParts.OutlineTerminals(StrToInt64(T[3])) do
+                    WriteLn('OUTLINETERM ', OlT.ObjectID, '|', FormatFloat('0.###', OlT.X), '|', FormatFloat('0.###', OlT.Y));
+                WriteLn('OUTLINE ok');
+              end;
+            except
+              on E: EPartsError do WriteLn('OUTLINE error ', E.Message);
+              on E: Exception do WriteLn('OUTLINE error ', E.Message);
+            end;
+          end
         else if Cmd = 'pdbupgrade' then
           begin
             { pdbupgrade <file> <current version> <step SQL> ... : runs UpgradePartsFile with these steps (the SQL of each step is one token, '_' for a space); PARTSUPGRADE <version> or PARTSUPGRADE error <message> }
@@ -4600,10 +6641,146 @@ begin
                 else
                   WriteLn('PDBTAB error ', PartsError);
               end
+              else if LowerCase(T[1]) = 'filter' then
+              begin
+                { pdbtab filter [text] : the search box (no text clears it); PDBTAB filter shown=<parts shown> rows=<rows> caption=.. }
+                Txt := '';
+                for PrgK := 2 to T.Count - 1 do
+                  Txt := Txt + IfThen(PrgK > 2, ' ', '') + T[PrgK];
+                SetPartsFilter(Txt);
+                WriteLn('PDBTAB filter shown=', PartsShownCount, ' rows=', PartsRowCount, ' caption=', lbPartsCaption.Caption);
+              end
+              else if LowerCase(T[1]) = 'page' then
+              begin
+                { pdbtab page symbols|parts : the library panel's tab; PDBTAB page=<index> caption=<tab caption> }
+                if LowerCase(T[2]) = 'symbols' then
+                  pcLibrary.ActivePage := tsSymbols
+                else
+                  pcLibrary.ActivePage := tsParts;
+                Settle;
+                WriteLn('PDBTAB page=', pcLibrary.ActivePageIndex, ' caption=', pcLibrary.ActivePage.Caption);
+              end
+              else if LowerCase(T[1]) = 'shot' then
+              begin
+                { pdbtab shot <bmp> [rows] : a picture of the whole window (C7); PDBSHOT <file> list=<left>,<top>,<width>,<height> (pixels of the picture) icon=<icon side> rows=<top>:<height>,.. of the
+                  first rows (default 12) }
+                Settle;
+                SaveForm(Form, T[2]);
+                Pt0 := lvParts.ClientToScreen(Point(0, 0));
+                Pt1 := Form.ClientToScreen(Point(0, 0));
+                Txt := '';
+                for PrgK := 0 to Min(lvParts.Items.Count, 12) - 1 do
+                  Txt := Txt + IfThen(PrgK > 0, ',', '') + IntToStr(lvParts.Items[PrgK].DisplayRect(drBounds).Top) + ':' + IntToStr(lvParts.Items[PrgK].DisplayRect(drBounds).Bottom - lvParts.Items[PrgK].DisplayRect(drBounds).Top);
+                WriteLn('PDBSHOT ', T[2], ' list=', Pt0.X - Pt1.X, ',', Pt0.Y - Pt1.Y, ',', lvParts.ClientWidth, ',', lvParts.ClientHeight, ' icon=', PartIconSize, ' fontsize=', lvParts.Font.Size, ' rows=', Txt);
+              end
+              else if LowerCase(T[1]) = 'scale' then
+              begin
+                { pdbtab scale [percent] : the screen scaling the list pictures follow (150: a 24 picture is 36 pixels); PDBTAB scale=<percent> size=<logical> pixels=<pixels of the list's image> glyphs=<stored size
+                  each of the first rows got, comma separated> }
+                if T.Count > 2 then
+                  SetScalePercent(StrToInt(T[2]));
+                Txt := '';
+                for PrgK := 0 to Min(PartsRowCount, 8) - 1 do
+                  Txt := Txt + IfThen(PrgK > 0, ',', '') + IntToStr(PartsRowGlyphSize(PrgK));
+                WriteLn('PDBTAB scale=', ScalePercent, ' size=', PartIconSize, ' pixels=', IconPixels, ' glyphs=', Txt);
+              end
+              else if LowerCase(T[1]) = 'icons' then
+              begin
+                { pdbtab icons : the menu's Make missing icons; PDBTAB icons made=<parts that got icons> }
+                WriteLn('PDBTAB icons made=', MakeMissingIcons, ' error=', PartsError);
+              end
+              else if LowerCase(T[1]) = 'loadall' then
+              begin
+                { pdbtab loadall : reads every icon now; PDBGLYPHS pending=<icons not read yet> }
+                LoadAllGlyphs;
+                WriteLn('PDBGLYPHS pending=', PartsGlyphPending);
+              end
+              else if LowerCase(T[1]) = 'wait' then
+              begin
+                { pdbtab wait [ms] : lets the icon thread deliver (up to ms, default 20000) until every icon is made; PDBGLYPHS pending=<icons not made yet> waited=<ms> }
+                PrgK := 0;
+                PrgT := GetTickCount64;
+                while (PartsGlyphPending > 0) and (GetTickCount64 - PrgT < QWord(StrToIntDef(IfThen(T.Count > 2, T[2], '20000'), 20000))) do
+                begin
+                  Application.ProcessMessages;
+                  Sleep(5);
+                end;
+                WriteLn('PDBGLYPHS pending=', PartsGlyphPending, ' waited=', GetTickCount64 - PrgT, ' made=', PartsGlyphsMade, ' thread=', PartsThreadDelivered);
+              end
+              else if LowerCase(T[1]) = 'glyphs' then
+                { pdbtab glyphs : PDBGLYPHS pending=<icons not read yet> (the rest are read a few at a time by a timer) }
+                WriteLn('PDBGLYPHS pending=', PartsGlyphPending)
+              else if LowerCase(T[1]) = 'perf' then
+                { pdbtab perf : PDBPERF load=<ms of the last icon load> show=<ms of the last list fill> rows=<rows> }
+                WriteLn('PDBPERF load=', PartsLoadMs, ' show=', PartsShowMs, ' rows=', PartsRowCount)
+              else if LowerCase(T[1]) = 'libs' then
+              begin
+                { pdbtab libs : PDBLIBS count=<open libraries> active=<index shown, -1 none> names=<the drop-down's lines, | between> recent=<recent files, | between> }
+                Txt := '';
+                for PrgK := 0 to cbPartsLib.Items.Count - 1 do
+                  Txt := Txt + IfThen(PrgK > 0, '|', '') + cbPartsLib.Items[PrgK];
+                WriteLn('PDBLIBS count=', PartsLibraryCount, ' active=', ActivePartsIndex, ' names=', Txt, ' recent=', RecentFilesText);
+              end
+              else if LowerCase(T[1]) = 'activate' then
+              begin
+                { pdbtab activate <index> : the drop-down chooses that library (PDBTAB activate rows=<rows> caption=..) }
+                ActivatePartsLibrary(StrToIntDef(T[2], -1));
+                WriteLn('PDBTAB activate rows=', PartsRowCount, ' caption=', lbPartsCaption.Caption);
+              end
+              else if LowerCase(T[1]) = 'close' then
+              begin
+                { pdbtab close : the Close button (the library shown is closed and the next shown) }
+                ClosePartsFile;
+                WriteLn('PDBTAB close rows=', PartsRowCount, ' caption=', lbPartsCaption.Caption);
+              end
+              else if LowerCase(T[1]) = 'menu' then
+              begin
+                { pdbtab menu [place|edit|products|guid] : the pop-up menu of the chosen row. Without a word: PDBMENU <four digits: which commands are enabled>. With one: runs it, then
+                  PDBMENU ran <word> editor=<the editor tab's state or none> clipboard=<text>  (the clipboard is cleared first) }
+                if T.Count < 3 then
+                  WriteLn('PDBMENU ', PartsMenuState)
+                else
+                begin
+                  Clipboard.AsText := '';
+                  if LowerCase(T[2]) = 'place' then PartsMenuCommand(0)
+                  else if LowerCase(T[2]) = 'edit' then PartsMenuCommand(1)
+                  else if LowerCase(T[2]) = 'products' then PartsMenuCommand(2)
+                  else PartsMenuCommand(3);
+                  Settle;
+                  WriteLn('PDBMENU ran ', T[2], ' editor=', Form.PartsEditorState, ' clipboard=', Clipboard.AsText);
+                end;
+              end
+              else if LowerCase(T[1]) = 'hint' then
+              begin
+                { pdbtab hint <row> : the hint the row shows; PDBHINT <line>|<line>... (empty for a heading) }
+                WriteLn('PDBHINT ', StringReplace(PartHintText(StrToIntDef(T[2], -1)), LineEnding, '|', [rfReplaceAll]));
+              end
+              else if LowerCase(T[1]) = 'iconsize' then
+              begin
+                { pdbtab iconsize [n] : sets the side of the pictures (16..64) when n is given; PDBTAB iconsize=<side> glyphs=<size stored for each of the first rows, comma separated> }
+                if T.Count > 2 then
+                  SetPartIconSize(StrToIntDef(T[2], 24));
+                Txt := '';
+                for PrgK := 0 to Min(PartsRowCount, 12) - 1 do
+                  Txt := Txt + IfThen(PrgK > 0, ',', '') + IntToStr(PartsRowGlyphSize(PrgK));
+                WriteLn('PDBTAB iconsize=', PartIconSize, ' glyphs=', Txt);
+              end
+              else if LowerCase(T[1]) = 'group' then
+              begin
+                { pdbtab group on|off : the Group by class box; PDBTAB group rows=<rows> }
+                SetPartsGroup(LowerCase(T[2]) = 'on');
+                WriteLn('PDBTAB group rows=', PartsRowCount);
+              end
+              else if LowerCase(T[1]) = 'sort' then
+              begin
+                { pdbtab sort <0|1> : a click on the heading of that column (0 Part, 1 Class); PDBTAB sort rows=<rows> }
+                ClickPartsColumn(StrToIntDef(T[2], -1));
+                WriteLn('PDBTAB sort rows=', PartsRowCount);
+              end
               else if LowerCase(T[1]) = 'rows' then
               begin
                 for k := 0 to PartsRowCount - 1 do
-                  WriteLn('PDBROW ', k, '|', PartsRowText(k), '|', PartsRowImage(k));
+                  WriteLn('PDBROW ', k, '|', PartsRowText(k), '|', PartsRowImage(k), IfThen(PartsRowIsGroup(k), '|group', ''));
                 WriteLn('PDBTAB images=', ilParts.Count, ' size=', ilParts.Width, 'x', ilParts.Height);
               end
               else if LowerCase(T[1]) = 'pixel' then
@@ -4622,6 +6799,17 @@ begin
                 WriteLn('PDBTAB selected=', SelectedPartIndex);
               end;
           end
+        else if Cmd = 'pdbdrop' then
+          begin
+            { pdbdrop <row> <x mm> <y mm> [yes|no] : drags a part of the Parts tab onto the sheet and drops it at the point (C5); PDBDROP <row> <placed|refused|nosheet|blocked|nosymbol|nopart> }
+            if T.Count > 4 then
+              if LowerCase(T[4]) = 'yes' then
+                Form.PartsWarnMode := 1
+              else
+                Form.PartsWarnMode := 2;
+            WriteLn('PDBDROP ', T[1], ' ', Form.DropPartRow(StrToInt(T[1]), Num(T[2]), Num(T[3])));
+            Settle;
+          end
         else if Cmd = 'pdbplace' then
           begin
             { pdbplace <row> <x mm> <y mm> [yes|no] : double clicks a part of the Parts tab and puts it down at the point; yes / no answer the compatibility warning in advance (default: ask like a person).
@@ -4633,6 +6821,24 @@ begin
                 Form.PartsWarnMode := 2;
             WriteLn('PDBPLACE ', T[1], ' ', Form.PlacePartRow(StrToInt(T[1]), Num(T[2]), Num(T[3])));
             Settle;
+          end
+        else if Cmd = 'rungtextsheet' then
+          begin
+            { rungtextsheet <sheet from 1 | 0 = Cancel> : right click > Add Symbol Rung Text On Sheet... on the chosen symbol, the dialog answered with that sheet;
+              RUNGTEXTSHEET items=[the sheets listed, | between] sheet=<the sheet shown after, from 1> sel=<the class chosen> visible=<the menu item shown 0|1> }
+            Form.BuildObjectsMenu(True);
+            SheetPickAuto := Round(Num(T[1])) - 1;
+            SheetPickItems := '';
+            try
+              Form.ContextRungTextSheetClick(nil);
+            finally
+              SheetPickAuto := -2;
+            end;
+            Settle;
+            EnclTxt := '';
+            if Form.View.SelectedCount = 1 then
+              EnclTxt := Form.View.SelectedObject(0).ClassName + ' frame=' + PropFrameKeyOfObject(Form.View.SelectedObject(0));
+            WriteLn('RUNGTEXTSHEET items=[', SheetPickItems, '] sheet=', Form.View.SheetIndex + 1, ' sel=', EnclTxt);
           end
         else if Cmd = 'rungref' then
           begin
@@ -4677,7 +6883,7 @@ begin
           end
         else if Cmd = 'partribbon' then
           begin
-            { partribbon [pick <n> | press] : the Part page of the ribbon. Alone it prints PARTRIBBON visible=<0|1> title=[part name and reference] object=[chosen object] button=[Goto|Place] enabled=<0|1>
+            { partribbon [pick <n> | press | copy] : the Part page of the ribbon. Alone it prints PARTRIBBON visible=<0|1> title=[part name and reference] object=[chosen object] button=[Goto|Place] enabled=<0|1> dropdown=<0|1>
               index=<chosen> glyph=<0|1> items=[object line|...]; pick chooses item n of its list (0-based), press clicks the button (PARTRIBBON press <goto|placed|nosymbol|refused|blocked|none>); a placed symbol
               is put down with a click (clickmm) as usual }
             if (T.Count > 2) and (LowerCase(T[1]) = 'pick') then
@@ -4686,8 +6892,154 @@ begin
             begin
               WriteLn('PARTRIBBON press ', Form.PartRibbonPress);
               Settle;
+            end
+            else if (T.Count > 1) and (LowerCase(T[1]) = 'copy') then
+            begin
+              WriteLn('PARTRIBBON copy ', Form.PartRibbonCopy);      { (Place on Clipboard: the arrow of the Place button) }
+              Settle;
             end;
             WriteLn('PARTRIBBON ', Form.PartRibbonState);
+          end
+        else if Cmd = 'starter' then
+          begin
+            { starter <file> : Parts > Add Starter Parts without the question, to the library file; prints STARTER <added> <existing> <classes> or STARTER error <message> }
+            Lib := TPartsLibrary.Create;
+            try
+              try
+                Lib.OpenForEdit(T[1]);
+                SR := AddStarterParts(Lib);
+                WriteLn('STARTER ', SR.Added, ' ', SR.Existing, ' ', SR.Classes);
+              except
+                on E: EPartsError do
+                  WriteLn('STARTER error ', E.Message);
+              end;
+            finally
+              Lib.Free;
+            end;
+          end
+        else if Cmd = 'netcheck' then
+          begin
+            { netcheck [all] : the nets with a part pin that have a problem (no attributes, or pins that do not agree), or with 'all' every net with a part pin; prints NETCHECK <count>, then NET <name>|<part pins> for each }
+            WriteLn('NETCHECK ', Form.NetCheckRun(True, (T.Count > 1) and (LowerCase(T[1]) = 'all')));
+            Write(Form.NetCheckListText);
+          end
+        else if Cmd = 'netset' then
+          begin
+            { netset <index> <signal>|<voltage>|<current> : chooses that net of the list (shows it on the drawing) and records the three entries without the dialog; prints NETSET <what was selected> <name> }
+            Txt := '';
+            for PrgK := 2 to T.Count - 1 do
+              Txt := Txt + IfThen(PrgK > 2, ' ', '') + T[PrgK];
+            NSL := TStringList.Create;
+            try
+              NSL.Delimiter := '|';
+              NSL.StrictDelimiter := True;
+              NSL.DelimitedText := Txt;
+              while NSL.Count < 3 do
+                NSL.Add('');
+              WriteLn('NETSET ', Form.NetSetScript(StrToIntDef(T[1], -1), NSL[0], NSL[1], NSL[2]));
+            finally
+              NSL.Free;
+            end;
+            Settle;
+          end
+        else if Cmd = 'partpins' then
+          begin
+            { partpins : the pins of every placed part of the current sheet; prints PARTPIN <reference>|<pin>|<pin name>|<object>|<kind>|<channel>|<function>|<direction>|<signal>|<voltage>|<current> }
+            for PrgK := 0 to Form.View.Sheet.Drawing.Count - 1 do
+              if Form.View.Sheet.Drawing[PrgK].GetType = xMethodEx3 then
+                with TDrawMethod(Form.View.Sheet.Drawing[PrgK]) do
+                  if GetSymbolData is TDesignFileSymbol then
+                    for m := 0 to High(TDesignFileSymbol(GetSymbolData).PartInfo.Pins) do
+                      with TDesignFileSymbol(GetSymbolData).PartInfo.Pins[m] do
+                        WriteLn('PARTPIN ', GetRef, '|', Pin, '|', PinName, '|', ObjectName, '|', ObjectKind, '|', Channel, '|', Func, '|', Direction, '|', Signal, '|',
+                          IfThen(HasVoltage, FormatNetNumber(Voltage), ''), '|', IfThen(HasCurrent, FormatNetNumber(Current), ''));
+          end
+        else if Cmd = 'dxfimport' then
+          begin
+            { dxfimport <file> [mm per unit, 0 = from the file] [layers, comma separated, - = all] [out xml file] : reads an ASCII DXF and makes the footprint drawing (B9a);
+              prints DXF entities=<n> lines= polys= circles= arcs= texts= units=<mm per unit> known=<0|1> width=<mm> height=<mm> skipped=<TYPE=n,..> approx=<n> layers=<a,b> symbol=<1 when the XML loads as a drawing> objects=<n> }
+            DxfOpt := DefaultDxfOptions;
+            if T.Count > 2 then
+              DxfOpt.MmPerUnit := Num(T[2]);
+            if (T.Count > 3) and (T[3] <> '-') then
+              DxfOpt.Layers := T[3];
+            DxfD := TDxfDrawing.Create;
+            try
+              try
+                DxfD.LoadFromFile(T[1]);
+              except
+                on E: Exception do
+                begin
+                  WriteLn('DXF error=', E.Message);
+                  DxfD.Free;
+                  DxfD := nil;
+                end;
+              end;
+              if DxfD <> nil then
+              begin
+                DxfXml := DxfToSymbolXml(DxfD, DxfOpt, DxfW, DxfH);
+                DxfPv := TSymbolPreview.Create;
+                try
+                  WriteLn('DXF entities=', DxfD.Count, ' lines=', DxfD.CountOf(dkLine), ' polys=', DxfD.CountOf(dkPoly), ' circles=', DxfD.CountOf(dkCircle), ' arcs=', DxfD.CountOf(dkArc),
+                    ' texts=', DxfD.CountOf(dkText), ' units=', FormatFloat('0.######', DxfD.MmPerUnit), ' known=', Ord(DxfD.UnitsKnown), ' width=', FormatFloat('0.###', DxfW),
+                    ' height=', FormatFloat('0.###', DxfH), ' skipped=', DxfD.SkippedText, ' approx=', DxfD.Approximated, ' layers=', DxfD.Layers.CommaText,
+                    ' symbol=', Ord(DxfPv.SetXml(DxfXml, 'footprint')));
+                finally
+                  DxfPv.Free;
+                end;
+                if T.Count > 4 then
+                begin
+                  DxfSl := TStringList.Create;
+                  try
+                    DxfSl.Text := DxfXml;
+                    DxfSl.SaveToFile(T[4]);
+                  finally
+                    DxfSl.Free;
+                  end;
+                end;
+              end;
+            finally
+              DxfD.Free;
+            end;
+          end
+        else if Cmd = 'netwindow' then
+          WriteLn('NETWINDOW ', Form.NetWindowState)
+        else if Cmd = 'netattrs' then
+          begin
+            { netattrs : the attributes the design keeps; prints NETATTRS <count>, then NETATTR <name>|<signal>|<voltage>|<current> for each }
+            WriteLn('NETATTRS ', Length(Form.Design.NetAttrs));
+            Write(Form.NetAttrsText);
+          end
+        else if Cmd = 'progress' then
+          begin
+            { progress <n> ... : makes the progress form, sets each number in turn, prints PROGRESS <n>=<position> for each (the form clamps to 0..100) and PROGRESSTHEME <0 light, 1 dark: the form's theme once shown> }
+            PrgF := TfrmProgress.Create(nil);
+            try
+              PrgF.Show;
+              PrgLine := '';
+              for PrgK := 1 to T.Count - 1 do
+              begin
+                PrgF.SetProgress(StrToIntDef(T[PrgK], 0));
+                PrgLine := PrgLine + ' ' + T[PrgK] + '=' + IntToStr(PrgF.Progress);
+              end;
+              WriteLn('PROGRESS', PrgLine);
+              WriteLn('PROGRESSTHEME ', Ord(PrgF.Theme));
+            finally
+              PrgF.Free;
+            end;
+          end
+        else if Cmd = 'makepart' then
+          begin
+            { makepart <file> <name> <ref letters> <class name> : Make Part from Selected Symbol without the dialog; prints MAKEPART made <PartID> <terminals> <skipped>, or the reason }
+            WriteLn('MAKEPART ', Form.MakePartScript(T[1], T[2], T[3], T[4]));
+            Settle;
+          end
+        else if Cmd = 'unpart' then
+          begin
+            { unpart : the selected symbol is a plain symbol again (PartInfo cleared; for the self-test) }
+            if (Form.View.SelectedSymbol <> nil) and (Form.View.SelectedSymbol.GetSymbolData is TDesignFileSymbol) then
+              Finalize(TDesignFileSymbol(Form.View.SelectedSymbol.GetSymbolData).PartInfo);
+            Settle;
           end
         else if Cmd = 'insertcontact' then
           begin
@@ -4746,6 +7098,73 @@ begin
               WriteLn('PARTFITDETAIL ', StringReplace(PartFitDetail(TDrawMethod(Form.View.SelectedObject(0))), LineEnding, ' ## ', [rfReplaceAll]));
             end;
           end
+        else if Cmd = 'sqlitemin' then
+          begin
+            { sqlitemin <number> : the oldest SQLite version accepted (3027000 = 3.27.0); the dialog and closing are left out so the message can be read: the next library opened after SQLite was loaded again... }
+            SqliteMinVersion := StrToIntDef(T[1], SqliteMinVersion);
+            SqliteTooOldHandler := nil;
+            RecheckSqlite;
+            WriteLn('SQLITEMIN ', SqliteMinVersion, '');
+          end
+        else if Cmd = 'pdbcheck' then
+          begin
+            { pdbcheck [dialog] : B14, the integrity check of the file opened with pdbopen: PDBCHECK errors=<n> warnings=<n>, then ISSUE <severity>|<area>|<item>|<problem> for each; with
+              "dialog" the report window is made (not shown) and PDBCHECK rows=<n> first=<severity|area|item|problem> says what it lists }
+            if ScriptParts = nil then
+              WriteLn('PDBCHECK error no parts file')
+            else
+            begin
+              IntIssues := CheckLibraryIntegrity(ScriptParts);
+              WriteLn('PDBCHECK errors=', CountIssues(IntIssues, isError), ' warnings=', CountIssues(IntIssues, isWarning));
+              if (T.Count > 1) and (LowerCase(T[1]) = 'dialog') then
+              begin
+                IntDlg := TfrmIntegrity.CreateFor(Form, 'script', IntIssues);
+                try
+                  if IntDlg.RowCount > 0 then
+                    WriteLn('PDBCHECK rows=', IntDlg.RowCount, ' first=', IntDlg.lvIssues.Items[0].Caption, '|', IntDlg.lvIssues.Items[0].SubItems[0], '|', IntDlg.lvIssues.Items[0].SubItems[1], '|', IntDlg.lvIssues.Items[0].SubItems[2])
+                  else
+                    WriteLn('PDBCHECK rows=0');
+                finally
+                  IntDlg.Free;
+                end;
+              end
+              else
+                for k := 0 to High(IntIssues) do
+                  with IntIssues[k] do
+                    WriteLn('ISSUE ', Ord(Severity = isError), '|', Area, '|', Item, '|', Problem);
+            end;
+          end
+        else if Cmd = 'integrity' then
+          WriteLn('INTEGRITY ', Form.CheckIntegrity(True))
+        else if Cmd = 'pdbro' then
+          begin
+            { pdbro : B10, the parts file opened with pdbopen is read only: PDBRO readonly=<0|1> add=<error text | ok> (an edit is tried on it) }
+            if ScriptParts = nil then
+              WriteLn('PDBRO error no parts file')
+            else
+              try
+                ScriptParts.AddPart('Read only test', ClassIDOfName(ScriptParts, 'Relay'), 'X', '');
+                WriteLn('PDBRO readonly=', Ord(ScriptParts.ReadOnly), ' add=ok');
+              except
+                on E: EPartsError do
+                  WriteLn('PDBRO readonly=', Ord(ScriptParts.ReadOnly), ' add=', E.Message);
+              end;
+          end
+        else if Cmd = 'partsync' then
+          begin
+            { partsync update|no : A2e, Parts > Check Parts Against Library with the question answered; PARTSYNC nodesign|nolibrary|noparts|uptodate|kept n|updated n> }
+            Form.PartCheckAnswer := LowerCase(T[1]);
+            try
+              WriteLn('PARTSYNC ', Form.CheckParts);
+            finally
+              Form.PartCheckAnswer := '';
+            end;
+          end
+        else if Cmd = 'partframe' then
+          begin
+            { partframe : PARTFRAME none | <title>|<fit>|<manufacturer>|<model> as the part frame of the selection shows them }
+            WriteLn('PARTFRAME ', Form.PartFrameInfo);
+          end
         else if Cmd = 'libbegin' then
           begin
             { libbegin <row> : chooses the library row and starts placing it, without clicking the sheet; LIBBEGIN <1 when the place tool is in use> }
@@ -4776,12 +7195,12 @@ begin
         else if Cmd = 'pdbwarn' then
           begin
             if LowerCase(T[1]) = 'off' then
-              ProgramSettings.PartsWarningOff := True
+              AppSettings.PartsWarningOff := True
             else if LowerCase(T[1]) = 'on' then
-              ProgramSettings.PartsWarningOff := False
+              AppSettings.PartsWarningOff := False
             else if LowerCase(T[1]) = 'ask' then
               Form.PartsWarnMode := 0;
-            WriteLn('PDBWARN off=', Ord(ProgramSettings.PartsWarningOff), ' mode=', Form.PartsWarnMode);
+            WriteLn('PDBWARN off=', Ord(AppSettings.PartsWarningOff), ' mode=', Form.PartsWarnMode);
           end
         else if Cmd = 'viewmenuinfo' then
           begin
@@ -4798,7 +7217,7 @@ begin
               GmS := GmS + Form.miGridSize.Items[GmJ].Caption;
             end;
             WriteLn('VIEWMENUINFO snap=', Ord(Form.sbViewGridSnapTo.Down), Ord(Form.sbPosSnap.Down), Ord(Form.miGridSnap.Checked),
-              ' rulers=', Ord(Form.sbSheetDetails.Checked), Ord(Form.miShowRulers.Checked), ' ext=', Ord(Form.sbExtendedInfo.Down), Ord(Form.miExtendedInfo.Checked),
+              ' rulers=', Ord(Form.sbSheetDetails.Checked), Ord(Form.miShowRulers.Checked), ' ext=', Ord(Form.sbExtendedInfo.Checked), Ord(Form.miExtendedInfo.Checked),
               ' grid=', Form.miGridSize.Count, ' checked=', OptI, ' captions=', GmS);
           end
         else if Cmd = 'gridmenuclick' then
@@ -4836,19 +7255,19 @@ begin
               Form.ShowViewRulers(T[1] = '1', True);
             Settle;
             WriteLn('VIEWRULERS wanted=', Ord(Form.RulersWanted), ' top=', Ord(Form.RulerTop.Visible), ' left=', Ord(Form.RulerLeft.Visible), ' menu=', Ord(Form.miShowViewRulers.Checked),
-              ' box=', Ord(Form.miAlignShowRulers.Checked), ' saved=', Ord(ProgramSettings.ShowViewRulers));
+              ' box=', Ord(Form.miAlignShowRulers.Checked), ' saved=', Ord(AppSettings.ShowViewRulers));
           end
         else if Cmd = 'rulerunits' then
           begin
             { rulerunits mm | in | popup | status : the ruler menu (right click on a ruler). mm / in click its item; popup opens it (the ticks are set as they would be shown);
               status only reports. Prints RULERUNITS saved=<-1|0|1> mm=<ticked> in=<ticked> topmenu=<1 if the top ruler has the menu> leftmenu=<same> }
             if LowerCase(T[1]) = 'mm' then
-              Form.DoRulerUnits(Form.miRulerMM)
+              Form.miRulerMM.Click
             else if LowerCase(T[1]) = 'in' then
-              Form.DoRulerUnits(Form.miRulerIN);
+              Form.miRulerIN.Click;
             Form.RulerUnitsPopup(nil);
             Settle;
-            WriteLn('RULERUNITS saved=', ProgramSettings.RulerUnits, ' mm=', Ord(Form.miRulerMM.Checked), ' in=', Ord(Form.miRulerIN.Checked), ' topmenu=',
+            WriteLn('RULERUNITS saved=', AppSettings.RulerUnits, ' mm=', Ord(Form.miRulerMM.Checked), ' in=', Ord(Form.miRulerIN.Checked), ' topmenu=',
               Ord(Form.RulerTop.PopupMenu = Form.pmRulerUnits), ' leftmenu=', Ord(Form.RulerLeft.PopupMenu = Form.pmRulerUnits));
           end
         else if Cmd = 'rulerinfo' then
@@ -4902,13 +7321,19 @@ begin
             NextPinValues(OptKey, OptVal, Form.View.PinDir, Form.View.NameDir);
             WriteLn('NEXTPIN ', OptKey, ' ', OptVal);
           end
+        else if Cmd = 'gridactions' then
+          WriteLn('GRIDACTIONS bound=', Ord(Form.sbViewGridSize.Action <> nil),
+            Ord(Form.sbViewGridSizeUp.Action <> nil), Ord(Form.sbPosGridSize.Action <> nil),
+            ' enabled=', Ord(Form.sbViewGridSize.Enabled), Ord(Form.sbViewGridSizeUp.Enabled),
+            Ord(Form.sbPosGridSize.Enabled), ' icons=', Form.sbViewGridSize.ImageIndex, ',',
+            Form.sbViewGridSizeUp.ImageIndex, ' caption=[', Form.sbViewGridSize.Caption, ']')
         else if Cmd = 'gridcycle' then begin
-          Form.DoToggleGridSize(Form.sbPosGridSize);
+          Form.sbPosGridSize.Click;
           Settle;
         end
         else if Cmd = 'positionsnap' then begin
           Form.sbPosSnap.Down := not Form.sbPosSnap.Down;
-          Form.DoToggleSnap(Form.sbPosSnap);
+          Form.sbPosSnap.Click;
           Settle;
         end
         else if Cmd = 'dialogoptions' then
@@ -4934,10 +7359,14 @@ begin
               ' autodrag=', Ord(OptD.AutoDrag), ' autosnap=', Ord(OptD.AutoSnap), ' autojunction=', Ord(OptD.AutoJunction), ' range=', OptD.AutoSnapRange);
             if Form.Design <> nil then
               for OptI := 0 to Form.Design.SheetCount - 1 do
+              begin
+                Form.Design.Sheets[OptI].Options.GetFontNumber(fTEXT, OptFace, OptPts, OptB, OptIt);
+                WriteLn('OPTIONSINFO titlefont sheet ', OptI, ' ', OptFace, '/', OptPts, '/', Ord(OptB), '/', Ord(OptIt));      { font number 0, the one the title block is drawn in }
                 with Form.Design.Sheets[OptI] do
                   WriteLn('OPTIONSINFO sheet ', OptI, ' grid=', NumberText(Snap.Grid / 5), ' snap=', Snap.GridSnap, ' show=', Options.GridShow, ' units=', Options.Units,
                     ' autodrag=', Ord(Options.AutoDrag), ' autosnap=', Ord(Options.AutoSnap), ' autojunction=', Ord(Options.AutoJunction), ' range=', Options.AutoSnapRange);
-            with ProgramSettings do
+              end;
+            with AppSettings do
               WriteLn('OPTIONSINFO settings showgrid=', Ord(ShowGrid), ' snap=', Ord(SnapGrid), ' grid=', NumberText(GridMm), ' units=', Units, ' autodrag=', Ord(AutoDrag),
                 ' autosnap=', Ord(AutoSnap), ' autojunction=', Ord(AutoJunction), ' range=', AutoSnapRange, ' autosave=', AutoSaveMinutes, ' reopen=', Ord(ReopenDesigns),
                 ' newsheet=', Ord(NewSheetBorder), Ord(NewSheetRulers), '/', NewSheetCols, '/', NewSheetRows, '/', NumberText(NewSheetMarginMm));
@@ -4945,7 +7374,7 @@ begin
               WriteLn('OPTIONSINFO defaults showgrid=', Ord(ShowGrid), ' snap=', Ord(SnapGrid), ' grid=', NumberText(GridMm), ' units=', Units, ' autodrag=', Ord(AutoDrag),
                 ' autosnap=', Ord(AutoSnap), ' autojunction=', Ord(AutoJunction), ' range=', AutoSnapRange);
             WriteLn('OPTIONSINFO symbolfont now=', OptD.SymbolFontName, '/', OptD.SymbolFontPoints, '/', Ord(OptD.SymbolFontBold), '/', Ord(OptD.SymbolFontItalic),
-              ' settings=', ProgramSettings.SymbolFontName, '/', ProgramSettings.SymbolFontPoints, '/', Ord(ProgramSettings.SymbolFontBold), '/', Ord(ProgramSettings.SymbolFontItalic));
+              ' settings=', AppSettings.SymbolFontName, '/', AppSettings.SymbolFontPoints, '/', Ord(AppSettings.SymbolFontBold), '/', Ord(AppSettings.SymbolFontItalic));
             if Form.Design <> nil then
               for OptI := 0 to Form.Design.SheetCount - 1 do
               begin
@@ -5107,9 +7536,160 @@ begin
           WriteLn('FINDDIALOG ', T[1]);
         end
         else if Cmd = 'gridup' then begin
-          Form.DoGridSizeUp(nil);
+          Form.sbViewGridSizeUp.Click;
           Settle;
           WriteLn('GRIDUP');
+        end
+        else if Cmd = 'blocklayout' then
+        begin
+          { blocklayout fromstyle <0..3> : the sheet's block becomes Custom with the layout of that style (as the editor's OK does);
+            blocklayout info : the number of nodes and the style;  blocklayout save|load : tests the XML round trip of the layout }
+          S := LowerCase(T[1]);
+          if (S = 'dump') and (T.Count > 5) then
+          begin
+            { blocklayout dump <style> <pagewidth> <pageheight> <rulers 0/1> : every item of that style's layout that is not a group, as  name:kind:l,t,r,b:turn }
+            BL := TBlockLayout.Create;
+            try
+              BL.FromStyle(TBlockStyle(StrToInt(T[2])), StrToInt(T[3]), StrToInt(T[4]), T[5] = '1');
+              WriteLn('BLOCKDUMP ', BL.Dump);
+            finally
+              BL.Free;
+            end;
+          end
+          else if (S = 'fromstyle') and (T.Count > 2) then
+          begin
+            Form.View.BeginChange('script');
+            BL := TBlockLayout.Create;
+            BL.FromStyle(TBlockStyle(StrToInt(T[2])), Form.View.Sheet.Details.PageWidth, Form.View.Sheet.Details.PageHeight, Form.View.Sheet.Details.HasRulers);
+            Form.Design.SetCustomLayout(BL);               // (the layout belongs to the document)
+            BL.Free;
+            Form.View.Sheet.Details.Layout := Form.Design.CustomLayout;
+            Form.View.Sheet.Details.BlockStyle := bsCustom;
+            Form.View.CommitChange(True);
+          end;
+          if S <> 'dump' then
+          with Form.View.Sheet.Details do
+            if Form.Design.CustomLayout <> nil then
+              WriteLn('BLOCKLAYOUT style=', Ord(BlockStyle), ' nodes=', Form.Design.CustomLayout.NodeCount)
+            else
+              WriteLn('BLOCKLAYOUT style=', Ord(BlockStyle), ' nodes=0');
+        end
+        else if Cmd = 'blockeditor' then
+        begin
+          { blockeditor <op> ... : drives the Details Block Layout editor without showing it, through its own buttons and boxes:
+            add frame|label|field|memo|table|group, sel <name>, name <x>, rect l t r b, text <x>, source <x>, font <name> <pts>, delete, up, down, into <name>, start <0..3>, centre 0/1, apply (keeps the result on the sheet), dump }
+          BE := TfrmDetailsBlockEditor.Create(Form);
+          try
+            BL := Form.BlockLayoutForEditing;
+            CF := TCustomFields.Create;
+            try
+              Form.Design.AllCustomFields(CF);
+              BE.Setup(BL, Form.View.Sheet.Details.PageWidth, Form.View.Sheet.Details.PageHeight, Form.View.Sheet.Details.HasRulers, 0, CF);
+            finally
+              CF.Free;
+              BL.Free;
+            end;
+            BE.Width := 1100; BE.Height := 640;
+            k := 1;
+            while k < T.Count do
+            begin
+              S := LowerCase(T[k]);
+              if S = 'add' then
+              begin
+                Inc(k);
+                S := LowerCase(T[k]);
+                if S = 'frame' then BE.btnAddFrame.Click
+                else if S = 'label' then BE.btnAddLabel.Click
+                else if S = 'field' then BE.btnAddField.Click
+                else if S = 'memo' then BE.btnAddMemo.Click
+                else if S = 'table' then BE.btnAddTable.Click
+                else if S = 'image' then BE.btnAddImage.Click
+                else BE.btnAddGroup.Click;
+              end
+              else if S = 'sel' then
+              begin
+                Inc(k);
+                if not BE.SelectByName(T[k]) then WriteLn('BLOCKEDITOR no item ', T[k]);
+              end
+              else if S = 'name' then begin Inc(k); BE.edName.Text := T[k]; BE.PropEditingDone(BE.edName); end
+              else if S = 'text' then begin Inc(k); BE.edText.Text := T[k]; BE.PropEditingDone(BE.edText); end
+              else if S = 'source' then begin Inc(k); BE.cbSource.ItemIndex := BE.cbSource.Items.IndexOf(T[k]); BE.PropEditingDone(BE.cbSource); end
+              else if S = 'centre' then begin Inc(k); BE.chCentre.Checked := T[k] = '1'; end
+              else if S = 'rect' then
+              begin
+                BE.edLeft.Text := T[k + 1]; BE.edTop.Text := T[k + 2]; BE.edRight.Text := T[k + 3]; BE.edBottom.Text := T[k + 4];
+                Inc(k, 4);
+                BE.PropEditingDone(BE.edLeft);
+              end
+              else if S = 'font' then
+              begin
+                if BE.Selected <> nil then
+                begin
+                  BE.Selected.FontName := T[k + 1];
+                  BE.Selected.FontPoints := StrToInt(T[k + 2]);
+                end;
+                Inc(k, 2);
+              end
+              else if S = 'delete' then BE.btnDelete.Click
+              else if S = 'key' then begin Inc(k); if LowerCase(T[k]) = 'delete' then BE.PressKey(46); end
+              else if S = 'image' then
+              begin
+                { image <file> : the selected picture item gets the picture in the file }
+                Inc(k);
+                if (BE.Selected <> nil) and (BE.Selected.Kind = bkImage) then
+                begin
+                  with TFileStream.Create(T[k], fmOpenRead or fmShareDenyWrite) do
+                  try
+                    SetLength(BE.Selected.ImageData, Size);
+                    if Size > 0 then ReadBuffer(BE.Selected.ImageData[0], Size);
+                  finally
+                    Free;
+                  end;
+                  BE.Selected.ImageType := LowerCase(Copy(ExtractFileExt(T[k]), 2, 10));
+                end;
+              end
+              else if S = 'rotate' then begin Inc(k); if (T[k] = 'cw') or (T[k] = 'ccw') then begin if T[k] = 'cw' then BE.btnRotCW.Click else BE.btnRotCCW.Click; end; end
+              else if S = 'up' then BE.btnUp.Click
+              else if S = 'down' then BE.btnDown.Click
+              else if S = 'into' then begin Inc(k); if not BE.MoveSelectedTo(T[k]) then WriteLn('BLOCKEDITOR cannot move into ', T[k]); end
+              else if S = 'start' then begin Inc(k); BE.cbStart.ItemIndex := StrToInt(T[k]); BE.Layout.FromStyle(TBlockStyle(StrToInt(T[k])), Form.View.Sheet.Details.PageWidth, Form.View.Sheet.Details.PageHeight, Form.View.Sheet.Details.HasRulers); BE.SelectByName('Details block'); end
+              else if S = 'apply' then Form.ApplyBlockLayout(BE.Layout)
+              else if S = 'wheel' then
+              begin
+                { wheel <+1|-1> [ux uy] : the wheel over the page (at a page point, default the middle of the view) }
+                Inc(k);
+                WheelDir := StrToInt(T[k]);
+                if (k + 2 < T.Count) and (T[k + 1] <> '') and (T[k + 1][1] in ['0'..'9', '-']) and (T[k + 2] <> '') and (T[k + 2][1] in ['0'..'9', '-']) then
+                begin
+                  MP := BE.ScreenPoint(StrToFloat(T[k + 1], DefaultFormatSettings), StrToFloat(T[k + 2], DefaultFormatSettings));
+                  Inc(k, 2);
+                end
+                else
+                  MP := Point(BE.pbPage.Width div 2, BE.pbPage.Height div 2);
+                Handled := False;
+                BE.PageMouseWheel(BE.pbPage, [], WheelDir * 120, MP, Handled);
+              end
+              else if S = 'middle' then BE.PageMouseDown(BE.pbPage, mbMiddle, [], 0, 0)
+              else if S = 'view' then WriteLn('BLOCKEDITOR ', BE.ViewInfo)
+              else if S = 'drag' then
+              begin
+                { drag <ux1> <uy1> <ux2> <uy2> [alt] : the left button pressed at a page point, moved to another and released }
+                MP := BE.ScreenPoint(StrToFloat(T[k + 1], DefaultFormatSettings), StrToFloat(T[k + 2], DefaultFormatSettings));
+                MP2 := BE.ScreenPoint(StrToFloat(T[k + 3], DefaultFormatSettings), StrToFloat(T[k + 4], DefaultFormatSettings));
+                Inc(k, 4);
+                SS := [];
+                if (k + 1 < T.Count) and (LowerCase(T[k + 1]) = 'alt') then begin SS := [ssAlt]; Inc(k); end;
+                BE.PageMouseDown(BE.pbPage, mbLeft, [], MP.X, MP.Y);
+                BE.PageMouseMove(BE.pbPage, SS, (MP.X + MP2.X) div 2, (MP.Y + MP2.Y) div 2);
+                BE.PageMouseMove(BE.pbPage, SS, MP2.X, MP2.Y);
+                BE.PageMouseUp(BE.pbPage, mbLeft, [], MP2.X, MP2.Y);
+              end
+              else if S = 'dump' then WriteLn('BLOCKEDITOR ', BE.Dump);
+              Inc(k);
+            end;
+          finally
+            BE.Free;
+          end;
         end
         else if Cmd = 'detailsinfo' then
           WriteLn('DETAILSINFO ', Form.DetailsInfoText)
@@ -5164,6 +7744,36 @@ begin
                 DF.AddRevisionEntry(T[k + 1], T[k + 2], T[k + 3], T[k + 4], T[k + 5]);
                 Inc(k, 4);
               end
+              else if S = 'customadd' then
+              begin
+                { customadd <name> <string|integer|date|graphic> [value]   |   customset <name> <value>   |   custompic <name> <file>   |   customdel <name> }
+                if not CustomKindFromName(T[k + 2], CK) then CK := cfString;
+                if (k + 3 < T.Count) and (CK <> cfGraphic) and (LowerCase(T[k + 3]) <> 'customset') and (LowerCase(T[k + 3]) <> 'customadd') and
+                   (LowerCase(T[k + 3]) <> 'custompic') and (LowerCase(T[k + 3]) <> 'customdel') and (LowerCase(T[k + 3]) <> 'all') then
+                begin
+                  DF.CustomAddField(T[k + 1], CK, T[k + 3]);
+                  Inc(k, 2);
+                end
+                else
+                begin
+                  DF.CustomAddField(T[k + 1], CK, '');
+                  Inc(k, 1);
+                end;
+              end
+              else if S = 'customset' then
+              begin
+                DF.CustomSetValue(T[k + 1], T[k + 2]);
+                Inc(k, 1);
+              end
+              else if S = 'custompic' then
+              begin
+                DF.CustomLoadPicture(T[k + 1], T[k + 2]);
+                Inc(k, 1);
+              end
+              else if S = 'customdel' then
+              begin
+                DF.CustomRemoveField(T[k + 1]);
+              end
               else if S = 'ext' then
                 DF.cbExtended.Checked := T[k + 1] = '1'
               else if S = 'all' then
@@ -5171,6 +7781,7 @@ begin
                 ApplyAll := True;     // the Apply to All button instead of OK
                 Dec(k);
               end
+
               else if S = 'sortrev' then begin
                 DF.cbSortRev.Checked := T[k + 1] = '1';
                 DF.StateChange(DF.cbSortRev);
@@ -5201,6 +7812,7 @@ begin
             end;
             Err := DF.ValidationError;
             { what the dialog shows now: the Revision box (read-only, the newest), the grid of the extended information and the list of the Revisions page }
+            for k := 0 to DF.CustomCount - 1 do WriteLn('CUSTOMFIELD ', DF.CustomText(DF.Custom[k].Name), ' name=', DF.Custom[k].Name);
             WriteLn('DETAILSDLG revbox=', DF.edRevision.Text, ' readonly=', Ord(DF.edRevision.ReadOnly), ' rows=', DF.GridRowCount, ' list=', DF.lbRevisions.Items.Count,
               ' ext=', Ord(DF.cbExtended.Checked), ' sortrev=', Ord(DF.cbSortRev.Checked),
               ' docno=', DF.edDocNo.Text, ' docnoen=', Ord(DF.edDocNo.Enabled), ' sheets=', DF.edSheets.Text, ' sheetsen=', Ord(DF.edSheets.Enabled));
@@ -5255,6 +7867,51 @@ begin
             PF.Free;
           end;
           Settle;
+        end
+        else if Cmd = 'detailsclose' then
+        begin
+          { detailsclose <yes|no> [title <text>] [notes <text>] [apply] : the Design Details dialog shown, the change made (or none), Apply pressed if
+            asked, then closed with Cancel and the question "close without saving?" answered; DETAILSCLOSE asked=<0|1> closed=<0|1> title=[the sheet's] }
+          DF := TfrmDetails.Create(Form);
+          try
+            DF.LoadFromSheet(Form.View.Sheet, Form.Design, Form.View.SheetIndex);
+            DF.OnApplyRequest := @Form.DetailsApplyRequest;
+            DF.Show;
+            Settle;
+            k := 2;
+            while k < T.Count do
+            begin
+              S := LowerCase(T[k]);
+              if S = 'title' then
+              begin
+                DF.edTitle.Text := T[k + 1];
+                Inc(k);
+              end
+              else if S = 'notes' then
+              begin
+                DF.memNotes.Text := T[k + 1];
+                Inc(k);
+              end
+              else if S = 'apply' then
+                DF.btnApply.Click;
+              Inc(k);
+            end;
+            DetailsCloseAsked := False;
+            if LowerCase(T[1]) = 'yes' then
+              DetailsCloseAnswer := mrYes
+            else
+              DetailsCloseAnswer := mrNo;
+            try
+              DF.ModalResult := mrCancel;
+              DF.Close;
+              Settle;
+            finally
+              DetailsCloseAnswer := -1;
+            end;
+            WriteLn('DETAILSCLOSE asked=', Ord(DetailsCloseAsked), ' closed=', Ord(not DF.Visible), ' title=[', Form.View.Sheet.Details.Title, ']');
+          finally
+            DF.Free;
+          end;
         end
         else if Cmd = 'dialogdetails' then
         begin
@@ -5329,6 +7986,72 @@ begin
             Settle;
             WriteLn('PASTE pasting=', Ord(Form.View.Pasting), ' selected=', Form.View.SelectedCount, ' objects=', Form.View.Sheet.Drawing.Count);
           end
+        else if Cmd = 'pastestencil' then
+          begin
+            { pastestencil [<picture file>] : Edit > Paste Special > Paste as Stencil. With a file, that picture is put on the clipboard first (so the real path is used).
+              Prints STENCIL ok objects=<on the sheet> selected=<n> or STENCIL error <why> }
+            if (T.Count > 1) and FileExists(T[1]) then
+              begin
+                StBmp := TBitmap.Create;
+                try
+                  StBmp.LoadFromFile(T[1]);
+                  Clipboard.Assign(StBmp);
+                finally
+                  StBmp.Free;
+                end;
+              end;
+            if Form.View.PasteStencil(StErr) then
+              begin
+                Settle;
+                WriteLn('STENCIL ok objects=', Form.View.Sheet.Drawing.Count, ' selected=', Form.View.SelectedCount);
+              end
+            else
+              WriteLn('STENCIL error ', StErr);
+          end
+        else if Cmd = 'pastetrace' then
+          begin
+            { pastetrace [<picture file>] : Edit > Paste Special > Paste && Trace; the picture goes on the clipboard first when a file is given.
+              Prints TRACE ok lines=<n> polygons=<n> circles=<n> objects=<on the sheet> or TRACE error <why> }
+            if (T.Count > 1) and FileExists(T[1]) then
+              begin
+                StBmp := TBitmap.Create;
+                try
+                  StBmp.LoadFromFile(T[1]);
+                  Clipboard.Assign(StBmp);
+                finally
+                  StBmp.Free;
+                end;
+              end;
+            if Form.View.PasteTrace(StErr, StI, StN, StJ) then
+              begin
+                Settle;
+                WriteLn('TRACE ok lines=', StI, ' polygons=', StN, ' circles=', StJ, ' objects=', Form.View.Sheet.Drawing.Count);
+              end
+            else
+              WriteLn('TRACE error ', StErr);
+          end
+        else if Cmd = 'stencils' then
+          begin
+            { stencils : STENCIL n=<on this sheet> then one line per stencil: STENCILINFO index=<place in the drawing list> rect=l,t,r,b transparency=<0..100> locked=<0|1> }
+            StN := 0;
+            for StI := 0 to Form.View.Sheet.Drawing.Count - 1 do
+              if Form.View.Sheet.Drawing[StI] is TDrawStencil then
+                Inc(StN);
+            WriteLn('STENCIL n=', StN);
+            for StI := 0 to Form.View.Sheet.Drawing.Count - 1 do
+              if Form.View.Sheet.Drawing[StI] is TDrawStencil then
+                with TDrawStencil(Form.View.Sheet.Drawing[StI]) do
+                  WriteLn('STENCILINFO index=', StI, ' rect=', Round(Min(PointA.x, PointB.x)), ',', Round(Min(PointA.y, PointB.y)), ',', Round(Max(PointA.x, PointB.x)), ',', Round(Max(PointA.y, PointB.y)),
+                    ' transparency=', Transparency, ' locked=', Ord(Locked));
+          end
+        else if Cmd = 'pastetogrid' then
+          begin
+            { pastetogrid : Ctrl+Shift+V (the menu item is enabled only while snap is on: PASTETOGRID enabled=<0|1>) }
+            WriteLn('PASTETOGRID enabled=', Ord(Form.PasteToGridEnabled));
+            Form.DoPasteToGrid(nil);
+            Settle;
+            WriteLn('PASTETOGRID pasting=', Ord(Form.View.Pasting), ' selected=', Form.View.SelectedCount);
+          end
         else if Cmd = 'duplicate' then
           begin
             Form.View.DuplicateSelection;
@@ -5396,6 +8119,39 @@ begin
             Form.View.Sheet.Drawing.Add(Tx);
             Form.View.CommitChange(True);
             Settle;
+          end
+        else if (Cmd = 'addlinemm') or (Cmd = 'addmeasuremm') then
+          begin
+            { addlinemm / addmeasuremm <x1> <y1> <x2> <y2> : a line (or a Measure A-B ruler) from x1,y1 to x2,y2 (mm), as one undo step, chosen afterwards }
+            Form.View.BeginChange('Add line');
+            if Cmd = 'addlinemm' then
+              O := TDrawLine.CreateKind(Form.View.Sheet.Options, xLineEx2)
+            else
+              O := TDrawMeasure.Create(Form.View.Sheet.Options);
+            O.PointA := DPoint(Num(T[1]) * UNITS_PER_MM, Num(T[2]) * UNITS_PER_MM);
+            O.PointB := DPoint(Num(T[3]) * UNITS_PER_MM, Num(T[4]) * UNITS_PER_MM);
+            O.UpdateLayout;
+            O.Id := Form.Design.NextObjectId;
+            Form.View.Sheet.Drawing.Add(O);
+            Form.View.CommitChange(True);
+            Settle;
+            WriteLn(UpperCase(Cmd), ' ok objects=', Form.View.Sheet.Drawing.Count);
+          end
+        else if Cmd = 'distance' then
+          begin
+            { distance : the Distance tool's state: DISTANCE stage= a= b= (mm) stuck=<a><b> hover=<0|1> text=[...] tool=<0|1> cursor=<view cursor> custom=<1 when crDistance is not the cross> }
+            Settle;
+            WriteLn('DISTANCE ', Form.View.DistanceState, ' tool=', Ord(Form.View.Tool = vtDistance), ' cursor=', Form.View.Cursor, ' custom=',
+              Ord(Screen.Cursors[crDistance] <> Screen.Cursors[crCross]), ' button=', Ord(Form.sbViewDistance.Down));
+          end
+        else if Cmd = 'scaletosize' then
+          begin
+            { scaletosize <measure|width|height> <mm> : Edit > Translate > Scale to Size with that length typed; SCALETOSIZE ok=<0|1> msg=[...] w= h= m= (the selection after) }
+            SymOk := Form.ApplyScaleToSize(T[1], T[2], SymMsg);
+            Settle;
+            Form.ScaleToSizeNow(ScW, ScH, ScM);
+            WriteLn('SCALETOSIZE ok=', Ord(SymOk), ' msg=[', SymMsg, '] w=', FormatFloat('0.###', ScW, ScriptPointFS), ' h=', FormatFloat('0.###', ScH, ScriptPointFS),
+              ' m=', FormatFloat('0.###', ScM, ScriptPointFS));
           end
         else if Cmd = 'addlabel' then
           begin

@@ -1,8 +1,10 @@
-inherited fmPower: TfmPower
+inherited fmPropPower: TfmPropPower
   Height = 105
   Width = 179
   ClientHeight = 105
   ClientWidth = 179
+  DesignLeft = 643
+  DesignTop = 300
   inherited lbCaption: TLabel
     Top = 90
     Width = 179
@@ -11,17 +13,17 @@ inherited fmPower: TfmPower
   object lbType: TLabel[1]
     Left = 8
     Height = 15
-    Top = 52
+    Top = 42
     Width = 28
     Caption = 'Type:'
   end
   object cbTextDirection: TComboBox[2]
     Left = 40
-    Height = 38
-    Top = 41
+    Height = 30
+    Top = 35
     Width = 64
     AutoSize = False
-    ItemHeight = 32
+    ItemHeight = 24
     Items.Strings = (
       'Bar'
       'Circle'
@@ -29,7 +31,7 @@ inherited fmPower: TfmPower
       'Arrow'
       'Earth'
     )
-    ItemWidth = 32
+    ItemWidth = 24
     Style = csOwnerDrawFixed
     TabOrder = 0
     OnDrawItem = DrawType
@@ -37,7 +39,7 @@ inherited fmPower: TfmPower
   object edText: TEdit[3]
     Left = 5
     Height = 23
-    Top = 9
+    Top = 6
     Width = 166
     TabOrder = 1
     Text = 'edText'
@@ -45,10 +47,9 @@ inherited fmPower: TfmPower
   object sbOrientation: TSpeedButton[4]
     Left = 136
     Height = 32
-    Top = 45
+    Top = 34
     Width = 32
     Images = frmSharedControls.ilPowerGlyph
     ImageIndex = 5
-    OnClick = ChangeOrientation
   end
 end

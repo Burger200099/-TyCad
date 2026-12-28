@@ -102,8 +102,15 @@ function PeMachine(const AFile: String): Word;
 function CpuProblem(const AFile: String; AMachine: Word; AProgram64: Boolean): String;
 { what is wrong with the SQLite library file, '' when nothing is wrong that can be told from the file: missing, not a Windows library, or built for another CPU than this program }
 function SqliteFileProblem(const AFile: String): String;
-{ loads SQLite now (the libraries do it by themselves when first used): raises ELibraryError saying what is wrong when it cannot }
+{ loads SQLite now (the libraries do it by themselves when first used): raises ELibraryError saying what is wrong when it cannot; a library older than SQLITE_MIN_VERSION is
+  refused (SqliteMinVersion): SqliteTooOldHandler (when set; the main window shows the message and closes the program) is called with the message, then ELibraryError is raised }
 procedure EnsureSqlite;
+{ makes the next EnsureSqlite check the loaded library again (the self-test) }
+procedure RecheckSqlite;
+
+var
+  SqliteMinVersion: Integer = 3027000;      // 3.27.0: VACUUM INTO (the undo of the parts editor, the copies before bulk edits); a variable so that the self-test can raise it
+  SqliteTooOldHandler: procedure(const Msg: String) = nil;
 
 implementation
 
@@ -299,6 +306,30 @@ end;
     Loads the SQLite library the first time it is needed; raises a clear error when it is not
     installed.
   =========================================================================== }
+procedure RecheckSqlite;
+begin
+  SqliteReady := False;
+end;
+
+function AcceptSqlite: Boolean;
+var
+  Ver: String;
+begin
+  Result := sqlite3_libversion_number() >= SqliteMinVersion;
+  if Result then
+  begin
+    SqliteReady := True;
+    Exit;
+  end;
+  Ver := String(sqlite3_libversion());
+  if Assigned(SqliteTooOldHandler) then
+  begin
+    SqliteTooOldHandler(Format(rsSqliteTooOld, [Ver]));
+    Abort;      { (the message was shown and the program is closing: no second message) }
+  end;
+  raise ELibraryError.Create(Format(rsSqliteTooOld, [Ver]));
+end;
+
 procedure EnsureSqlite;
 var
   Own, Problem, Detail: String;
@@ -315,7 +346,7 @@ begin
     Tried := True;
     if TryInitializeSqlite(Own) <> -1 then
     begin
-      SqliteReady := True;
+      AcceptSqlite;
       Exit;
     end;
     {$IFDEF WINDOWS}
@@ -324,13 +355,13 @@ begin
   end;
   if TryInitializeSqlite('') <> -1 then
   begin
-    SqliteReady := True;
+    AcceptSqlite;
     Exit;
   end;
   {$IFDEF UNIX}
   if TryInitializeSqlite('libsqlite3.so.0') <> -1 then
   begin
-    SqliteReady := True;
+    AcceptSqlite;
     Exit;
   end;
   {$ENDIF}

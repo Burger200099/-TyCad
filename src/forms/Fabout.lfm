@@ -16,6 +16,7 @@ inherited frmAbout: TfrmAbout
     ClientHeight = 54
     ClientWidth = 679
     inherited btnOK: TButton
+      Default = True
       Left = 377
     end
     inherited btnCancel: TButton

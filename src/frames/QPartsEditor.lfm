@@ -1,26 +1,29 @@
 object frPartsEditor: TfrPartsEditor
   Left = 0
-  Height = 480
+  Height = 787
   Top = 0
-  Width = 800
-  ClientHeight = 480
-  ClientWidth = 800
+  Width = 1492
+  ClientHeight = 787
+  ClientWidth = 1492
+  LCLVersion = '4.8.0.0'
   TabOrder = 0
+  DesignLeft = 426
+  DesignTop = 153
   object pnlInfo: TPanel
     Left = 0
     Height = 96
     Top = 0
-    Width = 800
+    Width = 1492
     Align = alTop
     BevelOuter = bvNone
     ClientHeight = 96
-    ClientWidth = 800
+    ClientWidth = 1492
     TabOrder = 0
     object lblLibName: TLabel
       Left = 8
       Height = 15
       Top = 10
-      Width = 80
+      Width = 72
       Caption = 'Library name:'
     end
     object edLibName: TEdit
@@ -35,7 +38,7 @@ object frPartsEditor: TfrPartsEditor
       Left = 420
       Height = 15
       Top = 10
-      Width = 50
+      Width = 40
       Caption = 'Author:'
     end
     object edLibAuthor: TEdit
@@ -50,7 +53,7 @@ object frPartsEditor: TfrPartsEditor
       Left = 8
       Height = 15
       Top = 40
-      Width = 80
+      Width = 63
       Caption = 'Description:'
     end
     object edLibDesc: TEdit
@@ -74,29 +77,42 @@ object frPartsEditor: TfrPartsEditor
     object cbAdvanced: TCheckBox
       Left = 710
       Height = 19
-      Hint = 'Also show the Classes and Products pages (the class tree, and the catalog products with their ratings, outlines and 3D models)'
+      Hint = 'Also show the Classes page (the class tree with the fields each class declares)'
       Top = 38
-      Width = 80
+      Width = 71
       Caption = 'Advanced'
-      OnChange = AdvancedChange
       ParentShowHint = False
       ShowHint = True
       TabOrder = 4
+      OnChange = AdvancedChange
     end
     object lblLibFile: TLabel
       Left = 8
       Height = 15
       Top = 70
-      Width = 780
+      Width = 3
       Caption = ' '
+    end
+    object sbShowHideInfoPanel: TSpeedButton
+      Left = 1464
+      Height = 28
+      Top = 63
+      Width = 28
+      AllowAllUp = True
+      Anchors = [akRight, akBottom]
+      Flat = True
+      GroupIndex = 1
+      Images = frmSharedControls.ilSpeedBtn
+      ImageIndex = 91
+      OnClick = ResizeInfoPanel
     end
   end
   object pcEditor: TPageControl
-    Hint = 'The pages of the parts library editor'
     Left = 0
-    Height = 384
+    Height = 691
+    Hint = 'The pages of the parts library editor'
     Top = 96
-    Width = 800
+    Width = 1492
     ActivePage = tsParts
     Align = alClient
     TabIndex = 0
@@ -104,18 +120,18 @@ object frPartsEditor: TfrPartsEditor
     OnChange = PageChange
     object tsParts: TTabSheet
       Caption = 'Parts'
-      ClientHeight = 356
-      ClientWidth = 792
+      ClientHeight = 663
+      ClientWidth = 1484
       object pnlTools: TPanel
         Left = 0
         Height = 36
         Top = 0
-        Width = 800
+        Width = 1484
         Align = alTop
         BevelOuter = bvNone
         ClientHeight = 36
-        ClientWidth = 800
-        TabOrder = 1
+        ClientWidth = 1484
+        TabOrder = 2
         object btnAdd: TButton
           Left = 8
           Height = 26
@@ -159,36 +175,35 @@ object frPartsEditor: TfrPartsEditor
       end
       object lvParts: TListView
         Left = 0
-        Height = 320
-        Hint = 'The generic parts of this library (double click to change one)'
+        Height = 627
+        Hint = 'The generic parts of this library; the pages on the right show the one chosen (double click to change it)'
         Top = 36
-        Width = 800
-        Align = alClient
-        Columns = <    
+        Width = 330
+        Align = alLeft
+        Columns = <        
           item
             Caption = 'Name'
             Width = 220
-          end    
+          end        
           item
             Caption = 'Class'
             Width = 140
-          end    
+          end        
           item
             Caption = 'Ref'
-            Width = 50
-          end    
+          end        
           item
             Caption = 'Status'
             Width = 70
-          end    
+          end        
           item
             Caption = 'Rev'
             Width = 40
-          end    
+          end        
           item
             Caption = 'Modified (UTC)'
             Width = 130
-          end    
+          end        
           item
             Caption = 'Description'
             Width = 300
@@ -196,26 +211,402 @@ object frPartsEditor: TfrPartsEditor
         PopupMenu = pmParts
         ReadOnly = True
         RowSelect = True
-        TabOrder = 2
+        TabOrder = 0
         ViewStyle = vsReport
         OnDblClick = PartsDblClick
         OnSelectItem = PartsSelectItem
       end
+      object splParts: TSplitter
+        Left = 330
+        Height = 627
+        Top = 36
+        Width = 5
+      end
+      object pcPart: TPageControl
+        Left = 335
+        Height = 627
+        Hint = 'What the chosen part has: child objects, requirements, field values, symbols'
+        Top = 36
+        Width = 1149
+        ActivePage = tsObjects
+        Align = alClient
+        TabIndex = 0
+        TabOrder = 1
+        OnChange = PageChange
+        object tsObjects: TTabSheet
+          Caption = 'Objects'
+          ClientHeight = 599
+          ClientWidth = 1141
+          object pnlObjTools: TPanel
+            Left = 0
+            Height = 36
+            Top = 0
+            Width = 1141
+            Align = alTop
+            BevelOuter = bvNone
+            ClientHeight = 36
+            ClientWidth = 1141
+            TabOrder = 0
+            object btnObjAdd: TButton
+              Left = 8
+              Height = 26
+              Hint = 'Add a terminal, pole, channel ... to the part, inside the chosen object'
+              Top = 5
+              Width = 110
+              Caption = 'Add &Object...'
+              TabOrder = 0
+              OnClick = ObjAddClick
+            end
+            object btnObjEdit: TButton
+              Left = 126
+              Height = 26
+              Hint = 'Change the chosen object'
+              Top = 5
+              Width = 130
+              Caption = 'Ob&ject Properties...'
+              TabOrder = 1
+              OnClick = ObjEditClick
+            end
+            object btnObjDelete: TButton
+              Left = 264
+              Height = 26
+              Hint = 'Delete the chosen object and what is inside it'
+              Top = 5
+              Width = 110
+              Caption = 'D&elete Object'
+              TabOrder = 3
+              OnClick = ObjDeleteClick
+            end
+            object btnObjSwitch: TButton
+              Left = 384
+              Height = 26
+              Hint = 'The poles and contacts of the part: form (NO, NC ...) and delay of each contact, add and remove them'
+              Top = 5
+              Width = 150
+              Caption = 'Poles and &Contacts...'
+              TabOrder = 2
+              OnClick = ObjSwitchClick
+            end
+          end
+          object tvObjects: TTreeView
+            Left = 0
+            Height = 563
+            Hint = 'The terminals, poles, channels ... of the part; an object inside another hangs below it (double click to change one)'
+            Top = 36
+            Width = 1141
+            Align = alClient
+            PopupMenu = pmObjects
+            ReadOnly = True
+            TabOrder = 1
+            Options = [tvoAutoItemHeight, tvoHideSelection, tvoKeepCollapsedNodes, tvoReadOnly, tvoShowButtons, tvoShowLines, tvoShowRoot, tvoToolTips, tvoThemedDraw]
+            OnChange = ObjChange
+            OnDblClick = ObjDblClick
+          end
+        end
+        object tsRatings: TTabSheet
+          Caption = 'Requirements'
+          ClientHeight = 599
+          ClientWidth = 1141
+          object pnlRatTools: TPanel
+            Left = 0
+            Height = 36
+            Top = 0
+            Width = 1141
+            Align = alTop
+            BevelOuter = bvNone
+            ClientHeight = 36
+            ClientWidth = 1141
+            TabOrder = 0
+            object btnRatAdd: TButton
+              Left = 8
+              Height = 26
+              Hint = 'Add a requirement: a rating the part must have'
+              Top = 5
+              Width = 130
+              Caption = '&Add'
+              TabOrder = 0
+              OnClick = RatAddClick
+            end
+            object btnRatEdit: TButton
+              Left = 146
+              Height = 26
+              Hint = 'Change the chosen requirement'
+              Top = 5
+              Width = 130
+              Caption = '&Properties...'
+              TabOrder = 2
+              OnClick = RatEditClick
+            end
+            object btnRatDelete: TButton
+              Left = 284
+              Height = 26
+              Hint = 'Delete the chosen requirement'
+              Top = 5
+              Width = 130
+              Caption = '&Delete'
+              TabOrder = 1
+              OnClick = RatDeleteClick
+            end
+          end
+          object lvRatings: TListView
+            Left = 0
+            Height = 563
+            Hint = 'What the part requires: the rating of the whole part or of one of its terminals, channels or poles (double click to change one)'
+            Top = 36
+            Width = 1141
+            Align = alClient
+            Columns = <            
+              item
+                Caption = 'Applies to'
+                Width = 160
+              end            
+              item
+                Caption = 'Quantity'
+                Width = 200
+              end            
+              item
+                Caption = 'Min'
+                Width = 80
+              end            
+              item
+                Caption = 'Typ'
+                Width = 80
+              end            
+              item
+                Caption = 'Max'
+                Width = 80
+              end            
+              item
+                Caption = 'Unit'
+                Width = 60
+              end            
+              item
+                Caption = 'Condition'
+                Width = 200
+              end>
+            PopupMenu = pmRatings
+            ReadOnly = True
+            RowSelect = True
+            TabOrder = 1
+            ViewStyle = vsReport
+            OnDblClick = RatDblClick
+            OnSelectItem = RatSelectItem
+          end
+        end
+        object tsValues: TTabSheet
+          Caption = 'Values'
+          ClientHeight = 599
+          ClientWidth = 1141
+          object pnlValTools: TPanel
+            Left = 0
+            Height = 36
+            Top = 0
+            Width = 1141
+            Align = alTop
+            BevelOuter = bvNone
+            ClientHeight = 36
+            ClientWidth = 1141
+            TabOrder = 0
+            object btnValEdit: TButton
+              Left = 8
+              Height = 26
+              Hint = 'Enter or change the value of the chosen field'
+              Top = 5
+              Width = 130
+              Caption = 'Set &Value...'
+              TabOrder = 1
+              OnClick = ValEditClick
+            end
+            object btnValClear: TButton
+              Left = 146
+              Height = 26
+              Hint = 'Remove the stored value of the chosen field'
+              Top = 5
+              Width = 130
+              Caption = 'C&lear Value'
+              TabOrder = 0
+              OnClick = ValClearClick
+            end
+          end
+          object lvValues: TListView
+            Left = 0
+            Height = 563
+            Hint = 'The fields the part can hold: those of its class, then those of each child object''s kind (double click to set a value)'
+            Top = 36
+            Width = 1141
+            Align = alClient
+            Columns = <            
+              item
+                Caption = 'Applies to'
+                Width = 140
+              end            
+              item
+                Caption = 'Field'
+                Width = 150
+              end            
+              item
+                Caption = 'Type'
+                Width = 55
+              end            
+              item
+                Caption = 'Unit'
+              end            
+              item
+                Caption = 'Value'
+                Width = 170
+              end            
+              item
+                Caption = 'Required'
+                Width = 110
+              end            
+              item
+                Caption = 'Declared by'
+                Width = 110
+              end>
+            PopupMenu = pmValues
+            ReadOnly = True
+            RowSelect = True
+            TabOrder = 1
+            ViewStyle = vsReport
+            OnDblClick = ValEditClick
+            OnSelectItem = ValSelectItem
+          end
+        end
+        object tsSymbols: TTabSheet
+          Caption = 'Symbols'
+          ClientHeight = 599
+          ClientWidth = 1141
+          object pnlSymTools: TPanel
+            Left = 0
+            Height = 36
+            Top = 0
+            Width = 1141
+            Align = alTop
+            BevelOuter = bvNone
+            ClientHeight = 36
+            ClientWidth = 1141
+            TabOrder = 0
+            object btnSymNew: TButton
+              Left = 8
+              Height = 26
+              Hint = 'Draw a new symbol for the part in the symbol editor'
+              Top = 5
+              Width = 70
+              Caption = '&New...'
+              TabOrder = 0
+              OnClick = SymNewClick
+            end
+            object btnSymEdit: TButton
+              Left = 82
+              Height = 26
+              Hint = 'Edit the chosen symbol in the symbol editor; Store puts it back into the parts file'
+              Top = 5
+              Width = 70
+              Caption = '&Edit...'
+              TabOrder = 1
+              OnClick = SymEditClick
+            end
+            object btnSymImport: TButton
+              Left = 156
+              Height = 26
+              Hint = 'Take the symbol chosen in the library panel as a new symbol of the part'
+              Top = 5
+              Width = 70
+              Caption = '&Import'
+              TabOrder = 2
+              OnClick = SymImportClick
+            end
+            object btnSymProps: TButton
+              Left = 230
+              Height = 26
+              Hint = 'Standard, purpose and name of the chosen symbol'
+              Top = 5
+              Width = 90
+              Caption = 'Pr&operties...'
+              TabOrder = 3
+              OnClick = SymPropsClick
+            end
+            object btnSymDefault: TButton
+              Left = 324
+              Height = 26
+              Hint = 'Place this symbol by default'
+              Top = 5
+              Width = 100
+              Caption = 'Make &Default'
+              TabOrder = 5
+              OnClick = SymDefaultClick
+            end
+            object btnSymDelete: TButton
+              Left = 428
+              Height = 26
+              Hint = 'Delete the chosen symbol'
+              Top = 5
+              Width = 70
+              Caption = 'De&lete'
+              TabOrder = 4
+              OnClick = SymDeleteClick
+            end
+          end
+          object lvSymbols: TListView
+            Left = 0
+            Height = 563
+            Hint = 'The symbols of the part (double click to edit)'
+            Top = 36
+            Width = 1141
+            Align = alClient
+            Columns = <            
+              item
+                Caption = 'Name'
+                Width = 220
+              end            
+              item
+                Caption = 'Standard'
+                Width = 90
+              end            
+              item
+                Caption = 'Purpose'
+                Width = 90
+              end            
+              item
+                Caption = 'Default'
+                Width = 70
+              end            
+              item
+                Caption = 'Size (bytes)'
+                Width = 100
+              end            
+              item
+                Caption = 'Shows'
+                Width = 140
+              end>
+            HideSelection = False
+            PopupMenu = pmSymbols
+            ReadOnly = True
+            RowSelect = True
+            TabOrder = 1
+            ViewStyle = vsReport
+            OnColumnClick = SymColumnClick
+            OnDblClick = SymEditClick
+            OnKeyDown = SymKeyDown
+            OnSelectItem = SymSelectItem
+          end
+        end
+      end
     end
     object tsClasses: TTabSheet
-      TabVisible = False
       Caption = 'Classes'
-      ClientHeight = 356
-      ClientWidth = 792
+      ClientHeight = 663
+      ClientWidth = 1484
+      TabVisible = False
       object pnlClassTools: TPanel
         Left = 0
         Height = 36
         Top = 0
-        Width = 792
+        Width = 1484
         Align = alTop
         BevelOuter = bvNone
         ClientHeight = 36
-        ClientWidth = 792
+        ClientWidth = 1484
         TabOrder = 0
         object btnClassAdd: TButton
           Left = 8
@@ -277,10 +668,20 @@ object frPartsEditor: TfrPartsEditor
           TabOrder = 5
           OnClick = FieldDeleteClick
         end
+        object btnClassEncl: TButton
+          Left = 760
+          Height = 26
+          Hint = 'Add the enclosure classes to this library: Enclosure (cover size and units, with its CoverHardware objects) and SafetyLabel (only what is missing)'
+          Top = 5
+          Width = 130
+          Caption = 'Enclosure Classes'
+          TabOrder = 6
+          OnClick = ClassEnclClick
+        end
       end
       object tvClasses: TTreeView
         Left = 0
-        Height = 320
+        Height = 627
         Hint = 'The classes of parts; a class inherits the fields and child kinds of its parents'
         Top = 36
         Width = 300
@@ -288,72 +689,71 @@ object frPartsEditor: TfrPartsEditor
         PopupMenu = pmClasses
         ReadOnly = True
         TabOrder = 1
+        Options = [tvoAutoItemHeight, tvoHideSelection, tvoKeepCollapsedNodes, tvoReadOnly, tvoShowButtons, tvoShowLines, tvoShowRoot, tvoToolTips]
         OnChange = ClassTreeChange
         OnDblClick = ClassTreeDblClick
-        Options = [tvoAutoItemHeight, tvoHideSelection, tvoKeepCollapsedNodes, tvoReadOnly, tvoShowButtons, tvoShowLines, tvoShowRoot, tvoToolTips]
       end
       object splClasses: TSplitter
         Left = 300
-        Height = 320
+        Height = 627
         Top = 36
         Width = 5
       end
       object pnlClassRight: TPanel
         Left = 305
-        Height = 320
+        Height = 627
         Top = 36
-        Width = 487
+        Width = 1179
         Align = alClient
         BevelOuter = bvNone
-        ClientHeight = 320
-        ClientWidth = 487
+        ClientHeight = 627
+        ClientWidth = 1179
         TabOrder = 2
         object pnlClassInfo: TPanel
           Left = 0
           Height = 28
           Top = 0
-          Width = 487
+          Width = 1179
           Align = alTop
           BevelOuter = bvNone
           ClientHeight = 28
-          ClientWidth = 487
+          ClientWidth = 1179
           TabOrder = 1
           object lblClassInfo: TLabel
             Left = 8
             Height = 15
             Top = 6
-            Width = 470
+            Width = 3
             Caption = ' '
           end
         end
         object lvFields: TListView
           Left = 0
-          Height = 292
+          Height = 599
           Hint = 'The fields of the chosen class: the ones it inherits (grey, read-only) and its own'
-          Top = 30
-          Width = 487
+          Top = 28
+          Width = 1179
           Align = alClient
-          Columns = <            
+          Columns = <          
             item
               Caption = 'Field'
               Width = 150
-            end            
+            end          
             item
               Caption = 'Type'
               Width = 60
-            end            
+            end          
             item
               Caption = 'Unit'
-              Width = 50
-            end            
+            end          
             item
               Caption = 'Req'
               Width = 40
-            end            
+            end          
             item
               Caption = 'Declared by'
               Width = 130
-            end            
+            end          
             item
               Caption = 'Values / description'
               Width = 250
@@ -369,635 +769,60 @@ object frPartsEditor: TfrPartsEditor
         end
       end
     end
-    object tsObjects: TTabSheet
-      Caption = 'Objects'
-      ClientHeight = 356
-      ClientWidth = 792
-      object pnlObjTools: TPanel
-        Left = 0
-        Height = 36
-        Top = 0
-        Width = 792
-        Align = alTop
-        BevelOuter = bvNone
-        ClientHeight = 36
-        ClientWidth = 792
-        TabOrder = 0
-        object lblObjPart: TLabel
-          Left = 8
-          Height = 15
-          Top = 10
-          Width = 30
-          Caption = '&Part:'
-          FocusControl = cbObjPart
-        end
-        object cbObjPart: TComboBox
-          Left = 44
-          Height = 23
-          Hint = 'The part whose child objects are shown (follows the part chosen on the Parts page)'
-          Top = 6
-          Width = 250
-          ItemHeight = 15
-          OnChange = ObjPartChange
-          Style = csDropDownList
-          TabOrder = 0
-        end
-        object btnObjAdd: TButton
-          Left = 304
-          Height = 26
-          Hint = 'Add a terminal, pole, channel ... to the part, inside the chosen object'
-          Top = 5
-          Width = 110
-          Caption = 'Add &Object...'
-          TabOrder = 1
-          OnClick = ObjAddClick
-        end
-        object btnObjEdit: TButton
-          Left = 422
-          Height = 26
-          Hint = 'Change the chosen object'
-          Top = 5
-          Width = 130
-          Caption = 'Ob&ject Properties...'
-          TabOrder = 2
-          OnClick = ObjEditClick
-        end
-        object btnObjDelete: TButton
-          Left = 560
-          Height = 26
-          Hint = 'Delete the chosen object and what is inside it'
-          Top = 5
-          Width = 110
-          Caption = 'D&elete Object'
-          TabOrder = 3
-          OnClick = ObjDeleteClick
-        end
-        object btnObjSwitch: TButton
-          Left = 680
-          Height = 26
-          Hint = 'The poles and contacts of the part: form (NO, NC ...) and delay of each contact, add and remove them'
-          Top = 5
-          Width = 150
-          Caption = 'Poles and &Contacts...'
-          TabOrder = 4
-          OnClick = ObjSwitchClick
-        end
-      end
-      object tvObjects: TTreeView
-        Left = 0
-        Height = 320
-        Hint = 'The terminals, poles, channels ... of the part; an object inside another hangs below it (double click to change one)'
-        Top = 36
-        Width = 792
-        Align = alClient
-        PopupMenu = pmObjects
-        ReadOnly = True
-        TabOrder = 1
-        OnChange = ObjChange
-        OnDblClick = ObjDblClick
-        Options = [tvoAutoItemHeight, tvoHideSelection, tvoKeepCollapsedNodes, tvoReadOnly, tvoShowButtons, tvoShowLines, tvoShowRoot, tvoToolTips, tvoThemedDraw]
-      end
-    end
-    object tsRatings: TTabSheet
-      Caption = 'Requirements'
-      ClientHeight = 356
-      ClientWidth = 792
-      object pnlRatTools: TPanel
-        Left = 0
-        Height = 36
-        Top = 0
-        Width = 792
-        Align = alTop
-        BevelOuter = bvNone
-        ClientHeight = 36
-        ClientWidth = 792
-        TabOrder = 0
-        object lblRatPart: TLabel
-          Left = 8
-          Height = 15
-          Top = 10
-          Width = 30
-          Caption = '&Part:'
-          FocusControl = cbRatPart
-        end
-        object cbRatPart: TComboBox
-          Left = 44
-          Height = 23
-          Hint = 'The part whose requirements are shown (follows the part chosen on the Parts page)'
-          Top = 6
-          Width = 250
-          ItemHeight = 15
-          OnChange = RatPartChange
-          Style = csDropDownList
-          TabOrder = 0
-        end
-        object btnRatAdd: TButton
-          Left = 304
-          Height = 26
-          Hint = 'Add a requirement: a rating the part must have'
-          Top = 5
-          Width = 130
-          Caption = 'Add &Requirement...'
-          TabOrder = 1
-          OnClick = RatAddClick
-        end
-        object btnRatEdit: TButton
-          Left = 442
-          Height = 26
-          Hint = 'Change the chosen requirement'
-          Top = 5
-          Width = 130
-          Caption = 'Re&quirement Properties...'
-          TabOrder = 2
-          OnClick = RatEditClick
-        end
-        object btnRatDelete: TButton
-          Left = 580
-          Height = 26
-          Hint = 'Delete the chosen requirement'
-          Top = 5
-          Width = 130
-          Caption = 'Delete Req&uirement'
-          TabOrder = 3
-          OnClick = RatDeleteClick
-        end
-      end
-      object lvRatings: TListView
-        Left = 0
-        Height = 320
-        Hint = 'What the part requires: the rating of the whole part or of one of its terminals, channels or poles (double click to change one)'
-        Top = 36
-        Width = 792
-        Align = alClient
-        Columns = <        
-          item
-            Caption = 'Applies to'
-            Width = 160
-          end        
-          item
-            Caption = 'Quantity'
-            Width = 200
-          end        
-          item
-            Caption = 'Min'
-            Width = 80
-          end        
-          item
-            Caption = 'Typ'
-            Width = 80
-          end        
-          item
-            Caption = 'Max'
-            Width = 80
-          end        
-          item
-            Caption = 'Unit'
-            Width = 60
-          end        
-          item
-            Caption = 'Condition'
-            Width = 200
-          end>
-        PopupMenu = pmRatings
-        ReadOnly = True
-        RowSelect = True
-        TabOrder = 1
-        ViewStyle = vsReport
-        OnDblClick = RatDblClick
-        OnSelectItem = RatSelectItem
-      end
-    end
-    object tsValues: TTabSheet
-      Caption = 'Values'
-      ClientHeight = 356
-      ClientWidth = 792
-      object pnlValTools: TPanel
-        Left = 0
-        Height = 36
-        Top = 0
-        Width = 792
-        Align = alTop
-        BevelOuter = bvNone
-        ClientHeight = 36
-        ClientWidth = 792
-        TabOrder = 0
-        object lblValPart: TLabel
-          Left = 8
-          Height = 15
-          Top = 10
-          Width = 30
-          Caption = '&Part:'
-          FocusControl = cbValPart
-        end
-        object cbValPart: TComboBox
-          Left = 44
-          Height = 23
-          Hint = 'The part whose field values are shown (follows the part chosen on the Parts page)'
-          Top = 6
-          Width = 250
-          ItemHeight = 15
-          OnChange = ValPartChange
-          Style = csDropDownList
-          TabOrder = 0
-        end
-        object btnValEdit: TButton
-          Left = 304
-          Height = 26
-          Hint = 'Enter or change the value of the chosen field'
-          Top = 5
-          Width = 130
-          Caption = 'Set &Value...'
-          TabOrder = 1
-          OnClick = ValEditClick
-        end
-        object btnValClear: TButton
-          Left = 442
-          Height = 26
-          Hint = 'Remove the stored value of the chosen field'
-          Top = 5
-          Width = 130
-          Caption = 'C&lear Value'
-          TabOrder = 2
-          OnClick = ValClearClick
-        end
-      end
-      object lvValues: TListView
-        Left = 0
-        Height = 320
-        Hint = 'The fields the part can hold: those of its class, then those of each child object''s kind (double click to set a value)'
-        Top = 36
-        Width = 792
-        Align = alClient
-        Columns = <        
-          item
-            Caption = 'Applies to'
-            Width = 140
-          end        
-          item
-            Caption = 'Field'
-            Width = 150
-          end        
-          item
-            Caption = 'Type'
-            Width = 55
-          end        
-          item
-            Caption = 'Unit'
-            Width = 50
-          end        
-          item
-            Caption = 'Value'
-            Width = 170
-          end        
-          item
-            Caption = 'Required'
-            Width = 110
-          end        
-          item
-            Caption = 'Declared by'
-            Width = 110
-          end>
-        PopupMenu = pmValues
-        ReadOnly = True
-        RowSelect = True
-        TabOrder = 1
-        ViewStyle = vsReport
-        OnDblClick = ValEditClick
-        OnSelectItem = ValSelectItem
-      end
-    end
-    object tsSymbols: TTabSheet
-      Caption = 'Symbols'
-      ClientHeight = 356
-      ClientWidth = 792
-      object pnlSymTools: TPanel
-        Left = 0
-        Height = 36
-        Top = 0
-        Width = 792
-        Align = alTop
-        BevelOuter = bvNone
-        ClientHeight = 36
-        ClientWidth = 792
-        TabOrder = 0
-        object lblSymPart: TLabel
-          Left = 8
-          Height = 15
-          Top = 10
-          Width = 30
-          Caption = '&Part:'
-          FocusControl = cbSymPart
-        end
-        object cbSymPart: TComboBox
-          Left = 44
-          Height = 23
-          Hint = 'The part whose symbols are shown'
-          Top = 6
-          Width = 200
-          ItemHeight = 15
-          OnChange = SymPartChange
-          Style = csDropDownList
-          TabOrder = 0
-        end
-        object btnSymNew: TButton
-          Left = 250
-          Height = 26
-          Hint = 'Draw a new symbol for the part in the symbol editor'
-          Top = 5
-          Width = 70
-          Caption = '&New...'
-          TabOrder = 1
-          OnClick = SymNewClick
-        end
-        object btnSymEdit: TButton
-          Left = 324
-          Height = 26
-          Hint = 'Edit the chosen symbol in the symbol editor; Store puts it back into the parts file'
-          Top = 5
-          Width = 70
-          Caption = '&Edit...'
-          TabOrder = 2
-          OnClick = SymEditClick
-        end
-        object btnSymImport: TButton
-          Left = 398
-          Height = 26
-          Hint = 'Take the symbol chosen in the library panel as a new symbol of the part'
-          Top = 5
-          Width = 70
-          Caption = '&Import'
-          TabOrder = 3
-          OnClick = SymImportClick
-        end
-        object btnSymProps: TButton
-          Left = 472
-          Height = 26
-          Hint = 'Standard, purpose and name of the chosen symbol'
-          Top = 5
-          Width = 90
-          Caption = 'Pr&operties...'
-          TabOrder = 4
-          OnClick = SymPropsClick
-        end
-        object btnSymDefault: TButton
-          Left = 566
-          Height = 26
-          Hint = 'Place this symbol by default'
-          Top = 5
-          Width = 100
-          Caption = 'Make &Default'
-          TabOrder = 5
-          OnClick = SymDefaultClick
-        end
-        object btnSymDelete: TButton
-          Left = 670
-          Height = 26
-          Hint = 'Delete the chosen symbol'
-          Top = 5
-          Width = 70
-          Caption = 'De&lete'
-          TabOrder = 6
-          OnClick = SymDeleteClick
-        end
-      end
-      object lvSymbols: TListView
-        Left = 0
-        Height = 320
-        Hint = 'The symbols of the part (double click to edit)'
-        Top = 36
-        Width = 792
-        Align = alClient
-        Columns = <
-          item
-            Caption = 'Name'
-            Width = 220
-          end
-          item
-            Caption = 'Standard'
-            Width = 90
-          end
-          item
-            Caption = 'Purpose'
-            Width = 90
-          end
-          item
-            Caption = 'Default'
-            Width = 70
-          end
-          item
-            Caption = 'Size (bytes)'
-            Width = 100
-          end
-          item
-            Caption = 'Shows'
-            Width = 140
-          end>
-        HideSelection = False
-        ReadOnly = True
-        RowSelect = True
-        TabOrder = 1
-        ViewStyle = vsReport
-        OnDblClick = SymEditClick
-        OnSelectItem = SymSelectItem
-      end
-    end
     object tsProducts: TTabSheet
-      TabVisible = False
       Caption = 'Products'
-      ClientHeight = 356
-      ClientWidth = 792
+      ClientHeight = 663
+      ClientWidth = 1484
       object pnlProdTools: TPanel
         Left = 0
-        Height = 70
+        Height = 36
         Top = 0
-        Width = 792
+        Width = 1484
         Align = alTop
         BevelOuter = bvNone
-        ClientHeight = 70
-        ClientWidth = 792
+        ClientHeight = 36
+        ClientWidth = 1484
         TabOrder = 0
-        object lblProdPart: TLabel
-          Left = 8
-          Height = 15
-          Top = 10
-          Width = 70
-          Caption = '&Fit for part:'
-          FocusControl = cbProdPart
-        end
-        object cbProdPart: TComboBox
-          Left = 84
-          Height = 23
-          Hint = 'The part the products are judged against (the Fit and Suggested columns); follows the part chosen on the Parts page'
-          Top = 6
-          Width = 290
-          ItemHeight = 15
-          OnChange = ProdPartChange
-          Style = csDropDownList
-          TabOrder = 0
-        end
-        object btnProdSuggest: TButton
-          Left = 390
-          Height = 26
-          Hint = 'Add the chosen product to the short list of products suggested for the part (or remove it)'
-          Top = 5
-          Width = 150
-          Caption = '&Suggest for Part'
-          TabOrder = 1
-          OnClick = ProdSuggestClick
-        end
-        object btnProdPreferred: TButton
-          Left = 548
-          Height = 26
-          Hint = 'Make the chosen product the one the part prefers'
-          Top = 5
-          Width = 150
-          Caption = '&Preferred for Part'
-          TabOrder = 2
-          OnClick = ProdPreferredClick
-        end
         object btnProdAdd: TButton
           Left = 8
           Height = 26
           Hint = 'Add a catalog product'
-          Top = 38
+          Top = 5
           Width = 120
           Caption = 'Add Pro&duct...'
-          TabOrder = 3
+          TabOrder = 0
           OnClick = ProdAddClick
         end
-        object btnProdEdit: TButton
+        object btnProdDuplicate: TButton
           Left = 136
           Height = 26
-          Hint = 'Change the chosen product'
-          Top = 38
-          Width = 150
-          Caption = 'Pro&duct Properties...'
-          TabOrder = 4
-          OnClick = ProdEditClick
+          Hint = 'A new product filled in from the chosen one (its ratings, footprints, 3D models, documents, approvals and options copied): change its model number and anything else'
+          Top = 5
+          Width = 140
+          Caption = 'Dupli&cate Product...'
+          ParentShowHint = False
+          ShowHint = True
+          TabOrder = 1
+          OnClick = ProdDuplicateClick
         end
         object btnProdDelete: TButton
-          Left = 294
+          Left = 284
           Height = 26
           Hint = 'Delete the chosen product with its ratings'
-          Top = 38
+          Top = 5
           Width = 120
           Caption = 'Delete Prod&uct'
-          TabOrder = 5
+          TabOrder = 2
           OnClick = ProdDeleteClick
         end
       end
-      object pnlProdRat: TPanel
-        Left = 0
-        Height = 150
-        Top = 206
-        Width = 792
-        Align = alBottom
-        BevelOuter = bvNone
-        ClientHeight = 150
-        ClientWidth = 792
-        TabOrder = 1
-        object pnlProdRatTools: TPanel
-          Left = 0
-          Height = 36
-          Top = 0
-          Width = 792
-          Align = alTop
-          BevelOuter = bvNone
-          ClientHeight = 36
-          ClientWidth = 792
-          TabOrder = 0
-        object btnProdRatAdd: TButton
-          Left = 8
-          Height = 26
-          Hint = 'Add a rating of the chosen product'
-          Top = 5
-          Width = 150
-          Caption = 'Add &Rating...'
-          TabOrder = 0
-          OnClick = ProdRatAddClick
-        end
-        object btnProdRatEdit: TButton
-          Left = 166
-          Height = 26
-          Hint = 'Change the chosen rating'
-          Top = 5
-          Width = 170
-          Caption = 'R&ating Properties...'
-          TabOrder = 1
-          OnClick = ProdRatEditClick
-        end
-        object btnProdRatDelete: TButton
-          Left = 344
-          Height = 26
-          Hint = 'Delete the chosen rating'
-          Top = 5
-          Width = 130
-          Caption = 'Delete Ra&ting'
-          TabOrder = 2
-          OnClick = ProdRatDeleteClick
-        end
-        end
-        object lvProdRatings: TListView
-          Left = 0
-          Height = 114
-          Hint = 'What the chosen product is rated for; a requirement of a part is compared with it by quantity, condition and object'
-          Top = 36
-          Width = 792
-          Align = alClient
-        Columns = <        
-          item
-            Caption = 'Applies to'
-            Width = 160
-          end        
-          item
-            Caption = 'Quantity'
-            Width = 200
-          end        
-          item
-            Caption = 'Min'
-            Width = 80
-          end        
-          item
-            Caption = 'Typ'
-            Width = 80
-          end        
-          item
-            Caption = 'Max'
-            Width = 80
-          end        
-          item
-            Caption = 'Unit'
-            Width = 60
-          end        
-          item
-            Caption = 'Condition'
-            Width = 200
-          end>
-          PopupMenu = pmProdRatings
-          ReadOnly = True
-          RowSelect = True
-          TabOrder = 1
-          ViewStyle = vsReport
-          OnDblClick = ProdRatEditClick
-          OnSelectItem = ProdRatSelectItem
-        end
-      end
-      object splProducts: TSplitter
-        Cursor = crVSplit
-        Left = 0
-        Height = 5
-        Top = 201
-        Width = 792
-        Align = alBottom
-        ResizeAnchor = akBottom
-      end
       object lvProducts: TListView
         Left = 0
-        Height = 131
+        Height = 627
         Hint = 'The products of the library (double click to change one)'
-        Top = 70
-        Width = 792
-        Align = alClient
+        Top = 36
+        Width = 330
+        Align = alLeft
         Columns = <        
           item
             Caption = 'Manufacturer'
@@ -1038,10 +863,1444 @@ object frPartsEditor: TfrPartsEditor
         PopupMenu = pmProducts
         ReadOnly = True
         RowSelect = True
-        TabOrder = 2
+        TabOrder = 1
         ViewStyle = vsReport
         OnDblClick = ProdEditClick
         OnSelectItem = ProdSelectItem
+        HideSelection = False
+      end
+      object splProducts: TSplitter
+        Left = 330
+        Height = 627
+        Top = 36
+        Width = 5
+      end
+      object pcProduct: TPageControl
+        Left = 335
+        Height = 627
+        Hint = 'What the chosen product has: its properties and parts, ratings, footprints and 3D models'
+        Top = 36
+        Width = 1149
+        ActivePage = tsProdProps
+        Align = alClient
+        TabIndex = 0
+        TabOrder = 2
+        OnChange = PageChange
+        object tsProdProps: TTabSheet
+          Caption = 'Properties'
+          ClientHeight = 599
+          ClientWidth = 1141
+          object pnlProdFields: TPanel
+            Left = 0
+            Height = 170
+            Top = 0
+            Width = 1141
+            Align = alTop
+            BevelOuter = bvNone
+            ClientHeight = 170
+            ClientWidth = 1141
+            TabOrder = 0
+            object lbProdManufacturer: TLabel
+              Left = 8
+              Height = 15
+              Top = 12
+              Width = 80
+              Caption = '&Manufacturer:'
+              FocusControl = edProdManufacturer
+            end
+            object edProdManufacturer: TEdit
+              Left = 112
+              Height = 23
+              Hint = 'Who makes the product'
+              Top = 8
+              Width = 250
+              ParentShowHint = False
+              ShowHint = True
+              TabOrder = 0
+              OnChange = ProdFieldChange
+            end
+            object lbProdMPN: TLabel
+              Left = 8
+              Height = 15
+              Top = 42
+              Width = 80
+              Caption = 'Model n&umber:'
+              FocusControl = edProdMPN
+            end
+            object edProdMPN: TEdit
+              Left = 112
+              Height = 23
+              Hint = 'The manufacturer''s model (catalog) number: with the manufacturer it names one product'
+              Top = 38
+              Width = 250
+              ParentShowHint = False
+              ShowHint = True
+              TabOrder = 1
+              OnChange = ProdFieldChange
+            end
+            object lbProdSeries: TLabel
+              Left = 8
+              Height = 15
+              Top = 72
+              Width = 80
+              Caption = 'Se&ries:'
+              FocusControl = edProdSeries
+            end
+            object edProdSeries: TEdit
+              Left = 112
+              Height = 23
+              Hint = 'The product family (optional)'
+              Top = 68
+              Width = 250
+              ParentShowHint = False
+              ShowHint = True
+              TabOrder = 2
+              OnChange = ProdFieldChange
+            end
+            object lbProdClass: TLabel
+              Left = 372
+              Height = 15
+              Top = 12
+              Width = 80
+              Caption = 'C&lass:'
+              FocusControl = cbProdClass
+            end
+            object cbProdClass: TComboBox
+              Left = 440
+              Height = 23
+              Hint = 'The class of parts the product can be chosen for'
+              Top = 8
+              Width = 300
+              ItemHeight = 15
+              ParentShowHint = False
+              ShowHint = True
+              Style = csDropDownList
+              TabOrder = 3
+              OnChange = ProdFieldChange
+            end
+            object lbProdStatus: TLabel
+              Left = 372
+              Height = 15
+              Top = 42
+              Width = 80
+              Caption = 'S&tatus:'
+              FocusControl = cbProdStatus
+            end
+            object cbProdStatus: TComboBox
+              Left = 440
+              Height = 23
+              Hint = 'active, obsolete (not for new designs), preview or custom'
+              Top = 38
+              Width = 120
+              ItemHeight = 15
+              Items.Strings = (
+                'active'
+                'obsolete'
+                'preview'
+                'custom'
+              )
+              ParentShowHint = False
+              ShowHint = True
+              Style = csDropDownList
+              TabOrder = 4
+              OnChange = ProdFieldChange
+            end
+            object lbProdDescription: TLabel
+              Left = 8
+              Height = 15
+              Top = 102
+              Width = 80
+              Caption = 'Descr&iption:'
+              FocusControl = edProdDescription
+            end
+            object edProdDescription: TEdit
+              Left = 112
+              Height = 23
+              Hint = 'What the product is'
+              Top = 98
+              Width = 628
+              ParentShowHint = False
+              ShowHint = True
+              TabOrder = 5
+              OnChange = ProdFieldChange
+            end
+            object btnProdApply: TButton
+              Left = 112
+              Height = 26
+              Hint = 'Store the changes (for a new product or a copy: make it)'
+              Top = 132
+              Width = 100
+              Caption = '&Apply'
+              ParentShowHint = False
+              ShowHint = True
+              TabOrder = 6
+              OnClick = ProdApplyClick
+            end
+            object btnProdRevert: TButton
+              Left = 218
+              Height = 26
+              Hint = 'Put back what is stored (for a new product or a copy: do not make it)'
+              Top = 132
+              Width = 100
+              Caption = 'Re&vert'
+              ParentShowHint = False
+              ShowHint = True
+              TabOrder = 7
+              OnClick = ProdRevertClick
+            end
+            object lbProdMode: TLabel
+              Left = 320
+              Height = 15
+              Top = 137
+              Width = 3
+              Font.Style = [fsBold]
+              ParentFont = False
+            end
+          end
+          object gbProdParts: TGroupBox
+            Left = 0
+            Height = 429
+            Top = 170
+            Width = 1141
+            Align = alClient
+            Caption = 'Parts of this class'
+            ClientHeight = 409
+            ClientWidth = 1137
+            TabOrder = 1
+            object pnlProdPartTools: TPanel
+              Left = 0
+              Height = 36
+              Top = 0
+              Width = 1137
+              Align = alTop
+              BevelOuter = bvNone
+              ClientHeight = 36
+              ClientWidth = 1137
+              TabOrder = 0
+              object lblProdPart: TLabel
+                Left = 8
+                Height = 15
+                Top = 10
+                Width = 26
+                Caption = '&Part:'
+                FocusControl = cbProdPart
+              end
+              object cbProdPart: TComboBox
+                Left = 44
+                Height = 23
+                Hint = 'A part of the product''s class: how the product fits it, and Suggest / Preferred for it'
+                Top = 6
+                Width = 290
+                ItemHeight = 15
+                ParentShowHint = False
+                ShowHint = True
+                Style = csDropDownList
+                TabOrder = 0
+                OnChange = ProdPartChange
+              end
+              object btnProdSuggest: TButton
+                Left = 342
+                Height = 26
+                Hint = 'Add the chosen product to the short list of products suggested for the part (or remove it)'
+                Top = 5
+                Width = 140
+                Caption = '&Suggest for Part'
+                TabOrder = 1
+                OnClick = ProdSuggestClick
+              end
+              object btnProdPreferred: TButton
+                Left = 488
+                Height = 26
+                Hint = 'Make the chosen product the one the part prefers'
+                Top = 5
+                Width = 140
+                Caption = '&Preferred for Part'
+                TabOrder = 2
+                OnClick = ProdPreferredClick
+              end
+              object lbProdFit: TLabel
+                Left = 640
+                Height = 15
+                Hint = 'How the product fits the part chosen (its ratings against the part''s requirements)'
+                Top = 10
+                Width = 3
+                ParentShowHint = False
+                ShowHint = True
+              end
+            end
+            object pnlProdLinkTools: TPanel
+              Left = 0
+              Height = 36
+              Top = 373
+              Width = 1137
+              Align = alBottom
+              BevelOuter = bvNone
+              ClientHeight = 36
+              ClientWidth = 1137
+              TabOrder = 2
+              object btnProdUnlink: TButton
+                Left = 8
+                Height = 26
+                Hint = 'The product is no longer suggested for the part chosen in the list'
+                Top = 5
+                Width = 140
+                Caption = 'Remove &Link'
+                ParentShowHint = False
+                ShowHint = True
+                TabOrder = 0
+                OnClick = ProdUnlinkClick
+              end
+            end
+            object lvProdLinks: TListView
+              Left = 0
+              Height = 337
+              Hint = 'The parts this product is suggested for (one of them may prefer it); choose one to change it'
+              Top = 36
+              Width = 1137
+              Align = alClient
+              Columns = <
+                item
+                  Caption = 'Part'
+                  Width = 240
+                end
+                item
+                  Caption = 'Link'
+                  Width = 90
+                end
+                item
+                  Caption = 'Fit'
+                  Width = 260
+                end
+                item
+                  Caption = 'Description'
+                  Width = 300
+                end>
+              HideSelection = False
+              ParentShowHint = False
+              ReadOnly = True
+              RowSelect = True
+              ShowHint = True
+              TabOrder = 1
+              ViewStyle = vsReport
+              OnSelectItem = ProdLinkSelectItem
+            end
+          end
+        end
+        object tsProdRatings: TTabSheet
+          Caption = 'Ratings'
+          ClientHeight = 599
+          ClientWidth = 1141
+          object pnlProdRatTools: TPanel
+            Left = 0
+            Height = 36
+            Top = 0
+            Width = 1141
+            Align = alTop
+            BevelOuter = bvNone
+            ClientHeight = 36
+            ClientWidth = 1484
+            TabOrder = 0
+            object btnProdRatAdd: TButton
+              Left = 8
+              Height = 26
+              Hint = 'Add a rating of the chosen product'
+              Top = 5
+              Width = 150
+              Caption = 'Add &Rating...'
+              TabOrder = 0
+              OnClick = ProdRatAddClick
+            end
+            object btnProdRatEdit: TButton
+              Left = 166
+              Height = 26
+              Hint = 'Change the chosen rating'
+              Top = 5
+              Width = 170
+              Caption = 'R&ating Properties...'
+              TabOrder = 1
+              OnClick = ProdRatEditClick
+            end
+            object btnProdRatDelete: TButton
+              Left = 344
+              Height = 26
+              Hint = 'Delete the chosen rating'
+              Top = 5
+              Width = 130
+              Caption = 'Delete Ra&ting'
+              TabOrder = 2
+              OnClick = ProdRatDeleteClick
+            end
+          end
+          object lvProdRatings: TListView
+            Left = 0
+            Height = 563
+            Hint = 'What the chosen product is rated for; a requirement of a part is compared with it by quantity, condition and object'
+            Top = 36
+            Width = 1141
+            Align = alClient
+            Columns = <          
+              item
+                Caption = 'Applies to'
+                Width = 160
+              end          
+              item
+                Caption = 'Quantity'
+                Width = 200
+              end          
+              item
+                Caption = 'Min'
+                Width = 80
+              end          
+              item
+                Caption = 'Typ'
+                Width = 80
+              end          
+              item
+                Caption = 'Max'
+                Width = 80
+              end          
+              item
+                Caption = 'Unit'
+                Width = 60
+              end          
+              item
+                Caption = 'Condition'
+                Width = 200
+              end>
+            PopupMenu = pmProdRatings
+            ReadOnly = True
+            RowSelect = True
+            TabOrder = 1
+            ViewStyle = vsReport
+            OnDblClick = ProdRatEditClick
+            OnSelectItem = ProdRatSelectItem
+          end
+        end
+        object tsProdMounting: TTabSheet
+          Caption = 'Mounting'
+          ClientHeight = 599
+          ClientWidth = 1141
+          object lbProdMounting: TLabel
+            Left = 8
+            Height = 15
+            Top = 8
+            Width = 90
+            Caption = 'Mounting t&ype:'
+            FocusControl = clbProdMounting
+          end
+          object clbProdMounting: TCheckListBox
+            Left = 8
+            Height = 300
+            Hint = 'How the product can be mounted (check as many as it allows): a DIN rail one lists it for a rail of that size'
+            Top = 28
+            Width = 240
+            ItemHeight = 0
+            ParentShowHint = False
+            ShowHint = True
+            TabOrder = 0
+            OnClickCheck = ProdMountingCheck
+          end
+          object lbProdFormFactor: TLabel
+            Left = 264
+            Height = 15
+            Top = 8
+            Width = 70
+            Caption = 'Form fa&ctor:'
+            FocusControl = cbProdFormFactor
+          end
+          object cbProdFormFactor: TComboBox
+            Left = 264
+            Height = 23
+            Hint = 'The shape of the product''s body'
+            Top = 28
+            Width = 240
+            ItemHeight = 15
+            ParentShowHint = False
+            ShowHint = True
+            Style = csDropDownList
+            TabOrder = 1
+            OnChange = ProdFormFactorChange
+          end
+          object lbProdBasesCap: TLabel
+            Left = 264
+            Height = 15
+            Top = 64
+            Width = 60
+            Caption = 'Plu&gs into:'
+            FocusControl = lstProdBases
+          end
+          object lstProdBases: TListBox
+            Left = 264
+            Height = 200
+            Hint = 'The bases (sockets) this product plugs into: they are ordered with it, and a footprint can show it fitted on one'
+            Top = 84
+            Width = 240
+            ItemHeight = 0
+            ParentShowHint = False
+            ShowHint = True
+            TabOrder = 2
+            OnClick = ProdBaseSelect
+          end
+          object btnProdBaseAdd: TButton
+            Left = 264
+            Height = 26
+            Hint = 'Choose a product this one plugs into'
+            Top = 292
+            Width = 116
+            Caption = 'Add &Base...'
+            ParentShowHint = False
+            ShowHint = True
+            TabOrder = 3
+            OnClick = ProdBaseAddClick
+          end
+          object btnProdBaseRemove: TButton
+            Left = 388
+            Height = 26
+            Hint = 'This product no longer plugs into the base chosen'
+            Top = 292
+            Width = 116
+            Caption = 'Remove Bas&e'
+            ParentShowHint = False
+            ShowHint = True
+            TabOrder = 4
+            OnClick = ProdBaseRemoveClick
+          end
+          object lbProdMountNote: TLabel
+            Left = 520
+            Height = 60
+            Top = 28
+            Width = 400
+            AutoSize = False
+            Caption = 'Kept at once; each change can be undone.'
+            WordWrap = True
+          end
+        end
+        object tsFootprint: TTabSheet
+          Caption = 'Footprints'
+          ClientHeight = 599
+          ClientWidth = 1141
+          object pnlFpTools: TPanel
+            Left = 0
+            Height = 36
+            Top = 0
+            Width = 1141
+            Align = alTop
+            BevelOuter = bvNone
+            ClientHeight = 36
+            ClientWidth = 1141
+            TabOrder = 0
+            object lbFpPart: TLabel
+              Left = 8
+              Height = 15
+              Top = 11
+              Width = 45
+              Caption = 'Pa&rt:'
+              FocusControl = cbFpPart
+            end
+            object cbFpPart: TComboBox
+              Left = 62
+              Height = 23
+              Hint = 'The part whose terminals are placed here (the parts of the product''s class; the same part as on the Properties page)'
+              Top = 7
+              Width = 250
+              ItemHeight = 15
+              ParentShowHint = False
+              ShowHint = True
+              Style = csDropDownList
+              TabOrder = 0
+              OnChange = FpPartChange
+            end
+            object btnFpNew: TButton
+              Left = 320
+              Height = 26
+              Hint = 'Draw a new footprint of the product in the symbol editor: full size, seen from the front (looking at the panel it is mounted on)'
+              Top = 5
+              Width = 70
+              Caption = 'Ne&w...'
+              ParentShowHint = False
+              ShowHint = True
+              TabOrder = 5
+              OnClick = FpNewClick
+            end
+            object btnFpEdit: TButton
+              Left = 394
+              Height = 26
+              Hint = 'Open the chosen footprint in the symbol editor (Store in Library writes it back; its size is taken from the drawing)'
+              Top = 5
+              Width = 70
+              Caption = '&Edit'
+              ParentShowHint = False
+              ShowHint = True
+              TabOrder = 6
+              OnClick = FpEditClick
+            end
+            object btnFpImport: TButton
+              Left = 468
+              Height = 26
+              Hint = 'Read a DXF drawing (front view) as a new footprint of the product: choose its layers and units first'
+              Top = 5
+              Width = 100
+              Caption = 'Import D&XF...'
+              TabOrder = 1
+              OnClick = FpImportClick
+            end
+            object btnFpReplace: TButton
+              Left = 572
+              Height = 26
+              Hint = 'Read a DXF drawing into the chosen footprint in place of its drawing (its name and terminals stay)'
+              Top = 5
+              Width = 80
+              Caption = 'Re&place...'
+              TabOrder = 2
+              OnClick = FpReplaceClick
+            end
+            object btnFpRename: TButton
+              Left = 656
+              Height = 26
+              Hint = 'Rename the chosen footprint (F2)'
+              Top = 5
+              Width = 80
+              Caption = 'Re&name...'
+              TabOrder = 3
+              OnClick = FpRenameClick
+            end
+            object btnFpDelete: TButton
+              Left = 740
+              Height = 26
+              Hint = 'Delete the chosen footprint (Del)'
+              Top = 5
+              Width = 70
+              Caption = 'De&lete'
+              TabOrder = 4
+              OnClick = FpDeleteClick
+            end
+            object lbFpMount: TLabel
+              Left = 820
+              Height = 15
+              Top = 11
+              Width = 56
+              Caption = 'Fitted o&n:'
+              FocusControl = cbFpMount
+            end
+            object cbFpMount: TComboBox
+              Left = 880
+              Height = 23
+              Hint = 'The base the chosen footprint shows the product fitted on (a relay on its socket), or the product alone'
+              Top = 7
+              Width = 184
+              ItemHeight = 15
+              ParentShowHint = False
+              ShowHint = True
+              Style = csDropDownList
+              TabOrder = 7
+              OnChange = FpMountChange
+            end
+            object lbFpPos: TLabel
+              Left = 1070
+              Height = 1
+              Hint = 'Where the pointer is on the footprint (mm from its top left)'
+              Top = 11
+              Width = 1
+              ParentShowHint = False
+              ShowHint = True
+            end
+          end
+          object pnlFpLeft: TPanel
+            Left = 0
+            Height = 541
+            Top = 36
+            Width = 320
+            Align = alLeft
+            BevelOuter = bvNone
+            ClientHeight = 541
+            ClientWidth = 320
+            TabOrder = 1
+            object lvFootprints: TListView
+              Left = 0
+              Height = 140
+              Hint = 'The footprints of the product (double click to rename)'
+              Top = 0
+              Width = 320
+              Align = alTop
+              Columns = <              
+                item
+                  Caption = 'Name'
+                  Width = 150
+                end              
+                item
+                  Caption = 'Size (mm)'
+                  Width = 100
+                end              
+                item
+                  Caption = 'Terminals'
+                  Width = 64
+                end              
+                item
+                  Caption = 'Fitted on'
+                  Width = 100
+                end>
+              HideSelection = False
+              ParentShowHint = False
+              ReadOnly = True
+              RowSelect = True
+              ShowHint = True
+              TabOrder = 0
+              ViewStyle = vsReport
+              OnDblClick = FpRenameClick
+              OnKeyDown = FpKeyDown
+              OnSelectItem = FpSelectItem
+            end
+            object splFpTerm: TSplitter
+              Cursor = crVSplit
+              Left = 0
+              Height = 5
+              Top = 140
+              Width = 320
+              Align = alTop
+              ResizeAnchor = akTop
+            end
+            object lvFpTerminals: TListView
+              Left = 0
+              Height = 332
+              Hint = 'The terminals of the part: choose one, then click on the footprint where it is (or type its place below)'
+              Top = 145
+              Width = 320
+              Align = alClient
+              Columns = <              
+                item
+                  Caption = 'Terminal'
+                  Width = 110
+                end              
+                item
+                  Caption = 'Designator'
+                  Width = 70
+                end              
+                item
+                  Caption = 'X (mm)'
+                  Width = 64
+                end              
+                item
+                  Caption = 'Y (mm)'
+                  Width = 64
+                end>
+              HideSelection = False
+              ParentShowHint = False
+              ReadOnly = True
+              RowSelect = True
+              ShowHint = True
+              TabOrder = 1
+              ViewStyle = vsReport
+              OnKeyDown = FpTermKeyDown
+              OnSelectItem = FpTermSelectItem
+            end
+            object pnlFpPlace: TPanel
+              Left = 0
+              Height = 64
+              Top = 477
+              Width = 320
+              Align = alBottom
+              BevelOuter = bvNone
+              ClientHeight = 64
+              ClientWidth = 320
+              TabOrder = 2
+              object lbFpX: TLabel
+                Left = 4
+                Height = 15
+                Top = 8
+                Width = 10
+                Caption = '&X:'
+                FocusControl = edFpX
+              end
+              object edFpX: TEdit
+                Left = 20
+                Height = 23
+                Hint = 'The terminal''s place from the left edge of the footprint (mm); Enter places it'
+                Top = 4
+                Width = 64
+                ParentShowHint = False
+                ShowHint = True
+                TabOrder = 0
+                OnKeyPress = FpPlaceKey
+              end
+              object lbFpY: TLabel
+                Left = 92
+                Height = 15
+                Top = 8
+                Width = 10
+                Caption = '&Y:'
+                FocusControl = edFpY
+              end
+              object edFpY: TEdit
+                Left = 108
+                Height = 23
+                Hint = 'The terminal''s place from the top edge of the footprint (mm); Enter places it'
+                Top = 4
+                Width = 64
+                ParentShowHint = False
+                ShowHint = True
+                TabOrder = 1
+                OnKeyPress = FpPlaceKey
+              end
+              object btnFpPlace: TButton
+                Left = 180
+                Height = 26
+                Hint = 'Place the chosen terminal at the X and Y typed'
+                Top = 3
+                Width = 64
+                Caption = 'Pl&ace'
+                TabOrder = 2
+                OnClick = FpPlaceClick
+              end
+              object btnFpClear: TButton
+                Left = 248
+                Height = 26
+                Hint = 'The chosen terminal is not placed on this footprint any more (Del in the list)'
+                Top = 3
+                Width = 64
+                Caption = '&Clear'
+                TabOrder = 3
+                OnClick = FpClearClick
+              end
+              object cbFpNext: TCheckBox
+                Left = 4
+                Height = 19
+                Hint = 'After a terminal is placed the next one not placed yet is chosen'
+                Top = 36
+                Width = 113
+                Caption = 'Then the &next one'
+                Checked = True
+                State = cbChecked
+                TabOrder = 4
+              end
+              object cbFpSnap: TCheckBox
+                Left = 150
+                Height = 19
+                Hint = 'A click near a circle of the drawing (a screw, a hole) places the terminal at its centre'
+                Top = 36
+                Width = 94
+                Caption = '&Snap to circles'
+                Checked = True
+                State = cbChecked
+                TabOrder = 5
+              end
+            end
+          end
+          object splFootprint: TSplitter
+            Left = 320
+            Height = 541
+            Top = 36
+            Width = 5
+          end
+          object pbFootprint: TPaintBox
+            Left = 325
+            Height = 541
+            Hint = 'The chosen footprint (front view) and the terminals placed on it; a click places the terminal chosen in the list'
+            Top = 36
+            Width = 816
+            Align = alClient
+            ParentShowHint = False
+            ShowHint = True
+            OnMouseDown = FpMouseDown
+            OnMouseMove = FpMouseMove
+            OnPaint = FpPaint
+          end
+          object lbFpInfo: TLabel
+            Left = 6
+            Height = 22
+            Top = 577
+            Width = 1135
+            Align = alBottom
+            AutoSize = False
+            BorderSpacing.Left = 6
+            Layout = tlCenter
+          end
+        end
+        object tsModel: TTabSheet
+          Caption = '3D Models'
+          ClientHeight = 599
+          ClientWidth = 1141
+          object pnlMdTools: TPanel
+            Left = 0
+            Height = 36
+            Top = 0
+            Width = 1141
+            Align = alTop
+            BevelOuter = bvNone
+            ClientHeight = 36
+            ClientWidth = 1141
+            TabOrder = 0
+            object lbMdPart: TLabel
+              Left = 8
+              Height = 15
+              Top = 11
+              Width = 45
+              Caption = 'Pa&rt:'
+              FocusControl = cbMdPart
+            end
+            object cbMdPart: TComboBox
+              Left = 62
+              Height = 23
+              Hint = 'The part whose terminals are placed here (the parts of the product''s class; the same part as on the Properties page)'
+              Top = 7
+              Width = 250
+              ItemHeight = 15
+              ParentShowHint = False
+              ShowHint = True
+              Style = csDropDownList
+              TabOrder = 0
+              OnChange = MdPartChange
+            end
+            object btnMdAdd: TSplitButton
+              Left = 320
+              Height = 26
+              Hint = 'Add a 3D model file (STEP, WRL, STL, OBJ, IGES ...) to the product: kept in the library or linked to the file where it is. The arrow: link to or copy a model of another product'
+              Top = 5
+              Width = 110
+              Caption = 'Add &Model...'
+              DownArrowPopup = pmMdAdd
+              ParentShowHint = False
+              ShowHint = True
+              OnClick = MdAddClick
+            end
+            object btnMdReplace: TButton
+              Left = 434
+              Height = 26
+              Hint = 'Another file for the chosen model (what is said of it stays; its size is read again when the file has one)'
+              Top = 5
+              Width = 96
+              Caption = 'Re&place File...'
+              TabOrder = 2
+              OnClick = MdReplaceClick
+            end
+            object btnMdSave: TButton
+              Left = 534
+              Height = 26
+              Hint = 'Save the file kept in the library somewhere (to open it in a 3D viewer or a CAD program)'
+              Top = 5
+              Width = 96
+              Caption = 'Sa&ve File As...'
+              TabOrder = 3
+              OnClick = MdSaveClick
+            end
+            object btnMdDelete: TButton
+              Left = 634
+              Height = 26
+              Hint = 'Delete the chosen model (Del)'
+              Top = 5
+              Width = 70
+              Caption = 'De&lete'
+              TabOrder = 4
+              OnClick = MdDeleteClick
+            end
+          end
+          object lvModels: TListView
+            Left = 0
+            Height = 130
+            Hint = 'The 3D models of the product'
+            Top = 36
+            Width = 1141
+            Align = alTop
+            Columns = <            
+              item
+                Caption = 'File'
+                Width = 260
+              end            
+              item
+                Caption = 'Format'
+                Width = 70
+              end            
+              item
+                Caption = 'Size W x H x D (mm)'
+                Width = 160
+              end            
+              item
+                Caption = 'Mounting'
+                Width = 110
+              end            
+              item
+                Caption = 'Kept'
+                Width = 110
+              end>
+            HideSelection = False
+            ParentShowHint = False
+            ReadOnly = True
+            RowSelect = True
+            ShowHint = True
+            TabOrder = 1
+            ViewStyle = vsReport
+            OnKeyDown = MdKeyDown
+            OnSelectItem = MdSelectItem
+          end
+          object pcMdSide: TPageControl
+            Left = 0
+            Height = 411
+            Top = 166
+            Width = 399
+            ActivePage = tsMdDetails
+            Align = alLeft
+            TabIndex = 0
+            TabOrder = 2
+            object tsMdDetails: TTabSheet
+              Caption = 'Details'
+              ClientHeight = 383
+              ClientWidth = 391
+              object pnlMdProps: TPanel
+                Left = 0
+                Height = 383
+                Top = 0
+                Width = 391
+                Align = alClient
+                BevelOuter = bvNone
+                ClientHeight = 383
+                ClientWidth = 391
+                TabOrder = 0
+                object lbMdFile: TLabel
+                  Left = 8
+                  Height = 15
+                  Hint = 'The file of the model: kept in the library, or the file it is linked to'
+                  Top = 10
+                  Width = 40
+                  Anchors = [akTop, akLeft, akRight]
+                  AutoSize = False
+                  Font.Style = [fsBold]
+                  ParentFont = False
+                  ParentShowHint = False
+                  ShowHint = True
+                end
+                object lbMdFormat: TLabel
+                  Left = 8
+                  Height = 15
+                  Top = 40
+                  Width = 41
+                  Caption = '&Format:'
+                  FocusControl = cbMdFormat
+                end
+                object cbMdFormat: TComboBox
+                  Left = 96
+                  Height = 23
+                  Hint = 'The kind of file (taken from its name or its first bytes)'
+                  Top = 36
+                  Width = 100
+                  ItemHeight = 15
+                  Items.Strings = (
+                    'STEP'
+                    'IGES'
+                    'WRL'
+                    'STL'
+                    'OBJ'
+                  )
+                  ParentShowHint = False
+                  ShowHint = True
+                  TabOrder = 0
+                  OnEditingDone = MdFieldDone
+                end
+                object lbMdUnits: TLabel
+                  Left = 8
+                  Height = 15
+                  Top = 68
+                  Width = 50
+                  Caption = 'File &units:'
+                  FocusControl = cbMdUnits
+                end
+                object cbMdUnits: TComboBox
+                  Left = 96
+                  Height = 23
+                  Hint = 'The units the file is drawn in (the size below is always in millimetres)'
+                  Top = 64
+                  Width = 80
+                  ItemHeight = 15
+                  Items.Strings = (
+                    'mm'
+                    'cm'
+                    'm'
+                    'in'
+                    'ft'
+                  )
+                  ParentShowHint = False
+                  ShowHint = True
+                  TabOrder = 1
+                  OnEditingDone = MdFieldDone
+                end
+                object lbMdSize: TLabel
+                  Left = 8
+                  Height = 15
+                  Top = 96
+                  Width = 76
+                  Caption = 'Si&ze W x H x D:'
+                  FocusControl = edMdWidth
+                end
+                object edMdWidth: TEdit
+                  Left = 96
+                  Height = 23
+                  Hint = 'The width of the model, its X (mm)'
+                  Top = 92
+                  Width = 70
+                  ParentShowHint = False
+                  ShowHint = True
+                  TabOrder = 2
+                  OnEditingDone = MdFieldDone
+                  OnKeyPress = MdFieldKey
+                end
+                object edMdHeight: TEdit
+                  Left = 172
+                  Height = 23
+                  Hint = 'The height of the model, its Y (mm)'
+                  Top = 92
+                  Width = 70
+                  ParentShowHint = False
+                  ShowHint = True
+                  TabOrder = 3
+                  OnEditingDone = MdFieldDone
+                  OnKeyPress = MdFieldKey
+                end
+                object edMdDepth: TEdit
+                  Left = 248
+                  Height = 23
+                  Hint = 'The depth of the model, its Z (mm): how far it stands out from where it is mounted'
+                  Top = 92
+                  Width = 70
+                  ParentShowHint = False
+                  ShowHint = True
+                  TabOrder = 4
+                  OnEditingDone = MdFieldDone
+                  OnKeyPress = MdFieldKey
+                end
+                object lbMdMm: TLabel
+                  Left = 324
+                  Height = 15
+                  Top = 96
+                  Width = 22
+                  Caption = 'mm'
+                end
+                object btnMdMeasure: TButton
+                  Left = 216
+                  Height = 23
+                  Hint = 'Read the size again from the file (the box round all its points: STEP, STL, WRL, OBJ)'
+                  Top = 64
+                  Width = 100
+                  Caption = 'From the F&ile'
+                  TabOrder = 5
+                  OnClick = MdMeasureClick
+                end
+                object lbMdMounting: TLabel
+                  Left = 8
+                  Height = 15
+                  Top = 124
+                  Width = 56
+                  Caption = 'Mou&nting:'
+                  FocusControl = cbMdMounting
+                end
+                object cbMdMounting: TComboBox
+                  Left = 96
+                  Height = 23
+                  Hint = 'How the product is mounted (choose or type)'
+                  Top = 120
+                  Width = 222
+                  ItemHeight = 15
+                  Items.Strings = (
+                    'DIN rail'
+                    'Panel, screws'
+                    'Door, cutout'
+                    'Plug-in socket'
+                    'Busbar'
+                    'Surface'
+                  )
+                  ParentShowHint = False
+                  ShowHint = True
+                  TabOrder = 6
+                  OnEditingDone = MdFieldDone
+                end
+                object lbMdOrigin: TLabel
+                  Left = 8
+                  Height = 15
+                  Top = 156
+                  Width = 63
+                  Caption = '&Origin note:'
+                  FocusControl = mmMdOrigin
+                end
+                object mmMdOrigin: TMemo
+                  Left = 96
+                  Height = 64
+                  Hint = 'Where the model''s origin is and how it is turned (e.g. "origin at the centre of the DIN rail clip, Z out of the panel")'
+                  Top = 152
+                  Width = 222
+                  ParentShowHint = False
+                  ScrollBars = ssAutoVertical
+                  ShowHint = True
+                  TabOrder = 7
+                  OnEditingDone = MdFieldDone
+                end
+              end
+            end
+            object tsMdTerms: TTabSheet
+              Caption = 'Terminals'
+              ClientHeight = 383
+              ClientWidth = 391
+              object lvMdTerminals: TListView
+                Left = 0
+                Height = 313
+                Hint = 'The terminals of the part: choose one, then click on the model where it is (or type its place below)'
+                Top = 0
+                Width = 391
+                Align = alClient
+                Columns = <                
+                  item
+                    Caption = 'Terminal'
+                    Width = 100
+                  end                
+                  item
+                    Caption = 'Designator'
+                    Width = 64
+                  end                
+                  item
+                    Caption = 'X, Y, Z (mm)'
+                    Width = 140
+                  end                
+                  item
+                    Caption = 'Faces'
+                    Width = 70
+                  end>
+                HideSelection = False
+                ParentShowHint = False
+                ReadOnly = True
+                RowSelect = True
+                ShowHint = True
+                TabOrder = 0
+                ViewStyle = vsReport
+                OnKeyDown = MdTermKeyDown
+                OnSelectItem = MdTermSelectItem
+              end
+              object pnlMdPlace: TPanel
+                Left = 0
+                Height = 70
+                Top = 313
+                Width = 391
+                Align = alBottom
+                BevelOuter = bvNone
+                ClientHeight = 70
+                ClientWidth = 391
+                TabOrder = 1
+                object lbMdTX: TLabel
+                  Left = 4
+                  Height = 15
+                  Top = 8
+                  Width = 10
+                  Caption = '&X:'
+                  FocusControl = edMdTX
+                end
+                object edMdTX: TEdit
+                  Left = 18
+                  Height = 23
+                  Hint = 'The terminal''s X on the model (mm); Enter places it'
+                  Top = 4
+                  Width = 56
+                  ParentShowHint = False
+                  ShowHint = True
+                  TabOrder = 0
+                  OnKeyPress = MdPlaceKey
+                end
+                object lbMdTY: TLabel
+                  Left = 80
+                  Height = 15
+                  Top = 8
+                  Width = 10
+                  Caption = '&Y:'
+                  FocusControl = edMdTY
+                end
+                object edMdTY: TEdit
+                  Left = 94
+                  Height = 23
+                  Hint = 'The terminal''s Y on the model (mm); Enter places it'
+                  Top = 4
+                  Width = 56
+                  ParentShowHint = False
+                  ShowHint = True
+                  TabOrder = 1
+                  OnKeyPress = MdPlaceKey
+                end
+                object lbMdTZ: TLabel
+                  Left = 156
+                  Height = 15
+                  Top = 8
+                  Width = 10
+                  Caption = '&Z:'
+                  FocusControl = edMdTZ
+                end
+                object edMdTZ: TEdit
+                  Left = 170
+                  Height = 23
+                  Hint = 'The terminal''s Z on the model (mm); Enter places it'
+                  Top = 4
+                  Width = 56
+                  ParentShowHint = False
+                  ShowHint = True
+                  TabOrder = 2
+                  OnKeyPress = MdPlaceKey
+                end
+                object btnMdPlace: TButton
+                  Left = 232
+                  Height = 26
+                  Hint = 'Place the chosen terminal at the X, Y and Z typed (it faces the way it faced, or the eye)'
+                  Top = 3
+                  Width = 76
+                  Caption = 'Pl&ace'
+                  TabOrder = 3
+                  OnClick = MdPlaceClick
+                end
+                object btnMdTClear: TButton
+                  Left = 312
+                  Height = 26
+                  Hint = 'The chosen terminal is not placed on this model any more (Del in the list)'
+                  Top = 3
+                  Width = 76
+                  Caption = '&Clear'
+                  TabOrder = 4
+                  OnClick = MdTClearClick
+                end
+                object cbMdNext: TCheckBox
+                  Left = 4
+                  Height = 19
+                  Hint = 'After a terminal is placed the next one not placed yet is chosen'
+                  Top = 40
+                  Width = 113
+                  Caption = 'Then the &next one'
+                  Checked = True
+                  State = cbChecked
+                  TabOrder = 5
+                end
+                object cbMdSnap: TCheckBox
+                  Left = 150
+                  Height = 19
+                  Hint = 'A click near a corner of the model places the terminal on the corner'
+                  Top = 40
+                  Width = 100
+                  Caption = '&Snap to corners'
+                  TabOrder = 6
+                end
+              end
+            end
+          end
+          object splMdView: TSplitter
+            Left = 399
+            Height = 411
+            Top = 166
+            Width = 5
+          end
+          object pnlMdView: TPanel
+            Left = 404
+            Height = 411
+            Top = 166
+            Width = 737
+            Align = alClient
+            BevelOuter = bvNone
+            ClientHeight = 411
+            ClientWidth = 737
+            TabOrder = 4
+            object pnlMdViewTools: TPanel
+              Left = 0
+              Height = 30
+              Top = 0
+              Width = 737
+              Align = alTop
+              BevelOuter = bvNone
+              ClientHeight = 30
+              ClientWidth = 737
+              TabOrder = 0
+              object btnMdFront: TButton
+                Tag = 1
+                Left = 2
+                Height = 24
+                Hint = 'Look at the front of the model (along -Z)'
+                Top = 3
+                Width = 48
+                Caption = 'Front'
+                TabOrder = 0
+                OnClick = MdViewClick
+              end
+              object btnMdTop: TButton
+                Tag = 2
+                Left = 52
+                Height = 24
+                Hint = 'Look down on the model (along -Y)'
+                Top = 3
+                Width = 40
+                Caption = 'Top'
+                TabOrder = 1
+                OnClick = MdViewClick
+              end
+              object btnMdRight: TButton
+                Tag = 3
+                Left = 94
+                Height = 24
+                Hint = 'Look at the right side of the model (along -X)'
+                Top = 3
+                Width = 44
+                Caption = 'Right'
+                TabOrder = 2
+                OnClick = MdViewClick
+              end
+              object btnMdIso: TButton
+                Tag = 4
+                Left = 140
+                Height = 24
+                Hint = 'Look from the front, the right and above'
+                Top = 3
+                Width = 36
+                Caption = 'Iso'
+                TabOrder = 3
+                OnClick = MdViewClick
+              end
+              object btnMdFit: TButton
+                Left = 178
+                Height = 24
+                Hint = 'The whole model in the view (double click on the view)'
+                Top = 3
+                Width = 36
+                Caption = 'Fit'
+                TabOrder = 4
+                OnClick = MdFitClick
+              end
+              object cbMdShaded: TCheckBox
+                Left = 222
+                Height = 19
+                Hint = 'Faces drawn shaded; off: only the lines (a STEP model is drawn as its edges)'
+                Top = 6
+                Width = 57
+                Caption = 'S&haded'
+                Checked = True
+                State = cbChecked
+                TabOrder = 5
+                OnChange = MdShadedChange
+              end
+            end
+            object pbModel: TPaintBox
+              Left = 0
+              Height = 381
+              Hint = 'Drag to turn the model, the right or the middle button to move it, the wheel to zoom; on the Terminals page a click places the chosen terminal'
+              Top = 30
+              Width = 737
+              Align = alClient
+              ParentShowHint = False
+              ShowHint = True
+              OnDblClick = MdFitClick
+              OnMouseDown = MdViewMouseDown
+              OnMouseMove = MdViewMouseMove
+              OnMouseUp = MdViewMouseUp
+              OnMouseWheel = MdViewMouseWheel
+              OnPaint = MdViewPaint
+            end
+          end
+          object lbMdInfo: TLabel
+            Left = 6
+            Height = 22
+            Top = 577
+            Width = 1135
+            Align = alBottom
+            AutoSize = False
+            BorderSpacing.Left = 6
+            Layout = tlCenter
+          end
+        end
       end
     end
   end
@@ -1070,8 +2329,8 @@ object frPartsEditor: TfrPartsEditor
     end
   end
   object pmClasses: TPopupMenu
-    Left = 560
-    Top = 300
+    Left = 536
+    Top = 304
     object miClassAdd: TMenuItem
       Caption = 'Add Class...'
       Hint = 'Add a class under the chosen one'
@@ -1087,10 +2346,15 @@ object frPartsEditor: TfrPartsEditor
       Hint = 'Delete the chosen class'
       OnClick = ClassDeleteClick
     end
+    object miClassEncl: TMenuItem
+      Caption = 'Add Enclosure Classes'
+      Hint = 'Add the enclosure classes (Enclosure, SafetyLabel, CoverHardware) that are missing'
+      OnClick = ClassEnclClick
+    end
   end
   object pmFields: TPopupMenu
     Left = 600
-    Top = 300
+    Top = 304
     object miFieldAdd: TMenuItem
       Caption = 'Add Field...'
       Hint = 'Declare a field on the chosen class'
@@ -1108,8 +2372,8 @@ object frPartsEditor: TfrPartsEditor
     end
   end
   object pmObjects: TPopupMenu
-    Left = 680
-    Top = 300
+    Left = 720
+    Top = 304
     object miObjAdd: TMenuItem
       Caption = 'Add Object...'
       Hint = 'Add a child object'
@@ -1132,8 +2396,8 @@ object frPartsEditor: TfrPartsEditor
     end
   end
   object pmRatings: TPopupMenu
-    Left = 640
-    Top = 300
+    Left = 656
+    Top = 304
     object miRatAdd: TMenuItem
       Caption = 'Add Requirement...'
       Hint = 'Add a requirement'
@@ -1151,12 +2415,17 @@ object frPartsEditor: TfrPartsEditor
     end
   end
   object pmProducts: TPopupMenu
-    Left = 720
-    Top = 340
+    Left = 600
+    Top = 360
     object miProdAdd: TMenuItem
       Caption = 'Add Product...'
       Hint = 'Add a product'
       OnClick = ProdAddClick
+    end
+    object miProdDuplicate: TMenuItem
+      Caption = 'Duplicate Product...'
+      Hint = 'A new product filled in from the chosen one'
+      OnClick = ProdDuplicateClick
     end
     object miProdEdit: TMenuItem
       Caption = 'Product Properties...'
@@ -1170,8 +2439,8 @@ object frPartsEditor: TfrPartsEditor
     end
   end
   object pmProdRatings: TPopupMenu
-    Left = 760
-    Top = 340
+    Left = 656
+    Top = 360
     object miProdRatAdd: TMenuItem
       Caption = 'Add Product Rating...'
       Hint = 'Add a rating'
@@ -1189,8 +2458,8 @@ object frPartsEditor: TfrPartsEditor
     end
   end
   object pmValues: TPopupMenu
-    Left = 700
-    Top = 340
+    Left = 536
+    Top = 360
     object miValEdit: TMenuItem
       Caption = 'Set Field Value...'
       Hint = 'Enter or change the value'
@@ -1200,6 +2469,76 @@ object frPartsEditor: TfrPartsEditor
       Caption = 'Clear Field Value'
       Hint = 'Remove the stored value'
       OnClick = ValClearClick
+    end
+  end
+  object pmMdAdd: TPopupMenu
+    Left = 784
+    Top = 360
+    object miMdAddFile: TMenuItem
+      Caption = 'Add Model &File...'
+      Hint = 'Add a 3D model file to the product: kept in the library or linked to the file where it is'
+      OnClick = MdAddClick
+    end
+    object miMdLink: TMenuItem
+      Caption = '&Link to an Existing Model...'
+      Hint = 'Use the 3D model of another product of the library: its file is kept once for both (the same part from another maker, another rating ...)'
+      OnClick = MdLinkClick
+    end
+    object miMdCopy: TMenuItem
+      Caption = '&Copy of an Existing Model...'
+      Hint = 'A copy of the 3D model of another product of the library, its file kept again (to change it on its own)'
+      OnClick = MdCopyClick
+    end
+  end
+  object pmSymbols: TPopupMenu
+    OnPopup = SymPopup
+    Left = 720
+    Top = 360
+    object miSymbolNew: TMenuItem
+      Caption = '&New...'
+      Hint = 'Draw a new symbol for the part in the symbol editor'
+      OnClick = SymNewClick
+    end
+    object miSymbolEdit: TMenuItem
+      Caption = '&Edit...'
+      Hint = 'Edit the chosen symbol in the symbol editor'
+      OnClick = SymEditClick
+    end
+    object miSymbolImport: TMenuItem
+      Caption = '&Import'
+      Hint = 'Take the symbol chosen in the library panel as a new symbol of the part'
+      OnClick = SymImportClick
+    end
+    object miSymbolDelete: TMenuItem
+      Caption = '&Delete'
+      Hint = 'Delete the chosen symbol'
+      OnClick = SymDeleteClick
+    end
+    object Separator1: TMenuItem
+      Caption = '-'
+    end
+    object miSymbolDefault: TMenuItem
+      Caption = 'De&fault'
+      Hint = 'Place this symbol by default (ticked when it is the default)'
+      OnClick = SymDefaultClick
+    end
+    object miSymbolProperties: TMenuItem
+      Caption = '&Properties...'
+      Hint = 'Standard, purpose and name of the chosen symbol'
+      OnClick = SymPropsClick
+    end
+    object Separator2: TMenuItem
+      Caption = '-'
+    end
+    object miSymbolCopy: TMenuItem
+      Caption = '&Copy'
+      Hint = 'Keep a copy of the chosen symbol to paste into this or another part (not the system clipboard)'
+      OnClick = SymCopyClick
+    end
+    object miSymbolPaste: TMenuItem
+      Caption = 'P&aste'
+      Hint = 'Add the copied symbol to the chosen part'
+      OnClick = SymPasteClick
     end
   end
 end

@@ -11,9 +11,9 @@ uses
 
 type
 
-  { TfmRungs }
+  { TfmPropRungs }
 
-  TfmRungs = class(TfmPropertyBase)
+  TfmPropRungs = class(TfmPropertyBase)
     cbFont: TFontNameCombo;
     cbFontSize: TComboBox;
     cbFontColor: TColorButton;
@@ -45,13 +45,13 @@ implementation
 {$R *.lfm}
 
 { ===========================================================================
-  TfmRungs.AfterCreate  (procedure)
+  TfmPropRungs.AfterCreate  (procedure)
   Parameters:  none
   Notes:
     Frame set-up: hides the caption label and fills the font list with the installed fonts,
     drawn in their own faces.
   =========================================================================== }
-procedure TfmRungs.AfterCreate;
+procedure TfmPropRungs.AfterCreate;
 begin
   lbCaption.Visible := false;
 end;

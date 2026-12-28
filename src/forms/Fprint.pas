@@ -16,7 +16,7 @@ interface
 
 uses
   Classes, SysUtils, Math, Forms, Controls, Graphics, Dialogs, StdCtrls,
-  ExtCtrls, ComCtrls, Fbase, UPrint, UPrintRun, UPaper, USettings, consts;
+  ExtCtrls, ComCtrls, FDlgBase, UPrint, UPrintRun, UPaper, UAppSettings, consts;
 
 type
   { draws page PageNo of the print on a canvas (the main form knows the design): the same drawing the printer gets, at Factor of the printer's size }
@@ -27,17 +27,20 @@ type
 
   { TfrmPrint }
 
-  TfrmPrint = class(TfrmBase)
+  TfrmPrint = class(TfrmDialogBase)
     btnPreviewFwd: TButton;
     btnPrinterSetup: TButton;
     btnPreviewBack: TButton;
     cbBW: TCheckBox;
     cbNoSymText: TCheckBox;
     cbNoSymFields: TCheckBox;
+    cbCenter: TCheckBox;
     cbFit: TCheckBox;
     cbPrinterList: TComboBox;
     edScale: TEdit;
     gbOptions: TGroupBox;
+    chCopies: TCheckBox;
+    edCopies: TEdit;
     edPageRange: TEdit;
     gbPages: TGroupBox;
     gbPrinter: TGroupBox;
@@ -62,11 +65,14 @@ type
     procedure cbBWClick(Sender: TObject);
     procedure cbNoSymTextClick(Sender: TObject);
     procedure cbNoSymFieldsClick(Sender: TObject);
+    procedure cbCenterClick(Sender: TObject);
     procedure cbFitClick(Sender: TObject);
     procedure FastPreviewPaint(Sender: TObject);
     procedure FormActivate(Sender: TObject);
     procedure FormCreate(Sender: TObject);
     procedure OptionChanged(Sender: TObject);
+    procedure CopiesChanged(Sender: TObject);
+    procedure pbFastPreviewClick(Sender: TObject);
     procedure PageRangeChanged(Sender: TObject);
     procedure PagesRadioClick(Sender: TObject);
     procedure PageSliderChange(Sender: TObject);
@@ -122,7 +128,7 @@ type
     { CSpecialPrintDlg::OnInitDialog and CTinyCadView::DoPreparePrinting: the printer's page, the sheet's size, how many sheets there are, the name of the printer
       (empty when there is none, and then OK is dimmed), and the scale and black and white of the settings }
     procedure SetPrint(const ADev: TPrintDevice; ASheetW, ASheetH, ASheetCount: Integer; const APrinterName: String; AAvailable: Boolean; AScale: Double; BW: Boolean;
-      NoSymText: Boolean = False; NoSymFields: Boolean = False);
+      NoSymText: Boolean = False; NoSymFields: Boolean = False; Center: Boolean = False);
     procedure SetRange(AFrom, ATo, ACopies: Integer; ACollate: Boolean);
     { the printer's page and name after the printer was changed }
     procedure SetDevice(const ADev: TPrintDevice; const APrinterName: String);
@@ -241,7 +247,7 @@ end;
     (TinyCAD's radio buttons start at the first), no Fit.
   =========================================================================== }
 procedure TfrmPrint.SetPrint(const ADev: TPrintDevice; ASheetW, ASheetH, ASheetCount: Integer; const APrinterName: String; AAvailable: Boolean; AScale: Double;
-  BW: Boolean; NoSymText: Boolean = False; NoSymFields: Boolean = False);
+  BW: Boolean; NoSymText: Boolean = False; NoSymFields: Boolean = False; Center: Boolean = False);
 begin
   FStarting := True;
   try
@@ -254,6 +260,7 @@ begin
     cbBW.Checked := BW;
     cbNoSymText.Checked := NoSymText;
     cbNoSymFields.Checked := NoSymFields;
+    cbCenter.Checked := Center;
     edScale.Text := PrintScaleText(AScale);
     cbFit.Checked := False;
     edScale.Enabled := True;
@@ -277,7 +284,7 @@ end;
     ACopies: Integer - number of copies
     ACollate: Boolean - True to collate them
   Notes:
-    Sets the pages and copies (what the Printer button's dialog decided) and shows them.
+    Sets the pages and copies (what the Printer button's dialog decided) and shows them, the copies in the Copies box too.
   =========================================================================== }
 procedure TfrmPrint.SetRange(AFrom, ATo, ACopies: Integer; ACollate: Boolean);
 begin
@@ -304,6 +311,14 @@ begin
     ACopies := 1;
   FCopies := ACopies;
   FCollate := ACollate;
+  FStarting := True;               // (the boxes show what the Printer button's dialog decided)
+  try
+    chCopies.Checked := ACopies > 1;
+    edCopies.Text := IntToStr(ACopies);
+    edCopies.Enabled := chCopies.Checked;
+  finally
+    FStarting := False;
+  end;
   UpdateTexts;
 end;
 
@@ -393,6 +408,7 @@ begin
   Result.BlackWhite := cbBW.Checked;
   Result.NoSymbolText := cbNoSymText.Checked;
   Result.NoSymbolFields := cbNoSymFields.Checked;
+  Result.Center := cbCenter.Checked;
   Result.AllSheets := rbAll.Checked;
   Result.FromPage := GetFromPage;
   Result.ToPage := GetToPage;
@@ -489,6 +505,8 @@ begin
     Result := Format(rsTheScaleMustNotBe, [PRINT_MAX_SCALE])
   else
     Result := '';
+  if (Result = '') and chCopies.Checked and ((StrToIntDef(Trim(edCopies.Text), 0) < 1) or (StrToIntDef(Trim(edCopies.Text), 0) > MAX_COPIES)) then
+    Result := Format(rsCopiesInvalid, [MAX_COPIES]);
   if (Result = '') and rbPagesRange.Checked then
   begin
     ParsePageRange(edPageRange.Text, PageCount, Pages, Err);
@@ -587,6 +605,37 @@ begin
 end;
 
 { ===========================================================================
+  TfrmPrint.CopiesChanged  (procedure)
+  Parameters:
+    Sender: TObject - the Copies check box or number box
+  Notes:
+    The number box is for use only while Print copies is ticked; the copies to print are that number (1 to 999) then, else 1. A number that is no use leaves the copies at 1 until it is
+    put right (OK says so).
+  =========================================================================== }
+procedure TfrmPrint.CopiesChanged(Sender: TObject);
+begin
+  if FStarting then
+    Exit;
+  edCopies.Enabled := chCopies.Checked;
+  if chCopies.Checked then
+    FCopies := Max(1, Min(MAX_COPIES, StrToIntDef(Trim(edCopies.Text), 1)))
+  else
+    FCopies := 1;
+  UpdateTexts;
+end;
+
+{ ===========================================================================
+  TfrmPrint.pbFastPreviewClick  (procedure)
+  Parameters:
+    Sender: TObject - the preview picture
+  Notes:
+    A click on the quick preview (named in the form file); it does nothing yet.
+  =========================================================================== }
+procedure TfrmPrint.pbFastPreviewClick(Sender: TObject);
+begin
+end;
+
+{ ===========================================================================
   TfrmPrint.cbBWClick  (procedure)
   Parameters:
     Sender: TObject - the check box
@@ -597,8 +646,8 @@ procedure TfrmPrint.cbBWClick(Sender: TObject);
 begin
   if FStarting then
     Exit;
-  ProgramSettings.PrintBandW := cbBW.Checked;
-  SaveSettings;
+  AppSettings.PrintBandW := cbBW.Checked;
+  AppSettings.Save;
   RefreshPreview;
 end;
 
@@ -613,8 +662,24 @@ procedure TfrmPrint.cbNoSymTextClick(Sender: TObject);
 begin
   if FStarting then
     Exit;
-  ProgramSettings.PrintNoSymText := cbNoSymText.Checked;
-  SaveSettings;
+  AppSettings.PrintNoSymText := cbNoSymText.Checked;
+  AppSettings.Save;
+  RefreshPreview;
+end;
+
+{ ===========================================================================
+  TfrmPrint.cbCenterClick  (procedure)
+  Parameters:
+    Sender: TObject - the check box
+  Notes:
+    "Center to page": the choice is kept in the settings at once and the preview is drawn again with the sheet in the middle of the page (or from the corner).
+  =========================================================================== }
+procedure TfrmPrint.cbCenterClick(Sender: TObject);
+begin
+  if FStarting then
+    Exit;
+  AppSettings.PrintCenter := cbCenter.Checked;
+  AppSettings.Save;
   RefreshPreview;
 end;
 
@@ -629,8 +694,8 @@ procedure TfrmPrint.cbNoSymFieldsClick(Sender: TObject);
 begin
   if FStarting then
     Exit;
-  ProgramSettings.PrintNoSymFields := cbNoSymFields.Checked;
-  SaveSettings;
+  AppSettings.PrintNoSymFields := cbNoSymFields.Checked;
+  AppSettings.Save;
   RefreshPreview;
 end;
 
@@ -670,6 +735,7 @@ procedure TfrmPrint.FormActivate(Sender: TObject);
 begin
   inherited;
   AddCustomButton(rsPrint, mrOK);
+  CustomButton.Default := True;      { (Enter prints, as OK would in another dialog) }
   SetButtons([fcbCancel]);
 end;
 
@@ -759,11 +825,12 @@ end;
   =========================================================================== }
 procedure TfrmPrint.KeepInSettings;
 begin
-  ProgramSettings.PrintScale := PrintScaleValue(edScale.Text);
-  ProgramSettings.PrintBandW := cbBW.Checked;
-  ProgramSettings.PrintNoSymFields := cbNoSymFields.Checked;
-  ProgramSettings.PrintNoSymText := cbNoSymText.Checked;
-  SaveSettings;
+  AppSettings.PrintScale := PrintScaleValue(edScale.Text);
+  AppSettings.PrintBandW := cbBW.Checked;
+  AppSettings.PrintNoSymFields := cbNoSymFields.Checked;
+  AppSettings.PrintNoSymText := cbNoSymText.Checked;
+  AppSettings.PrintCenter := cbCenter.Checked;
+  AppSettings.Save;
 end;
 
 { ===========================================================================
@@ -990,7 +1057,7 @@ begin
     Exit;
   W := Max(1, Round(PgW * F));
   H := Max(1, Round(PgH * F));
-  Key := Format('%d|%s|%d|%d|%d|%d|%d|%d|%d|%d', [FShown, edScale.Text, Ord(cbBW.Checked) + 2 * Ord(cbNoSymText.Checked) + 4 * Ord(cbNoSymFields.Checked), Ord(rbAll.Checked), FDev.HorzMm, FDev.VertMm, FDev.Dpi, W, H, FSheetCount]);
+  Key := Format('%d|%s|%d|%d|%d|%d|%d|%d|%d|%d', [FShown, edScale.Text, Ord(cbBW.Checked) + 2 * Ord(cbNoSymText.Checked) + 4 * Ord(cbNoSymFields.Checked) + 8 * Ord(cbCenter.Checked), Ord(rbAll.Checked), FDev.HorzMm, FDev.VertMm, FDev.Dpi, W, H, FSheetCount]);
   if (Key <> FPreviewKey) or (FPreviewBmp.Width <> W) or (FPreviewBmp.Height <> H) then
   begin
     FPreviewBmp.SetSize(W, H);

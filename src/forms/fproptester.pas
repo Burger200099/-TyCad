@@ -6,7 +6,7 @@ unit FPropTester;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, Fbase, QPropWire,
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, FDlgBase, QPropWire,
   QPropText, QPowerSym, QRectCircle, QCloudNote, QLibPanel, QMeasure, QPropNote,
   Types, StdCtrls;
 
@@ -14,14 +14,14 @@ type
 
   { TfrmPropertyTester }
 
-  TfrmPropertyTester = class(TFrmBase)
-    fmCloudRect1: TfmCloudRect;
-    fmMeasure1: TfmMeasure;
-    fmPower1: TfmPower;
+  TfrmPropertyTester = class(TfrmDialogBase)
+    fmPropCloudRect1: TfmPropCloudRect;
+    fmPropMeasure1: TfmPropMeasure;
+    fmPropPower1: TfmPropPower;
     fmPropNote1: TfmPropNote;
     fmPropRibbonWire1: TfmPropRibbonWire;
     fmPropText1: TfmPropText;
-    fmRectCircle1: TfmRectCircle;
+    fmPropRectCircle1: TfmPropRectCircle;
     procedure FormActivate(Sender: TObject);
   private
 
@@ -46,7 +46,7 @@ implementation
 procedure TfrmPropertyTester.FormActivate(Sender: TObject);
 begin
   fmPropText1.AfterCreate;
-  fmMeasure1.AfterCreate;
+  fmPropMeasure1.AfterCreate;
   fmPropNote1.AfterCreate;
 end;
 

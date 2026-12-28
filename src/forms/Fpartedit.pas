@@ -11,13 +11,13 @@ unit Fpartedit;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Fbase, UPartsDb;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, FDlgBase, UPartsDb;
 
 type
 
   { TfrmPartEdit }
 
-  TfrmPartEdit = class(TfrmBase)
+  TfrmPartEdit = class(TfrmDialogBase)
     cbClass: TComboBox;
     cbStatus: TComboBox;
     edDescription: TEdit;

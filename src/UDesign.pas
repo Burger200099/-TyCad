@@ -22,7 +22,7 @@ interface
 
 uses
   Classes, SysUtils, contnrs, Math, UDPoint, UDrawTypes, UResources, UDrawingObjects, USymbols,
-  UXMLReader, UXMLWriter, UXMLException, UGeometry, UPaper, URevisions, UXMLPath, UTitleBlock;
+  UXMLReader, UXMLWriter, UXMLException, UGeometry, UPaper, URevisions, UXMLPath, UTitleBlock, UNetAttrs, UBlockLayout, UCustomFields;
 
 const
   { the element of a hierarchical symbol sheet (CTinyCadHierarchicalDoc::GetXMLTag), its old misspelling, and the sheet's fixed name }
@@ -49,10 +49,20 @@ type
     ShowBorder: Boolean;        // draw a rectangle round the printable area
     BorderMargin: Double;       // its inset from the page edge, internal units
     { ---- the extended title block (all optional in the file; TinyCAD does not know them and skips them) ---- }
-    ExtendedInfo: Boolean;      // draw the revision table beside the title block and the notes and reference cell above it
+    CustomFields: TCustomFields;   // the custom fields (Custom tab of the Design Details dialog); owned
+    Layout: TBlockLayout;       // the layout of the block when BlockStyle is bsCustom: the DOCUMENT's custom layout (TDesignFile.BlockLayout), not owned here; nil when the document has none
+    LegacyLayout: TBlockLayout; // a BLOCKLAYOUT found inside this sheet's details (files of an earlier build kept the layout per sheet); the file adopts it when it has no layout of its own; owned
+    BlockStyle: TBlockStyle;    // bsLimited: the standard block only; bsExtended: the revision table beside it and the notes and reference cell above it; bsFullBottom / bsFullSide: see UTitleBlock
     SortByRevision: Boolean;    // the table's newest revisions are judged by revision label, not by date
     Notes, Reference: String;   // the two halves of the cell above the title block (lines separated by LF)
     constructor Create;
+    destructor Destroy; override;
+    { the layout the sheet draws: the custom one, or the one of its style (a new object the caller frees) }
+    function CurrentLayout: TBlockLayout;
+    function GetExtendedInfo: Boolean;
+    procedure SetExtendedInfo(AValue: Boolean);
+    { True while the block shows more than the standard block, of any style; setting it True gives the extended style (unless a full one is set), False the limited one }
+    property ExtendedInfo: Boolean read GetExtendedInfo write SetExtendedInfo;
     procedure ReadXML(R: TXMLReader; Snap: TSnapSettings);
     procedure WriteXML(W: TXMLWriter);
     function AddRevision(const ARev, ADate, AAuthor, AApproved, ANotes: String): Integer;
@@ -158,7 +168,9 @@ type
     AllowEmptySheets: Boolean; // accept a single sheet with no objects (the editor needs this for undo)
     Heterogeneous: Boolean; // ... with a sheet of its own for each part (every sheet then draws part 0 of its own)
     SymbolMode: Boolean;    // the file is a library symbol being edited: every sheet is made as a symbol's part (pins of other parts hidden, the origin kept), and undo reloads it so
+    CustomLayout: TBlockLayout; // the custom details block layout of the document, shared by every sheet whose block style is Custom (owned; nil when none was made)
     EditPart: Integer;      // ... the part being drawn on a drawing shared by the parts (a sheet of its own per part draws its own)
+    NetAttrs: TNetAttrArray; // the electrical attributes of nets by name (UNetAttrs); saved as <NETATTRS> only when there are some
     LoadNote: String;       // set by LoadFromStream: what could not be read from an old binary file ('' when all was)
     LoadedLegacy: Boolean;  // the last load read TinyCAD's old binary format (saving writes XML, so the file is a conversion)
     constructor Create;
@@ -172,6 +184,10 @@ type
     { objects after the first that share an id (e.g. pasted copies) get fresh ones }
     function FixDuplicateIds: Integer;
     function FindObject(AId: Integer; out SheetIndex: Integer): TDrawingObject;
+    { the document's custom block layout: a copy of ALayout is kept and every sheet shows it }
+    procedure SetCustomLayout(ALayout: TBlockLayout);
+    { the custom fields of all sheets together (a name once, the first kind and value found) -- what the layout editor offers }
+    procedure AllCustomFields(Into: TCustomFields);
     function SheetCount: Integer;
     function AddSheet: TDesignSheet;
     { Remove a sheet (a design always keeps at least one); False if there is nothing to remove }
@@ -195,9 +211,40 @@ function LoadHierarchicalObjects(const AFileName: String; AOpts: TDocOptionsBase
 implementation
 
 uses UStrings,
-  UDsnBinary;
+  UDsnBinary, UDsnxFile;
 
 { ---- TDetails ---- }
+
+destructor TDetails.Destroy;
+begin
+  CustomFields.Free;
+  LegacyLayout.Free;
+  inherited Destroy;
+end;
+
+function TDetails.CurrentLayout: TBlockLayout;
+begin
+  if (BlockStyle = bsCustom) and (Layout <> nil) then
+    Result := Layout.Clone
+  else
+  begin
+    Result := TBlockLayout.Create;
+    Result.FromStyle(BlockStyle, PageWidth, PageHeight, HasRulers);
+  end;
+end;
+
+function TDetails.GetExtendedInfo: Boolean;
+begin
+  Result := BlockStyle <> bsLimited;
+end;
+
+procedure TDetails.SetExtendedInfo(AValue: Boolean);
+begin
+  if not AValue then
+    BlockStyle := bsLimited
+  else if BlockStyle = bsLimited then
+    BlockStyle := bsExtended;
+end;
 
 { ===========================================================================
   TDetails.Create  (constructor)
@@ -209,6 +256,7 @@ uses UStrings,
 constructor TDetails.Create;
 begin
   inherited Create;
+  CustomFields := TCustomFields.Create;
   IsVisible := True;
   LastChange := '';
   HasRulers := False;
@@ -390,10 +438,29 @@ begin
     begin
       Shows := 1;
       R.GetAttribute('show', Shows);
-      ExtendedInfo := Shows <> 0;
+      if Shows <> 0 then
+        BlockStyle := bsExtended
+      else
+        BlockStyle := bsLimited;
+      Cur := '';
+      R.GetAttribute('style', Cur);
+      if (Shows <> 0) and (LowerCase(Cur) = 'bottom') then
+        BlockStyle := bsFullBottom
+      else if (Shows <> 0) and (LowerCase(Cur) = 'side') then
+        BlockStyle := bsFullSide
+      else if (Shows <> 0) and (LowerCase(Cur) = 'custom') then
+        BlockStyle := bsCustom;
       Cur := '';
       R.GetAttribute('sort', Cur);
       SortByRevision := LowerCase(Cur) = 'rev';
+    end
+    else if Name = 'CUSTOMFIELDS' then
+      CustomFields.ReadXML(R)
+    else if Name = 'BLOCKLAYOUT' then
+    begin
+      if LegacyLayout = nil then
+        LegacyLayout := TBlockLayout.Create;
+      LegacyLayout.ReadXML(R);
     end
     else if Name = 'NOTES' then
       R.GetChildData(Notes)
@@ -481,8 +548,16 @@ begin
       W.AddAttribute('show', 1)
     else
       W.AddAttribute('show', 0);
+    if BlockStyle = bsFullBottom then
+      W.AddAttribute('style', 'bottom')
+    else if BlockStyle = bsFullSide then
+      W.AddAttribute('style', 'side')
+    else if BlockStyle = bsCustom then
+      W.AddAttribute('style', 'custom');
     W.CloseTag;
   end;
+  if CustomFields.Count > 0 then
+    CustomFields.WriteXML(W);
   if Notes <> '' then
     W.AddTag('NOTES', Notes);
   if Reference <> '' then
@@ -664,6 +739,10 @@ begin
   W.AddTag('OPTIONS');
   W.AddTag('GRID', GridShow);
   W.AddTag('UNITS', Units);
+  if MeasureScale <> 1 then
+    W.AddTag('MEASURESCALE', MeasureScale);
+  if LayoutScale > 0 then
+    W.AddTag('LAYOUTSCALE', LayoutScale);
   Colors.WriteXML(W);
   W.CloseTag;
 end;
@@ -689,6 +768,18 @@ begin
       R.GetChildData(GridShow)
     else if Name = 'UNITS' then
       R.GetChildData(Units)
+    else if Name = 'LAYOUTSCALE' then
+    begin
+      R.GetChildData(LayoutScale);
+      if LayoutScale < 0 then
+        LayoutScale := 0;
+    end
+    else if Name = 'MEASURESCALE' then
+    begin
+      R.GetChildData(MeasureScale);
+      if MeasureScale <= 0 then
+        MeasureScale := 1;
+    end
     else
       Colors.ReadXML(R, Name);
   end;
@@ -726,6 +817,7 @@ end;
 function TDesignSheet.PageGeometryNow: TPageGeometry;
 var
   L: TExtendedLayout;
+  Lay: TBlockLayout;
 begin
   Result.Width := Details.PageWidth;
   Result.Height := Details.PageHeight;
@@ -734,13 +826,26 @@ begin
   else
     Result.BorderInset := 0;
   Result.TitleBlockTop := -1;
+  Result.SideLeft := -1;
   if Details.IsVisible then
   begin
-    L := ExtendedLayout(Details.PageWidth, Details.PageHeight, Details.HasRulers);
-    if Details.ExtendedInfo then
-      Result.TitleBlockTop := L.NotesTop
-    else
-      Result.TitleBlockTop := L.BlockTop;
+    L := BlockLayout(Details.BlockStyle, Details.PageWidth, Details.PageHeight, Details.HasRulers);
+    case Details.BlockStyle of
+      bsLimited: Result.TitleBlockTop := L.BlockTop;
+      bsExtended, bsFullBottom: Result.TitleBlockTop := L.StripTop;
+      bsFullSide:
+        begin
+          Lay := Details.CurrentLayout;                // (the strip down the right side is what is kept clear)
+          try
+            Lay.KeepClear(Details.PageWidth, Details.PageHeight, Result.TitleBlockTop, Result.SideLeft);
+          finally
+            Lay.Free;
+          end;
+        end;
+      bsCustom:
+        if Details.Layout <> nil then
+          Details.Layout.KeepClear(Details.PageWidth, Details.PageHeight, Result.TitleBlockTop, Result.SideLeft);
+    end;
   end;
 end;
 
@@ -1247,6 +1352,7 @@ end;
   =========================================================================== }
 destructor TDesignFile.Destroy;
 begin
+  CustomLayout.Free;
   FSheets.Free;
   inherited Destroy;
 end;
@@ -1257,9 +1363,35 @@ end;
   Notes:
     Removes every sheet.
   =========================================================================== }
+procedure TDesignFile.SetCustomLayout(ALayout: TBlockLayout);
+begin
+  if ALayout = CustomLayout then
+    Exit;
+  FreeAndNil(CustomLayout);
+  if ALayout <> nil then
+    CustomLayout := ALayout.Clone;
+end;
+
+procedure TDesignFile.AllCustomFields(Into: TCustomFields);
+var
+  i, j: Integer;
+  F: TCustomField;
+begin
+  Into.Clear;
+  for i := 0 to FSheets.Count - 1 do
+    for j := 0 to Sheets[i].Details.CustomFields.Count - 1 do
+    begin
+      F := Sheets[i].Details.CustomFields[j];
+      if Into.IndexOf(F.Name) < 0 then
+        Into.Add(F.Name, F.Kind);
+    end;
+end;
+
 procedure TDesignFile.Clear;
 begin
+  FreeAndNil(CustomLayout);
   FSheets.Clear;
+  SetLength(NetAttrs, 0);
 end;
 
 { ===========================================================================
@@ -1287,6 +1419,7 @@ function TDesignFile.AddSheet: TDesignSheet;
 begin
   Result := TDesignSheet.Create;
   FSheets.Add(Result);
+  Result.Details.Layout := CustomLayout;
   if SymbolMode then
   begin
     Result.Options.EditLibrary := True;
@@ -1387,6 +1520,7 @@ end;
 function TDesignFile.GetSheet(Index: Integer): TDesignSheet;
 begin
   Result := TDesignSheet(FSheets[Index]);
+  Result.Details.Layout := CustomLayout;       // (every sheet shows the document's custom layout)
 end;
 
 { ===========================================================================
@@ -1399,6 +1533,7 @@ end;
   =========================================================================== }
 procedure TDesignFile.LoadFromStream(S: TStream);
 var
+  i: Integer;
   R: TXMLReader;
   Name: String;
   Sheet: TDesignSheet;
@@ -1465,6 +1600,14 @@ begin
         if SymbolMode then
           Sheet.Details.IsVisible := False;
       end
+      else if Name = 'NETATTRS' then
+        LoadNetAttrsXml(R, NetAttrs)
+      else if Name = 'BLOCKLAYOUT' then
+      begin
+        FreeAndNil(CustomLayout);
+        CustomLayout := TBlockLayout.Create;
+        CustomLayout.ReadXML(R);
+      end
       else if (Name = HIERARCHICAL_SHEET_TAG) or (Name = HIERARCHICAL_SHEET_TAG_OLD) then
       begin
         { the sheet that is the design drawn as a symbol (CTinyCadHierarchicalDoc): it keeps the fixed name whatever the file says }
@@ -1477,6 +1620,15 @@ begin
       end;
       { DETAILS is ignored }
     R.OutOfTag;
+    { files of an earlier build kept the custom layout inside a sheet's details: the first one found becomes the document's }
+    if CustomLayout = nil then
+      for i := 0 to FSheets.Count - 1 do
+        if Sheets[i].Details.LegacyLayout <> nil then
+        begin
+          CustomLayout := Sheets[i].Details.LegacyLayout;
+          Sheets[i].Details.LegacyLayout := nil;
+          Break;
+        end;
   finally
     R.Free;
   end;
@@ -1610,17 +1762,17 @@ end;
 { ===========================================================================
   TDesignFile.LoadFromFile  (procedure)
   Parameters:
-    const AFileName: String - path of the .dsn
+    const AFileName: String - path of the .dsn or .dsnx
   Notes:
-    Loads a design from a file and remembers its name.
+    Loads a design from a file and remembers its name. A .dsnx is a zip file: the .dsn of the same name in it is read (else the first .dsn).
   =========================================================================== }
 procedure TDesignFile.LoadFromFile(const AFileName: String);
 var
-  FS: TFileStream;
+  FS: TStream;
   OldPath: String;
 begin
   FileName := AFileName;
-  FS := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyWrite);
+  FS := OpenDesignStream(AFileName, fmShareDenyWrite);
   OldPath := XMLPathName;
   XMLPathName := ExpandFileName(AFileName);      // (the file names inside are relative to this file)
   try
@@ -1655,6 +1807,9 @@ begin
     W.AddTag('TinyCADSheets');
     for i := 0 to FSheets.Count - 1 do
       Sheets[i].SaveXML(W);
+    SaveNetAttrsXml(W, NetAttrs);
+    if CustomLayout <> nil then
+      CustomLayout.WriteXML(W);
     W.CloseTag;
   finally
     W.Free;
@@ -1666,22 +1821,23 @@ end;
   Parameters:
     const AFileName: String - path to write
   Notes:
-    Writes the design to a file and remembers its name.
+    Writes the design to a file and remembers its name. A .dsnx is written as a zip file holding one .dsn of the same name; any other extension is the plain .dsn.
   =========================================================================== }
 procedure TDesignFile.SaveToFile(const AFileName: String);
 var
-  FS: TFileStream;
+  MS: TMemoryStream;
   OldPath: String;
 begin
   FileName := AFileName;
-  FS := TFileStream.Create(AFileName, fmCreate);
   OldPath := XMLPathName;
   XMLPathName := ExpandFileName(AFileName);
+  MS := TMemoryStream.Create;
   try
-    SaveToStream(FS);
+    SaveToStream(MS);
+    WriteDesignFile(AFileName, MS);       // (a plain file, or a zip file for .dsnx)
   finally
     XMLPathName := OldPath;
-    FS.Free;
+    MS.Free;
   end;
 end;
 
@@ -1703,7 +1859,7 @@ end;
   =========================================================================== }
 function LoadHierarchicalObjects(const AFileName: String; AOpts: TDocOptionsBase; List: TDrawingList; out Err: String): Boolean;
 var
-  FS: TFileStream;
+  FS: TStream;
   R: TXMLReader;
   Name: String;
   Tmp: TDesignSheet;
@@ -1716,7 +1872,7 @@ begin
     Exit;
   end;
   try
-    FS := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyNone);
+    FS := OpenDesignStream(AFileName, fmShareDenyNone);
   except
     on E: Exception do
     begin

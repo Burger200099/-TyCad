@@ -507,6 +507,17 @@ msgctxt "ustrings.rsthesymbolfontsizemust"
 msgid "The symbol font size must be from %d to %d points."
 msgstr ""
 
+#: ustrings.rsthedefaulttextfontneeds
+msgctxt "ustrings.rsthedefaulttextfontneeds"
+msgid "The default text font needs a name."
+msgstr ""
+
+#: ustrings.rsthedefaulttextfontsize
+#, object-pascal-format
+msgctxt "ustrings.rsthedefaulttextfontsize"
+msgid "The default text font size must be from %d to %d points."
+msgstr ""
+
 #: ustrings.rstitle
 msgctxt "ustrings.rstitle"
 msgid "Title"
@@ -3389,9 +3400,39 @@ msgctxt "ustrings.rscannotwritethewiresfile"
 msgid "Cannot write the wires file.  Please try again with a different filename."
 msgstr ""
 
-#: ustrings.rscsvfilecsvcsvall
-msgctxt "ustrings.rscsvfilecsvcsvall"
-msgid "CSV file (*.csv)|*.csv|All files (*.*)|*.*"
+#: ustrings.rsallfilesfilter
+msgctxt "ustrings.rsallfilesfilter"
+msgid "All files (*.*)|*.*"
+msgstr ""
+
+#: ustrings.rscsvfilename
+msgctxt "ustrings.rscsvfilename"
+msgid "CSV file"
+msgstr ""
+
+#: ustrings.rssymbolssheet
+msgctxt "ustrings.rssymbolssheet"
+msgid "Symbols"
+msgstr ""
+
+#: ustrings.rssymboldatasheet
+msgctxt "ustrings.rssymboldatasheet"
+msgid "Symbol data"
+msgstr ""
+
+#: ustrings.rswiressheet
+msgctxt "ustrings.rswiressheet"
+msgid "Wires"
+msgstr ""
+
+#: ustrings.rsexcelworkbookname
+msgctxt "ustrings.rsexcelworkbookname"
+msgid "Excel workbook"
+msgstr ""
+
+#: ustrings.rsopendocumentsheetname
+msgctxt "ustrings.rsopendocumentsheetname"
+msgid "OpenDocument spreadsheet"
 msgstr ""
 
 #: ustrings.rscreatespicenetlist
@@ -6283,6 +6324,41 @@ msgstr ""
 
 #: tfrmoptions.pcoptions.tabsheet1.gbsymbolfonts.sbitalic.hint
 msgctxt "tfrmoptions.pcoptions.tabsheet1.gbsymbolfonts.sbitalic.hint"
+msgid "Italic"
+msgstr ""
+
+#: tfrmoptions.pcoptions.tabsheet1.gbtextfont.caption
+msgctxt "tfrmoptions.pcoptions.tabsheet1.gbtextfont.caption"
+msgid "Default Text Font"
+msgstr ""
+
+#: tfrmoptions.pcoptions.tabsheet1.gbtextfont.cbtextfont.hint
+msgctxt "tfrmoptions.pcoptions.tabsheet1.gbtextfont.cbtextfont.hint"
+msgid "The font of text and wire labels in designs made from now on (it does not change the open design)"
+msgstr ""
+
+#: tfrmoptions.pcoptions.tabsheet1.gbtextfont.lbltextsize.caption
+msgctxt "tfrmoptions.pcoptions.tabsheet1.gbtextfont.lbltextsize.caption"
+msgid "pt"
+msgstr ""
+
+#: tfrmoptions.pcoptions.tabsheet1.gbtextfont.cbtextsize.hint
+msgctxt "tfrmoptions.pcoptions.tabsheet1.gbtextfont.cbtextsize.hint"
+msgid "The size in points"
+msgstr ""
+
+#: tfrmoptions.pcoptions.tabsheet1.gbtextfont.lbltextsample.caption
+msgctxt "tfrmoptions.pcoptions.tabsheet1.gbtextfont.lbltextsample.caption"
+msgid "Text and wire labels"
+msgstr ""
+
+#: tfrmoptions.pcoptions.tabsheet1.gbtextfont.sbtextbold.hint
+msgctxt "tfrmoptions.pcoptions.tabsheet1.gbtextfont.sbtextbold.hint"
+msgid "Bold"
+msgstr ""
+
+#: tfrmoptions.pcoptions.tabsheet1.gbtextfont.sbtextitalic.hint
+msgctxt "tfrmoptions.pcoptions.tabsheet1.gbtextfont.sbtextitalic.hint"
 msgid "Italic"
 msgstr ""
 
@@ -9657,14 +9733,14 @@ msgctxt "tfrmmain.mmain.mparts.mpartsedit.hint"
 msgid "Open the parts library of the Parts tab for editing in a tab of its own"
 msgstr ""
 
-#: tfrmmain.mmain.mparts.mpartsparts.hint
-msgctxt "tfrmmain.mmain.mparts.mpartsparts.hint"
-msgid "Add, change, copy and delete parts"
-msgstr ""
-
 #: tfrmmain.mmain.mparts.mpartsparts.caption
 msgctxt "tfrmmain.mmain.mparts.mpartsparts.caption"
 msgid "&Parts"
+msgstr ""
+
+#: tfrmmain.mmain.mparts.mpartsparts.hint
+msgctxt "tfrmmain.mmain.mparts.mpartsparts.hint"
+msgid "Add, change, copy and delete parts"
 msgstr ""
 
 #: tfrmmain.mmain.mparts.mpartsparts.mpartsadd.caption
@@ -9707,14 +9783,14 @@ msgctxt "tfrmmain.mmain.mparts.mpartsparts.mpartsdel.hint"
 msgid "Delete the chosen part from the library"
 msgstr ""
 
-#: tfrmmain.mmain.mparts.mpartsclasses.hint
-msgctxt "tfrmmain.mmain.mparts.mpartsclasses.hint"
-msgid "Add, change and delete part classes"
-msgstr ""
-
 #: tfrmmain.mmain.mparts.mpartsclasses.caption
 msgctxt "tfrmmain.mmain.mparts.mpartsclasses.caption"
 msgid "&Classes"
+msgstr ""
+
+#: tfrmmain.mmain.mparts.mpartsclasses.hint
+msgctxt "tfrmmain.mmain.mparts.mpartsclasses.hint"
+msgid "Add, change and delete part classes"
 msgstr ""
 
 #: tfrmmain.mmain.mparts.mpartsclasses.mpartsclassadd.caption
@@ -9747,54 +9823,44 @@ msgctxt "tfrmmain.mmain.mparts.mpartsclasses.mpartsclassdel.hint"
 msgid "Delete the chosen class (it must have no subclasses, parts or products)"
 msgstr ""
 
-#: tfrmmain.mmain.mparts.mpartsfields.hint
-msgctxt "tfrmmain.mmain.mparts.mpartsfields.hint"
-msgid "Add, change and delete the fields of a class"
-msgstr ""
-
-#: tfrmmain.mmain.mparts.mpartsfields.caption
-msgctxt "tfrmmain.mmain.mparts.mpartsfields.caption"
-msgid "&Fields"
-msgstr ""
-
-#: tfrmmain.mmain.mparts.mpartsfields.mpartsfieldadd.caption
-msgctxt "tfrmmain.mmain.mparts.mpartsfields.mpartsfieldadd.caption"
+#: tfrmmain.mmain.mparts.mpartsclasses.mpartsfieldadd.caption
+msgctxt "tfrmmain.mmain.mparts.mpartsclasses.mpartsfieldadd.caption"
 msgid "Add &Field..."
 msgstr ""
 
-#: tfrmmain.mmain.mparts.mpartsfields.mpartsfieldadd.hint
-msgctxt "tfrmmain.mmain.mparts.mpartsfields.mpartsfieldadd.hint"
+#: tfrmmain.mmain.mparts.mpartsclasses.mpartsfieldadd.hint
+msgctxt "tfrmmain.mmain.mparts.mpartsclasses.mpartsfieldadd.hint"
 msgid "Declare a field on the chosen class; its subclasses inherit it"
 msgstr ""
 
-#: tfrmmain.mmain.mparts.mpartsfields.mpartsfieldprops.caption
-msgctxt "tfrmmain.mmain.mparts.mpartsfields.mpartsfieldprops.caption"
+#: tfrmmain.mmain.mparts.mpartsclasses.mpartsfieldprops.caption
+msgctxt "tfrmmain.mmain.mparts.mpartsclasses.mpartsfieldprops.caption"
 msgid "Fi&eld Properties..."
 msgstr ""
 
-#: tfrmmain.mmain.mparts.mpartsfields.mpartsfieldprops.hint
-msgctxt "tfrmmain.mmain.mparts.mpartsfields.mpartsfieldprops.hint"
+#: tfrmmain.mmain.mparts.mpartsclasses.mpartsfieldprops.hint
+msgctxt "tfrmmain.mmain.mparts.mpartsclasses.mpartsfieldprops.hint"
 msgid "Change the chosen field (only a field the class declares itself)"
 msgstr ""
 
-#: tfrmmain.mmain.mparts.mpartsfields.mpartsfielddel.caption
-msgctxt "tfrmmain.mmain.mparts.mpartsfields.mpartsfielddel.caption"
+#: tfrmmain.mmain.mparts.mpartsclasses.mpartsfielddel.caption
+msgctxt "tfrmmain.mmain.mparts.mpartsclasses.mpartsfielddel.caption"
 msgid "Delete Fiel&d"
 msgstr ""
 
-#: tfrmmain.mmain.mparts.mpartsfields.mpartsfielddel.hint
-msgctxt "tfrmmain.mmain.mparts.mpartsfields.mpartsfielddel.hint"
+#: tfrmmain.mmain.mparts.mpartsclasses.mpartsfielddel.hint
+msgctxt "tfrmmain.mmain.mparts.mpartsclasses.mpartsfielddel.hint"
 msgid "Delete the chosen field (no part may have a value for it)"
-msgstr ""
-
-#: tfrmmain.mmain.mparts.mpartsobjects.hint
-msgctxt "tfrmmain.mmain.mparts.mpartsobjects.hint"
-msgid "Add, change and delete the objects inside a part"
 msgstr ""
 
 #: tfrmmain.mmain.mparts.mpartsobjects.caption
 msgctxt "tfrmmain.mmain.mparts.mpartsobjects.caption"
 msgid "&Objects"
+msgstr ""
+
+#: tfrmmain.mmain.mparts.mpartsobjects.hint
+msgctxt "tfrmmain.mmain.mparts.mpartsobjects.hint"
+msgid "Add, change and delete the objects inside a part"
 msgstr ""
 
 #: tfrmmain.mmain.mparts.mpartsobjects.mpartsobjadd.caption
@@ -9827,14 +9893,14 @@ msgctxt "tfrmmain.mmain.mparts.mpartsobjects.mpartsobjdel.hint"
 msgid "Delete the chosen child object and what is inside it"
 msgstr ""
 
-#: tfrmmain.mmain.mparts.mpartsrequirements.hint
-msgctxt "tfrmmain.mmain.mparts.mpartsrequirements.hint"
-msgid "Add, change and delete the requirements of a part"
-msgstr ""
-
 #: tfrmmain.mmain.mparts.mpartsrequirements.caption
 msgctxt "tfrmmain.mmain.mparts.mpartsrequirements.caption"
 msgid "&Requirements"
+msgstr ""
+
+#: tfrmmain.mmain.mparts.mpartsrequirements.hint
+msgctxt "tfrmmain.mmain.mparts.mpartsrequirements.hint"
+msgid "Add, change and delete the requirements of a part"
 msgstr ""
 
 #: tfrmmain.mmain.mparts.mpartsrequirements.mpartsratadd.caption
@@ -9867,14 +9933,14 @@ msgctxt "tfrmmain.mmain.mparts.mpartsrequirements.mpartsratdel.hint"
 msgid "Delete the chosen requirement"
 msgstr ""
 
-#: tfrmmain.mmain.mparts.mpartssymbols.hint
-msgctxt "tfrmmain.mmain.mparts.mpartssymbols.hint"
-msgid "The symbols of a part"
-msgstr ""
-
 #: tfrmmain.mmain.mparts.mpartssymbols.caption
 msgctxt "tfrmmain.mmain.mparts.mpartssymbols.caption"
 msgid "&Symbols"
+msgstr ""
+
+#: tfrmmain.mmain.mparts.mpartssymbols.hint
+msgctxt "tfrmmain.mmain.mparts.mpartssymbols.hint"
+msgid "The symbols of a part"
 msgstr ""
 
 #: tfrmmain.mmain.mparts.mpartssymbols.mpartssymnew.caption
@@ -11375,6 +11441,36 @@ msgstr ""
 #: tfrlibrarypanel.dlgpartsopen.title
 msgctxt "tfrlibrarypanel.dlgpartsopen.title"
 msgid "Open a parts library"
+msgstr ""
+
+#: tfmpart.lbcaption.caption
+msgctxt "tfmpart.lbcaption.caption"
+msgid "Part"
+msgstr ""
+
+#: tfmpart.lbparttitle.caption
+msgctxt "tfmpart.lbparttitle.caption"
+msgid "lbPartTitle"
+msgstr ""
+
+#: tfmpart.lbpartobject.caption
+msgctxt "tfmpart.lbpartobject.caption"
+msgid "lbPartObject"
+msgstr ""
+
+#: tfmpart.cbpartobjects.hint
+msgctxt "tfmpart.cbpartobjects.hint"
+msgid "Every object of the part, and where it is drawn"
+msgstr ""
+
+#: tfmpart.btngoto.hint
+msgctxt "tfmpart.btngoto.hint"
+msgid "Show the object on its page"
+msgstr ""
+
+#: tfmpart.btngoto.caption
+msgctxt "tfmpart.btngoto.caption"
+msgid "Goto"
 msgstr ""
 
 #: tfrpartseditor.pnlinfo.lbllibname.caption

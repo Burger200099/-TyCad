@@ -1,0 +1,37 @@
+# Lazarus package sources generated from the .lpk files
+/lazdarkruntime.pas
+/design/lazdarkdsgn.pas
+
+# Lazarus and Free Pascal build output
+/lib/
+/design/lib/
+/examples/showcase/lib/
+/examples/controls/lib/
+/examples/controls/controldemo.res
+/tests/lib/
+*.compiled
+*.ppu
+*.o
+*.obj
+*.or
+*.a
+*.dbg
+*.exe
+*.dll
+*.map
+*.dwo
+*.rst
+*.rsj
+/examples/showcase/showcase.res
+/tests/componentcheck.res
+/tests/runtimecheck.res
+
+# Local sessions and editor backups
+*.lps
+*.bak
+*.~*
+backup/
+
+# Local builds and release artifacts
+/.build/
+/dist/

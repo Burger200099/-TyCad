@@ -11,13 +11,13 @@ unit Fpartwizard;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Spin, Fbase, UPartsDb, UPartPresets;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Spin, FDlgBase, UPartsDb, UPartPresets;
 
 type
 
   { TfrmPartWizard }
 
-  TfrmPartWizard = class(TfrmBase)
+  TfrmPartWizard = class(TfrmDialogBase)
     cbClass: TComboBox;
     cbCoil: TCheckBox;
     cbDelay: TComboBox;

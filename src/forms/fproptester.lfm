@@ -22,17 +22,17 @@ inherited frmPropertyTester: TfrmPropertyTester
       Left = 604
     end
   end
-  inline fmCloudRect1: TfmCloudRect[1]
+  inline fmPropCloudRect1: TfmPropCloudRect[1]
     Left = 8
     Top = 7
     TabOrder = 1
   end
-  inline fmMeasure1: TfmMeasure[2]
+  inline fmPropMeasure1: TfmPropMeasure[2]
     Left = 6
     Top = 126
     TabOrder = 2
   end
-  inline fmPower1: TfmPower[3]
+  inline fmPropPower1: TfmPropPower[3]
     Left = 8
     Top = 255
     TabOrder = 3
@@ -57,7 +57,7 @@ inherited frmPropertyTester: TfrmPropertyTester
     Top = 136
     TabOrder = 6
   end
-  inline fmRectCircle1: TfmRectCircle[7]
+  inline fmPropRectCircle1: TfmPropRectCircle[7]
     Left = 270
     Top = 258
     TabOrder = 7

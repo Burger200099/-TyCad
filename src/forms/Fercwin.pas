@@ -14,14 +14,14 @@ unit Fercwin;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, FTyBase;
 
 type
   TErcItemEvent = procedure(Sender: TObject; Index: Integer) of object;
 
   { TfrmErcList }
 
-  TfrmErcList = class(TForm)
+  TfrmErcList = class(TfrmBase)
     btnAnnotate: TButton;
     btnClose: TButton;
     btnPcb: TButton;
@@ -72,7 +72,7 @@ implementation
   Parameters:
     Sender: TObject - the component that raised the event
   Notes:
-    The window is not modal, so it is a plain form and not a TfrmBase; its button panel
+    The window is not modal, so it is a plain form and not a TfrmDialogBase; its button panel
     (pnlButtons, with Close and Re-check) is made to look like the base dialog's bar.
   =========================================================================== }
 procedure TfrmErcList.FormCreate(Sender: TObject);

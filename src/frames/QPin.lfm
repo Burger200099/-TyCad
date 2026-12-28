@@ -1,4 +1,4 @@
-inherited fmPin: TfmPin
+inherited fmPropPin: TfmPropPin
   Height = 240
   Width = 505
   ClientHeight = 240

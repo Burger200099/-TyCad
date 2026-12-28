@@ -10,13 +10,13 @@ unit Fclassedit;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Fbase, UPartsDb;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, FDlgBase, UPartsDb;
 
 type
 
   { TfrmClassEdit }
 
-  TfrmClassEdit = class(TfrmBase)
+  TfrmClassEdit = class(TfrmDialogBase)
     cbParent: TComboBox;
     chAbstract: TCheckBox;
     edDescription: TEdit;

@@ -41,11 +41,26 @@ type
   end;
   TFitLineArray = array of TFitLine;
 
+  { a pin of a placed part (D2b, the "part symbol pin"): which object of the library part the pin is and the electrical attributes taken from it when the part was placed. A pin of a
+    plain symbol has none of this. An attribute the library does not state stays empty ('' / Has... False) = not set. }
+  TPartPin = record
+    Pin: String;                                   // the pin's number on the symbol ('' number: its name)
+    PinName: String;
+    ObjectName, ObjectKind: String;                // the library object it is bound to ('' = not found in the library)
+    Channel: String;                               // the channel the object is, or is inside
+    Func, Direction, Signal: String;               // the Function (signal, common, power_in ...), Direction (input / output ...) and Signal (digital, analog_current ...) values
+    HasVoltage, HasCurrent: Boolean;
+    Voltage, Current: Double;                      // V, A
+  end;
+  TPartPinArray = array of TPartPin;
+
   { what a symbol (the generic part) keeps }
   TPartCopy = record
     UID, LibraryUID, Name, ClassName: String;
+    Revision: String;                              // the revision of the library's part when the copy was made ('' = not known: a copy made before the revision was kept)
     ObjectName, ObjectKind, ObjectForm: String;   // what the symbol shows of the part: 'Coil', 'Pole 1', 'Contact 2' with its kind (Coil / Pole / Contact) and, for a contact, its Form (NO, NC ...); all '' = the whole device
     Needs: TRatingDataArray;
+    Pins: TPartPinArray;                           // the symbol's pins and what the library says of them (empty for a copy made before D2b)
     function IsEmpty: Boolean;
   end;
 
@@ -75,6 +90,8 @@ function FitSummaryText(const Lines: TFitLineArray): String;
 { one line for each requirement that is not simply met: quantity, where, need and have }
 function FitDetailText(const Lines: TFitLineArray): String;
 
+procedure SavePartPinXml(W: TXMLWriter; const P: TPartPin);
+function LoadPartPinXml(R: TXMLReader): TPartPin;
 procedure SaveRatingXml(W: TXMLWriter; const Tag: String; const R: TRatingData);
 function LoadRatingXml(R: TXMLReader): TRatingData;
 procedure SavePartCopyXml(W: TXMLWriter; const P: TPartCopy);
@@ -348,6 +365,8 @@ begin
   W.AddAttribute('library', P.LibraryUID);
   W.AddAttribute('name', P.Name);
   W.AddAttribute('class', P.ClassName);
+  if P.Revision <> '' then
+    W.AddAttribute('revision', P.Revision);
   if P.ObjectName <> '' then
   begin
     W.AddAttribute('object', P.ObjectName);
@@ -357,20 +376,58 @@ begin
   end;
   for i := 0 to High(P.Needs) do
     SaveRatingXml(W, 'NEED', P.Needs[i]);
+  for i := 0 to High(P.Pins) do
+    SavePartPinXml(W, P.Pins[i]);
   W.CloseTag;
+end;
+
+procedure SavePartPinXml(W: TXMLWriter; const P: TPartPin);
+begin
+  W.AddTag('PIN');
+  W.AddAttribute('pin', P.Pin);
+  if P.PinName <> '' then W.AddAttribute('name', P.PinName);
+  if P.ObjectName <> '' then W.AddAttribute('object', P.ObjectName);
+  if P.ObjectKind <> '' then W.AddAttribute('kind', P.ObjectKind);
+  if P.Channel <> '' then W.AddAttribute('channel', P.Channel);
+  if P.Func <> '' then W.AddAttribute('function', P.Func);
+  if P.Direction <> '' then W.AddAttribute('direction', P.Direction);
+  if P.Signal <> '' then W.AddAttribute('signal', P.Signal);
+  if P.HasVoltage then W.AddAttribute('voltage', P.Voltage);
+  if P.HasCurrent then W.AddAttribute('current', P.Current);
+  W.CloseTag;
+end;
+
+function LoadPartPinXml(R: TXMLReader): TPartPin;
+var
+  V: Double;
+begin
+  Result.Pin := ''; Result.PinName := ''; Result.ObjectName := ''; Result.ObjectKind := ''; Result.Channel := '';
+  Result.Func := ''; Result.Direction := ''; Result.Signal := '';
+  R.GetAttribute('pin', Result.Pin);
+  R.GetAttribute('name', Result.PinName);
+  R.GetAttribute('object', Result.ObjectName);
+  R.GetAttribute('kind', Result.ObjectKind);
+  R.GetAttribute('channel', Result.Channel);
+  R.GetAttribute('function', Result.Func);
+  R.GetAttribute('direction', Result.Direction);
+  R.GetAttribute('signal', Result.Signal);
+  V := 0; Result.HasVoltage := R.GetAttribute('voltage', V); Result.Voltage := V;
+  V := 0; Result.HasCurrent := R.GetAttribute('current', V); Result.Current := V;
 end;
 
 procedure LoadPartCopyXml(R: TXMLReader; out P: TPartCopy);
 var
   Tag: String;
 begin
-  P.UID := ''; P.LibraryUID := ''; P.Name := ''; P.ClassName := '';
+  P.UID := ''; P.LibraryUID := ''; P.Name := ''; P.ClassName := ''; P.Revision := '';
   P.ObjectName := ''; P.ObjectKind := ''; P.ObjectForm := '';
   SetLength(P.Needs, 0);
+  SetLength(P.Pins, 0);
   R.GetAttribute('uid', P.UID);
   R.GetAttribute('library', P.LibraryUID);
   R.GetAttribute('name', P.Name);
   R.GetAttribute('class', P.ClassName);
+  R.GetAttribute('revision', P.Revision);
   R.GetAttribute('object', P.ObjectName);
   R.GetAttribute('objectkind', P.ObjectKind);
   R.GetAttribute('form', P.ObjectForm);
@@ -380,6 +437,11 @@ begin
     begin
       SetLength(P.Needs, Length(P.Needs) + 1);
       P.Needs[High(P.Needs)] := LoadRatingXml(R);
+    end
+    else if Tag = 'PIN' then
+    begin
+      SetLength(P.Pins, Length(P.Pins) + 1);
+      P.Pins[High(P.Pins)] := LoadPartPinXml(R);
     end;
   R.OutOfTag;
 end;

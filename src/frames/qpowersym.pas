@@ -11,21 +11,15 @@ uses
 
 type
 
-  { TfmPower }
+  { TfmPropPower }
 
-  TfmPower = class(TfmPropertyBase)
+  TfmPropPower = class(TfmPropertyBase)
     cbTextDirection: TComboBox;
     edText: TEdit;
     lbType: TLabel;
     sbOrientation: TSpeedButton;
-    procedure ChangeOrientation(Sender: TObject);
     procedure DrawType(Control: TWinControl; Index: Integer; ARect: TRect;
       State: TOwnerDrawState);
-  private
-    FOrientation: byte;
-
-  public
-    procedure AfterCreate; override;
 
   end;
 
@@ -34,16 +28,16 @@ implementation
 {$R *.lfm}
 
 { ===========================================================================
-  TfmPower.DrawType  (procedure)
+  TfmPropPower.DrawType  (procedure)
   Parameters:
     Control: TWinControl
     Index: Integer - zero-based index
     ARect: TRect
     State: TOwnerDrawState
   Notes:
-    TfmPower
+    TfmPropPower
   =========================================================================== }
-procedure TfmPower.DrawType(Control: TWinControl; Index: Integer; ARect: TRect;
+procedure TfmPropPower.DrawType(Control: TWinControl; Index: Integer; ARect: TRect;
   State: TOwnerDrawState);
 var
   X, Y: Integer;
@@ -75,36 +69,8 @@ begin
     Y := ARect.Top +
       ((ARect.Bottom - ARect.Top) - frmSharedControls.ilPowerGlyph.Height) div 2;
 
-    frmSharedControls.ilPowerGlyph.Draw(C, X, Y, Index, True);
+    frmSharedControls.ilPowerGlyph.Draw(C, X, Y, Index, True);      { (the theme's pictures: SetIconTheme copies the light or the dark set in) }
   end;
 end;
 
-{ ===========================================================================
-  TfmPower.AfterCreate  (procedure)
-  Parameters:  none
-  Notes:
-    TODO: describe.
-  =========================================================================== }
-procedure TfmPower.AfterCreate;
-begin
-  FOrientation := 0;  // 0 up 1 right 2 down 3 left
-end;
-
-{ ===========================================================================
-  TfmPower.ChangeOrientation  (procedure)
-  Parameters:
-    Sender: TObject - the component that raised the event
-  Notes:
-    TODO: describe.
-  =========================================================================== }
-procedure TfmPower.ChangeOrientation(Sender: TObject);
-begin
-  if FOrientation = 3 then
-    FOrientation := 0
-  else
-    inc(FOrientation);
-  sbOrientation.ImageIndex := FOrientation + 5;
-end;
-
 end.
-

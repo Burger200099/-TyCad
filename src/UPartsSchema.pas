@@ -8,8 +8,8 @@ unit UPartsSchema;
 interface
 
 const
-  PARTS_SCHEMA_SQL: array[0..43] of String = (
-    'PRAGMA user_version = 2;             -- the same number as FormatInfo.SchemaVersion (a quick read for tools); keep both in step',
+  PARTS_SCHEMA_SQL: array[0..87] of String = (
+    'PRAGMA user_version = 5;             -- the same number as FormatInfo.SchemaVersion (a quick read for tools); keep both in step',
     'CREATE TABLE FormatInfo (            -- one row: lets the program warn on first use and keeps TinyCAD from opening the file by mistake' + #10 +
     '  Format TEXT NOT NULL CHECK (Format = ''TyCAD-Parts''),' + #10 +
     '  SchemaVersion INTEGER NOT NULL,' + #10 +
@@ -50,7 +50,9 @@ const
     '  ClassID INTEGER NOT NULL REFERENCES PartClass(ClassID),' + #10 +
     '  Manufacturer TEXT NOT NULL, MPN TEXT NOT NULL, Series TEXT, Description TEXT,' + #10 +
     '  Status TEXT NOT NULL DEFAULT ''active'' CHECK (Status IN (''active'',''obsolete'',''preview'',''custom'')),' + #10 +
-    '  ReplacedBy INTEGER REFERENCES Product(ProductID), Revision TEXT, Modified TEXT, UNIQUE (Manufacturer, MPN));',
+    '  ReplacedBy INTEGER REFERENCES Product(ProductID), Revision TEXT, Modified TEXT,' + #10 +
+    '  FormFactorID INTEGER REFERENCES FormFactor(FormFactorID),   -- (J70; after the others: an upgraded file has it last)' + #10 +
+    '  UNIQUE (Manufacturer, MPN));',
     'CREATE TABLE PartProduct (           -- the library author''s suggestions: products that suit a generic part (a short list; any product of the class may still be chosen)' + #10 +
     '  PartID INTEGER NOT NULL REFERENCES Part(PartID) ON DELETE CASCADE, ProductID INTEGER NOT NULL REFERENCES Product(ProductID) ON DELETE CASCADE,' + #10 +
     '  Preferred INTEGER NOT NULL DEFAULT 0, Note TEXT, PRIMARY KEY (PartID, ProductID));',
@@ -87,7 +89,7 @@ const
     '  Relation TEXT NOT NULL CHECK (Relation IN (''bridged'',''driven_by'',''switches'',''powers'',''isolated_from'',''shares_return'')));',
     'CREATE TABLE Symbol (                    -- Drawing = the symbol as TinyCAD XML (the same BLOB as the Symbol table of a .TCLib), so the symbol loader and editor read it as is' + #10 +
     '  SymbolID INTEGER PRIMARY KEY, PartID INTEGER NOT NULL REFERENCES Part(PartID) ON DELETE CASCADE,' + #10 +
-    '  Standard TEXT NOT NULL DEFAULT ''IEC'', Purpose TEXT NOT NULL DEFAULT ''schematic'' CHECK (Purpose IN (''schematic'',''oneline'',''panel'',''block'')),' + #10 +
+    '  Standard TEXT NOT NULL DEFAULT ''IEC'', Purpose TEXT NOT NULL DEFAULT ''schematic'' CHECK (Purpose IN (''schematic'',''oneline'',''panel'',''block'',''cabinet'',''subpanel'')),' + #10 +
     '  PartNo INTEGER NOT NULL DEFAULT 0, Name TEXT, Drawing BLOB NOT NULL, OriginX REAL, OriginY REAL,' + #10 +
     '  ShowsObject INTEGER REFERENCES PartObject(ObjectID));   -- the Coil / Pole / Contact of the part this symbol draws; NULL = the whole device',
     'CREATE TABLE SymbolPin (             -- which child object each pin of a symbol is, so a symbol can be swapped without touching the data' + #10 +
@@ -95,14 +97,26 @@ const
     '  X REAL NOT NULL, Y REAL NOT NULL, Direction INTEGER, PRIMARY KEY (SymbolID, ObjectID));',
     'CREATE TABLE Outline2D (             -- the product''s footprint on a panel or rail: a drawing plus mounting holes and keep-out (its terminals are the generic part''s objects)' + #10 +
     '  OutlineID INTEGER PRIMARY KEY, ProductID INTEGER NOT NULL REFERENCES Product(ProductID) ON DELETE CASCADE,' + #10 +
-    '  Name TEXT, Drawing BLOB NOT NULL, Width REAL, Height REAL, Units TEXT NOT NULL DEFAULT ''mm'', HolesJson TEXT, KeepOutJson TEXT);',
+    '  Name TEXT, Drawing BLOB NOT NULL, Width REAL, Height REAL, Units TEXT NOT NULL DEFAULT ''mm'', HolesJson TEXT, KeepOutJson TEXT,' + #10 +
+    '  MountProductID INTEGER REFERENCES Product(ProductID));   -- (J70) NULL: the product alone; else it drawn fitted on that base (ProductMount)',
+    'CREATE TABLE MountingType (          -- how a product is fixed in place (J70); Rail: the DIN rail it clips on (''din35'', ''din15''), else NULL; a library may add its own' + #10 +
+    '  MountingID INTEGER PRIMARY KEY, Code TEXT NOT NULL UNIQUE, Name TEXT NOT NULL, Rail TEXT, Typical TEXT, SortOrder INTEGER NOT NULL DEFAULT 0);',
+    'CREATE TABLE FormFactor (            -- the shape of a product''s body (J70): one per product (Product.FormFactorID)' + #10 +
+    '  FormFactorID INTEGER PRIMARY KEY, Code TEXT NOT NULL UNIQUE, Name TEXT NOT NULL, Typical TEXT, SortOrder INTEGER NOT NULL DEFAULT 0);',
+    'CREATE TABLE ProductMounting (       -- the ways a product can be mounted (several: a contactor on DIN rail or screwed to the panel)' + #10 +
+    '  ProductID INTEGER NOT NULL REFERENCES Product(ProductID) ON DELETE CASCADE, MountingID INTEGER NOT NULL REFERENCES MountingType(MountingID),' + #10 +
+    '  PRIMARY KEY (ProductID, MountingID));',
+    'CREATE TABLE ProductMount (          -- a product that plugs into another (a relay into its base): the base is ordered with it; Outline2D.MountProductID draws them together' + #10 +
+    '  ProductID INTEGER NOT NULL REFERENCES Product(ProductID) ON DELETE CASCADE, BaseID INTEGER NOT NULL REFERENCES Product(ProductID) ON DELETE CASCADE,' + #10 +
+    '  Qty INTEGER NOT NULL DEFAULT 1, Note TEXT, PRIMARY KEY (ProductID, BaseID));',
     'CREATE TABLE OutlineTerminal (OutlineID INTEGER NOT NULL REFERENCES Outline2D(OutlineID) ON DELETE CASCADE,' + #10 +
     '  ObjectID INTEGER NOT NULL REFERENCES PartObject(ObjectID), X REAL NOT NULL, Y REAL NOT NULL, PRIMARY KEY (OutlineID, ObjectID));',
     'CREATE TABLE PartTag (PartID INTEGER NOT NULL REFERENCES Part(PartID) ON DELETE CASCADE, Tag TEXT NOT NULL, PRIMARY KEY (PartID, Tag));   -- keywords for searching',
     'CREATE TABLE Model3D (               -- a product''s 3D model' + #10 +
     '  ModelID INTEGER PRIMARY KEY, ProductID INTEGER NOT NULL REFERENCES Product(ProductID) ON DELETE CASCADE,' + #10 +
     '  Format TEXT NOT NULL, Units TEXT NOT NULL DEFAULT ''mm'', FileName TEXT, Data BLOB,' + #10 +
-    '  Width REAL, Height REAL, Depth REAL, Mounting TEXT, OriginNote TEXT);',
+    '  Width REAL, Height REAL, Depth REAL, Mounting TEXT, OriginNote TEXT,' + #10 +
+    '  DataOf INTEGER REFERENCES Model3D(ModelID));   -- (v3) the file is another model''s (linked: one copy kept for several products); Data NULL then',
     'CREATE TABLE ModelTerminal (         -- where each terminal is in 3D (wire routing in the panel view)' + #10 +
     '  ModelID INTEGER NOT NULL REFERENCES Model3D(ModelID) ON DELETE CASCADE, ObjectID INTEGER NOT NULL REFERENCES PartObject(ObjectID),' + #10 +
     '  X REAL, Y REAL, Z REAL, NormalX REAL, NormalY REAL, NormalZ REAL, PRIMARY KEY (ModelID, ObjectID));',
@@ -173,7 +187,47 @@ const
     '            WHEN sum(f.Status IN (''undersized'',''missing'',''mismatch'')) > 0 THEN ''does_not_fit''' + #10 +
     '            WHEN sum(f.Status = ''oversized'') > 0 THEN ''fits_oversized'' ELSE ''fits'' END AS Verdict' + #10 +
     'FROM Product pr JOIN Part s ON s.ClassID = pr.ClassID LEFT JOIN ProductFit f ON f.ProductID = pr.ProductID AND f.PartID = s.PartID' + #10 +
-    'GROUP BY pr.ProductID, s.PartID;'
+    'GROUP BY pr.ProductID, s.PartID;',
+    'CREATE INDEX IF NOT EXISTS ix_Rating_Product ON Rating(ProductID, Quantity);',
+    'CREATE INDEX IF NOT EXISTS ix_Rating_Part ON Rating(PartID, Quantity);',
+    'CREATE INDEX IF NOT EXISTS ix_Product_Class ON Product(ClassID);',
+    'CREATE INDEX IF NOT EXISTS ix_PartObject_Part ON PartObject(PartID);',
+    'CREATE INDEX IF NOT EXISTS ix_PartObject_Parent ON PartObject(ParentObjectID);',
+    'CREATE INDEX IF NOT EXISTS ix_Symbol_Part ON Symbol(PartID);',
+    'CREATE INDEX IF NOT EXISTS ix_PartProduct_Product ON PartProduct(ProductID);',
+    'CREATE INDEX IF NOT EXISTS ix_Offer_Product ON Offer(ProductID);',
+    'CREATE INDEX IF NOT EXISTS ix_Document_Product ON Document(ProductID);',
+    'CREATE INDEX IF NOT EXISTS ix_Approval_Product ON Approval(ProductID);',
+    'CREATE INDEX IF NOT EXISTS ix_Link_Part ON Link(PartID);',
+    'CREATE INDEX IF NOT EXISTS ix_FieldDef_Class ON FieldDef(ClassID);',
+    'CREATE INDEX IF NOT EXISTS ix_KindFieldDef_Kind ON KindFieldDef(KindID);',
+    'CREATE INDEX IF NOT EXISTS ix_PartClass_Parent ON PartClass(ParentID);',
+    'CREATE INDEX IF NOT EXISTS ix_ObjectKind_Parent ON ObjectKind(ParentID);',
+    'CREATE INDEX IF NOT EXISTS ix_PartTag_Tag ON PartTag(Tag);',
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''din35'',''DIN rail – 35 mm'',''din35'',''Relays, terminal blocks, breakers'',10);',
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''din15'',''DIN rail – 15 mm'',''din15'',''Miniature terminal blocks'',20);',
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''panel'',''Panel mount'',NULL,''VFDs, power supplies, contactors'',30);',
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''flush'',''Flush mount'',NULL,''Meters, HMIs'',40);',
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''throughpanel'',''Through-panel mount'',NULL,''Pushbuttons, selector switches'',50);',
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''flange'',''Flange mount'',NULL,''Disconnect switches'',60);',
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''surface'',''Surface mount'',NULL,''Enclosures, electrical devices'',70);',
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''plugon'',''Stab-in / plug-on'',NULL,''Panelboard breakers'',80);',
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''boltin'',''Bolt-in'',NULL,''Panelboard breakers'',90);',
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''busbar'',''Busbar mount'',NULL,''Distribution components, fuse holders'',100);',
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''socket'',''Socket mount'',NULL,''Ice cube relays, timers'',110);',
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''rack'',''Rack mount'',NULL,''Industrial computers, network equipment'',120);',
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''drawout'',''Draw-out'',NULL,''Power circuit breakers'',130);',
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''pcb'',''PCB mount'',NULL,''Electronic components'',140);',
+    'INSERT INTO MountingType(Code,Name,Rail,Typical,SortOrder) VALUES (''free'',''Free-hanging'',NULL,NULL,150);',
+    'INSERT INTO FormFactor(Code,Name,Typical,SortOrder) VALUES (''moldedcase'',''Molded case'',''MCCBs, disconnects'',10);',
+    'INSERT INTO FormFactor(Code,Name,Typical,SortOrder) VALUES (''modular'',''Modular'',''Miniature breakers, DIN rail devices'',20);',
+    'INSERT INTO FormFactor(Code,Name,Typical,SortOrder) VALUES (''icecube'',''Ice cube / miniature plug-in'',''General-purpose relays'',30);',
+    'INSERT INTO FormFactor(Code,Name,Typical,SortOrder) VALUES (''slimline'',''Slimline'',''Interface relays, signal conditioners'',40);',
+    'INSERT INTO FormFactor(Code,Name,Typical,SortOrder) VALUES (''octal'',''Octal / circular'',''Relays and timers'',50);',
+    'INSERT INTO FormFactor(Code,Name,Typical,SortOrder) VALUES (''openframe'',''Open frame'',''Relays, transformers, power supplies'',60);',
+    'INSERT INTO FormFactor(Code,Name,Typical,SortOrder) VALUES (''enclosed'',''Enclosed'',''Power supplies, transformers'',70);',
+    'INSERT INTO FormFactor(Code,Name,Typical,SortOrder) VALUES (''potted'',''Encapsulated / potted'',''Power supplies, transformers, electronics'',80);',
+    'CREATE INDEX IF NOT EXISTS ix_ProductMounting_Mounting ON ProductMounting(MountingID);'
   );
 
   PARTS_STARTER_SQL: array[0..113] of String = (
@@ -258,7 +312,7 @@ const
     'INSERT INTO KindFieldDef(FieldID,KindID,Name,Type,Unit,EnumValues,Required,Description) VALUES (18,7,''Function'',''enum'',NULL,''power_in,power_out,signal,coil,contact,common,shield,PE,N,network'',1,'''')',
     'INSERT INTO KindFieldDef(FieldID,KindID,Name,Type,Unit,EnumValues,Required,Description) VALUES (19,7,''Connection'',''enum'',NULL,''screw,spring,push-in,ring,fast-on,plug,solder,M12,RJ45'',0,'''')',
     'INSERT INTO KindFieldDef(FieldID,KindID,Name,Type,Unit,EnumValues,Required,Description) VALUES (20,8,''PoleNo'',''int'',NULL,NULL,0,'''')',
-    'INSERT INTO KindFieldDef(FieldID,KindID,Name,Type,Unit,EnumValues,Required,Description) VALUES (21,9,''Form'',''enum'',NULL,''NO,NC,CO,make-before-break,latching,virtual'',1,'''')',
+    'INSERT INTO KindFieldDef(FieldID,KindID,Name,Type,Unit,EnumValues,Required,Description) VALUES (21,9,''Form'',''enum'',NULL,''NO,NC,CO,make-before-break,latching'',1,'''')',
     'INSERT INTO KindFieldDef(FieldID,KindID,Name,Type,Unit,EnumValues,Required,Description) VALUES (22,9,''Delay'',''enum'',NULL,''none,on-delay,off-delay'',0,''timing relay contact: switches after the coil is on or off'')',
     'INSERT INTO KindFieldDef(FieldID,KindID,Name,Type,Unit,EnumValues,Required,Description) VALUES (23,9,''DelaySecs'',''real'',''s'',NULL,0,''the delay time'')',
     'INSERT INTO KindFieldDef(FieldID,KindID,Name,Type,Unit,EnumValues,Required,Description) VALUES (24,9,''Material'',''text'',NULL,NULL,0,'''')',
@@ -291,6 +345,50 @@ const
     'INSERT INTO RatingQuantity(Name,Unit,Sense,Description) VALUES (''coil_power'',''W'',''max'',''coil power (lower is better)'')',
     'INSERT INTO RatingQuantity(Name,Unit,Sense,Description) VALUES (''input_current'',''mA'',''min'',''analog current range'')',
     'INSERT INTO RatingQuantity(Name,Unit,Sense,Description) VALUES (''ambient_max'',''degC'',''min'',''highest ambient temperature'')'
+  );
+
+  { the enclosure classes (the enclosure cover, UEnclLib): the class Enclosure (CoverWidth, CoverHeight, Units ...) with its child kinds under
+    EnclosureObject: CoverHardware (X, Y, Width, Height, Shape: what is on the cover) and Subpanel (Width, Height, usable area, mounting holes, Thickness,
+    Material, Included, OrderCode: for subpanel drafting); and the class SafetyLabel (Width, Height, Units, Text, Standard). Each statement adds its piece
+    only when it is not there (a CoverHardware made before EnclosureObject is moved under it), so they can be run on any parts file: a new one gets them
+    after PARTS_STARTER_SQL, and Parts > Add Enclosure Classes adds them to an older one (TPartsLibrary.AddEnclosureClasses). A class or kind without its
+    parent (Part / PartObject) is made at the root. }
+  PARTS_ENCLOSURE_SQL: array[0..34] of String = (
+    'INSERT INTO ObjectKind(ParentID,Name,Abstract,Description) SELECT (SELECT KindID FROM ObjectKind WHERE Name = ''PartObject''), ''EnclosureObject'', 1, ''a thing of an enclosure: on its cover (CoverHardware) or inside it (Subpanel)'' WHERE NOT EXISTS (SELECT 1 FROM ObjectKind WHERE Name = ''EnclosureObject'')',
+    'INSERT INTO ObjectKind(ParentID,Name,Abstract,Description) SELECT (SELECT KindID FROM ObjectKind WHERE Name = ''EnclosureObject''), ''CoverHardware'', 0, ''hardware already on the cover of an enclosure: a door handle, the disconnect handle, a latch, a window'' WHERE NOT EXISTS (SELECT 1 FROM ObjectKind WHERE Name = ''CoverHardware'')',
+    'UPDATE ObjectKind SET ParentID = (SELECT KindID FROM ObjectKind WHERE Name = ''EnclosureObject'') WHERE Name = ''CoverHardware'' AND ParentID = (SELECT KindID FROM ObjectKind WHERE Name = ''PartObject'') AND EXISTS (SELECT 1 FROM ObjectKind WHERE Name = ''EnclosureObject'')',
+    'INSERT INTO KindFieldDef(KindID,Name,Type,Unit,EnumValues,Required,Description) SELECT KindID, ''X'', ''real'', NULL, NULL, 1, ''the centre, from the left edge of the cover (cover units)'' FROM ObjectKind k WHERE k.Name = ''CoverHardware'' AND NOT EXISTS (SELECT 1 FROM KindFieldDef f WHERE f.KindID = k.KindID AND f.Name = ''X'')',
+    'INSERT INTO KindFieldDef(KindID,Name,Type,Unit,EnumValues,Required,Description) SELECT KindID, ''Y'', ''real'', NULL, NULL, 1, ''the centre, from the top edge of the cover (cover units)'' FROM ObjectKind k WHERE k.Name = ''CoverHardware'' AND NOT EXISTS (SELECT 1 FROM KindFieldDef f WHERE f.KindID = k.KindID AND f.Name = ''Y'')',
+    'INSERT INTO KindFieldDef(KindID,Name,Type,Unit,EnumValues,Required,Description) SELECT KindID, ''Width'', ''real'', NULL, NULL, 1, ''cover units'' FROM ObjectKind k WHERE k.Name = ''CoverHardware'' AND NOT EXISTS (SELECT 1 FROM KindFieldDef f WHERE f.KindID = k.KindID AND f.Name = ''Width'')',
+    'INSERT INTO KindFieldDef(KindID,Name,Type,Unit,EnumValues,Required,Description) SELECT KindID, ''Height'', ''real'', NULL, NULL, 0, ''cover units (a round one: its diameter is the width)'' FROM ObjectKind k WHERE k.Name = ''CoverHardware'' AND NOT EXISTS (SELECT 1 FROM KindFieldDef f WHERE f.KindID = k.KindID AND f.Name = ''Height'')',
+    'INSERT INTO KindFieldDef(KindID,Name,Type,Unit,EnumValues,Required,Description) SELECT KindID, ''Shape'', ''enum'', NULL, ''round,rect'', 1, '''' FROM ObjectKind k WHERE k.Name = ''CoverHardware'' AND NOT EXISTS (SELECT 1 FROM KindFieldDef f WHERE f.KindID = k.KindID AND f.Name = ''Shape'')',
+    'INSERT INTO ObjectKind(ParentID,Name,Abstract,Description) SELECT (SELECT KindID FROM ObjectKind WHERE Name = ''EnclosureObject''), ''Subpanel'', 0, ''the back panel the devices are mounted on (subpanel drafting, later): its size and mounting holes, in the enclosure''''s units'' WHERE NOT EXISTS (SELECT 1 FROM ObjectKind WHERE Name = ''Subpanel'')',
+    'INSERT INTO KindFieldDef(KindID,Name,Type,Unit,EnumValues,Required,Description) SELECT KindID, ''Width'', ''real'', NULL, NULL, 1, ''the panel''''s width (the enclosure''''s units)'' FROM ObjectKind k WHERE k.Name = ''Subpanel'' AND NOT EXISTS (SELECT 1 FROM KindFieldDef f WHERE f.KindID = k.KindID AND f.Name = ''Width'')',
+    'INSERT INTO KindFieldDef(KindID,Name,Type,Unit,EnumValues,Required,Description) SELECT KindID, ''Height'', ''real'', NULL, NULL, 1, ''the panel''''s height (the enclosure''''s units)'' FROM ObjectKind k WHERE k.Name = ''Subpanel'' AND NOT EXISTS (SELECT 1 FROM KindFieldDef f WHERE f.KindID = k.KindID AND f.Name = ''Height'')',
+    'INSERT INTO KindFieldDef(KindID,Name,Type,Unit,EnumValues,Required,Description) SELECT KindID, ''UsableWidth'', ''real'', NULL, NULL, 0, ''the width devices can be mounted in'' FROM ObjectKind k WHERE k.Name = ''Subpanel'' AND NOT EXISTS (SELECT 1 FROM KindFieldDef f WHERE f.KindID = k.KindID AND f.Name = ''UsableWidth'')',
+    'INSERT INTO KindFieldDef(KindID,Name,Type,Unit,EnumValues,Required,Description) SELECT KindID, ''UsableHeight'', ''real'', NULL, NULL, 0, ''the height devices can be mounted in'' FROM ObjectKind k WHERE k.Name = ''Subpanel'' AND NOT EXISTS (SELECT 1 FROM KindFieldDef f WHERE f.KindID = k.KindID AND f.Name = ''UsableHeight'')',
+    'INSERT INTO KindFieldDef(KindID,Name,Type,Unit,EnumValues,Required,Description) SELECT KindID, ''HoleSpacingX'', ''real'', NULL, NULL, 0, ''mounting holes: centre to centre, left to right'' FROM ObjectKind k WHERE k.Name = ''Subpanel'' AND NOT EXISTS (SELECT 1 FROM KindFieldDef f WHERE f.KindID = k.KindID AND f.Name = ''HoleSpacingX'')',
+    'INSERT INTO KindFieldDef(KindID,Name,Type,Unit,EnumValues,Required,Description) SELECT KindID, ''HoleSpacingY'', ''real'', NULL, NULL, 0, ''mounting holes: centre to centre, top to bottom'' FROM ObjectKind k WHERE k.Name = ''Subpanel'' AND NOT EXISTS (SELECT 1 FROM KindFieldDef f WHERE f.KindID = k.KindID AND f.Name = ''HoleSpacingY'')',
+    'INSERT INTO KindFieldDef(KindID,Name,Type,Unit,EnumValues,Required,Description) SELECT KindID, ''HoleDiameter'', ''real'', NULL, NULL, 0, ''mounting holes: their diameter'' FROM ObjectKind k WHERE k.Name = ''Subpanel'' AND NOT EXISTS (SELECT 1 FROM KindFieldDef f WHERE f.KindID = k.KindID AND f.Name = ''HoleDiameter'')',
+    'INSERT INTO KindFieldDef(KindID,Name,Type,Unit,EnumValues,Required,Description) SELECT KindID, ''Thickness'', ''real'', NULL, NULL, 0, '''' FROM ObjectKind k WHERE k.Name = ''Subpanel'' AND NOT EXISTS (SELECT 1 FROM KindFieldDef f WHERE f.KindID = k.KindID AND f.Name = ''Thickness'')',
+    'INSERT INTO KindFieldDef(KindID,Name,Type,Unit,EnumValues,Required,Description) SELECT KindID, ''Material'', ''text'', NULL, NULL, 0, ''steel, galvanized steel, aluminium ...'' FROM ObjectKind k WHERE k.Name = ''Subpanel'' AND NOT EXISTS (SELECT 1 FROM KindFieldDef f WHERE f.KindID = k.KindID AND f.Name = ''Material'')',
+    'INSERT INTO KindFieldDef(KindID,Name,Type,Unit,EnumValues,Required,Description) SELECT KindID, ''Included'', ''bool'', NULL, NULL, 0, ''it comes with the enclosure (else it is ordered by OrderCode)'' FROM ObjectKind k WHERE k.Name = ''Subpanel'' AND NOT EXISTS (SELECT 1 FROM KindFieldDef f WHERE f.KindID = k.KindID AND f.Name = ''Included'')',
+    'INSERT INTO KindFieldDef(KindID,Name,Type,Unit,EnumValues,Required,Description) SELECT KindID, ''OrderCode'', ''text'', NULL, NULL, 0, ''the maker''''s part number of the subpanel when it is ordered on its own'' FROM ObjectKind k WHERE k.Name = ''Subpanel'' AND NOT EXISTS (SELECT 1 FROM KindFieldDef f WHERE f.KindID = k.KindID AND f.Name = ''OrderCode'')',
+    'INSERT INTO PartClass(ParentID,Name,Abstract,Description) SELECT (SELECT ClassID FROM PartClass WHERE Name = ''Part''), ''Enclosure'', 0, ''an enclosure: its cover is laid out with Insert > Insert Enclosure > Cover...'' WHERE NOT EXISTS (SELECT 1 FROM PartClass WHERE Name = ''Enclosure'')',
+    'INSERT INTO FieldDef(ClassID,Name,Type,Unit,EnumValues,Required,Description) SELECT ClassID, ''CoverWidth'', ''real'', NULL, NULL, 1, ''the width of the cover (its units)'' FROM PartClass c WHERE c.Name = ''Enclosure'' AND NOT EXISTS (SELECT 1 FROM FieldDef f WHERE f.ClassID = c.ClassID AND f.Name = ''CoverWidth'')',
+    'INSERT INTO FieldDef(ClassID,Name,Type,Unit,EnumValues,Required,Description) SELECT ClassID, ''CoverHeight'', ''real'', NULL, NULL, 1, ''the height of the cover (its units)'' FROM PartClass c WHERE c.Name = ''Enclosure'' AND NOT EXISTS (SELECT 1 FROM FieldDef f WHERE f.ClassID = c.ClassID AND f.Name = ''CoverHeight'')',
+    'INSERT INTO FieldDef(ClassID,Name,Type,Unit,EnumValues,Required,Description) SELECT ClassID, ''Units'', ''enum'', NULL, ''in,mm'', 1, ''the units of the cover, its rulers and its penetrations'' FROM PartClass c WHERE c.Name = ''Enclosure'' AND NOT EXISTS (SELECT 1 FROM FieldDef f WHERE f.ClassID = c.ClassID AND f.Name = ''Units'')',
+    'INSERT INTO FieldDef(ClassID,Name,Type,Unit,EnumValues,Required,Description) SELECT ClassID, ''Depth'', ''real'', NULL, NULL, 0, ''the depth of the enclosure (the cover''''s units)'' FROM PartClass c WHERE c.Name = ''Enclosure'' AND NOT EXISTS (SELECT 1 FROM FieldDef f WHERE f.ClassID = c.ClassID AND f.Name = ''Depth'')',
+    'INSERT INTO FieldDef(ClassID,Name,Type,Unit,EnumValues,Required,Description) SELECT ClassID, ''Material'', ''text'', NULL, NULL, 0, '''' FROM PartClass c WHERE c.Name = ''Enclosure'' AND NOT EXISTS (SELECT 1 FROM FieldDef f WHERE f.ClassID = c.ClassID AND f.Name = ''Material'')',
+    'INSERT INTO FieldDef(ClassID,Name,Type,Unit,EnumValues,Required,Description) SELECT ClassID, ''Rating'', ''text'', NULL, NULL, 0, ''NEMA type or IP code'' FROM PartClass c WHERE c.Name = ''Enclosure'' AND NOT EXISTS (SELECT 1 FROM FieldDef f WHERE f.ClassID = c.ClassID AND f.Name = ''Rating'')',
+    'INSERT INTO ClassAllowsKind(ClassID,KindID,MinCount,MaxCount) SELECT c.ClassID, k.KindID, 0, NULL FROM PartClass c, ObjectKind k WHERE c.Name = ''Enclosure'' AND k.Name = ''CoverHardware'' AND NOT EXISTS (SELECT 1 FROM ClassAllowsKind a WHERE a.ClassID = c.ClassID AND a.KindID = k.KindID)',
+    'INSERT INTO ClassAllowsKind(ClassID,KindID,MinCount,MaxCount) SELECT c.ClassID, k.KindID, 0, NULL FROM PartClass c, ObjectKind k WHERE c.Name = ''Enclosure'' AND k.Name = ''Subpanel'' AND NOT EXISTS (SELECT 1 FROM ClassAllowsKind a WHERE a.ClassID = c.ClassID AND a.KindID = k.KindID)',
+    'INSERT INTO PartClass(ParentID,Name,Abstract,Description) SELECT (SELECT ClassID FROM PartClass WHERE Name = ''Part''), ''SafetyLabel'', 0, ''a safety label for the cover of an enclosure'' WHERE NOT EXISTS (SELECT 1 FROM PartClass WHERE Name = ''SafetyLabel'')',
+    'INSERT INTO FieldDef(ClassID,Name,Type,Unit,EnumValues,Required,Description) SELECT ClassID, ''Width'', ''real'', NULL, NULL, 1, '''' FROM PartClass c WHERE c.Name = ''SafetyLabel'' AND NOT EXISTS (SELECT 1 FROM FieldDef f WHERE f.ClassID = c.ClassID AND f.Name = ''Width'')',
+    'INSERT INTO FieldDef(ClassID,Name,Type,Unit,EnumValues,Required,Description) SELECT ClassID, ''Height'', ''real'', NULL, NULL, 1, '''' FROM PartClass c WHERE c.Name = ''SafetyLabel'' AND NOT EXISTS (SELECT 1 FROM FieldDef f WHERE f.ClassID = c.ClassID AND f.Name = ''Height'')',
+    'INSERT INTO FieldDef(ClassID,Name,Type,Unit,EnumValues,Required,Description) SELECT ClassID, ''Units'', ''enum'', NULL, ''in,mm'', 1, '''' FROM PartClass c WHERE c.Name = ''SafetyLabel'' AND NOT EXISTS (SELECT 1 FROM FieldDef f WHERE f.ClassID = c.ClassID AND f.Name = ''Units'')',
+    'INSERT INTO FieldDef(ClassID,Name,Type,Unit,EnumValues,Required,Description) SELECT ClassID, ''Text'', ''text'', NULL, NULL, 0, '''' FROM PartClass c WHERE c.Name = ''SafetyLabel'' AND NOT EXISTS (SELECT 1 FROM FieldDef f WHERE f.ClassID = c.ClassID AND f.Name = ''Text'')',
+    'INSERT INTO FieldDef(ClassID,Name,Type,Unit,EnumValues,Required,Description) SELECT ClassID, ''Standard'', ''text'', NULL, NULL, 0, ''ANSI Z535, ISO 7010 ...'' FROM PartClass c WHERE c.Name = ''SafetyLabel'' AND NOT EXISTS (SELECT 1 FROM FieldDef f WHERE f.ClassID = c.ClassID AND f.Name = ''Standard'')'
   );
 
 implementation

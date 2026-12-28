@@ -12,13 +12,13 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Math,
-  UPaper, UDesign, Fbase;
+  UPaper, UDesign, FDlgBase;
 
 type
 
   { TfrmPageSetup }
 
-  TfrmPageSetup = class(TfrmBase)
+  TfrmPageSetup = class(TfrmDialogBase)
     btnPrinterPaper: TButton;
     btnPrinterSetup: TButton;
     cbAllSheets: TCheckBox;

@@ -1,0 +1,78 @@
+inherited fmPropDinRail: TfmPropDinRail
+  Height = 100
+  Width = 272
+  ClientHeight = 100
+  ClientWidth = 272
+  DesignLeft = 600
+  DesignTop = 400
+  inherited lbCaption: TLabel
+    Top = 85
+    Width = 272
+    Caption = 'DIN Rail'
+  end
+  object lbProfile: TLabel[1]
+    Left = 6
+    Height = 15
+    Top = 9
+    Width = 37
+    Caption = 'Profile'
+    ParentColor = False
+  end
+  object cbProfile: TComboBox[2]
+    Left = 60
+    Height = 23
+    Hint = 'The rail: 35 x 7.5 mm (top hat), 35 x 15 mm (deep) or 15 mm mini'
+    Top = 5
+    Width = 120
+    ItemHeight = 15
+    Style = csDropDownList
+    ParentShowHint = False
+    ShowHint = True
+    TabOrder = 0
+  end
+  object lbLength: TLabel[3]
+    Left = 6
+    Height = 15
+    Top = 37
+    Width = 37
+    Caption = 'Length'
+    ParentColor = False
+  end
+  object fseLength: TFloatSpinEdit[4]
+    Left = 60
+    Height = 23
+    Hint = 'The real length of the rail (mm); or drag the handle at either end'
+    Top = 33
+    Width = 90
+    DecimalPlaces = 1
+    Increment = 5
+    MaxValue = 10000
+    MinValue = 1
+    ParentShowHint = False
+    ShowHint = True
+    TabOrder = 1
+    Value = 100
+  end
+  object chVertical: TCheckBox[5]
+    Left = 158
+    Height = 19
+    Hint = 'The rail runs down the sheet (else across)'
+    Top = 35
+    Width = 64
+    Caption = 'Vertical'
+    ParentShowHint = False
+    ShowHint = True
+    TabOrder = 2
+  end
+  object chSlotted: TCheckBox[6]
+    Left = 188
+    Height = 19
+    Hint = 'Draw the mounting slots'
+    Top = 7
+    Width = 70
+    Caption = 'Slotted'
+    ParentShowHint = False
+    ShowHint = True
+    TabOrder = 3
+  end
+end

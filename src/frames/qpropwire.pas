@@ -6,7 +6,7 @@ unit QPropWire;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Dialogs, Spin, StdCtrls, QPropBase, Types, Graphics,
+  Classes, SysUtils, Forms, Controls, Dialogs, Spin, StdCtrls, ExtCtrls, QPropBase, Types, Graphics,
   LCLType, FSharedCtls, UEdit, UProps;
 
 type
@@ -17,16 +17,20 @@ type
     cbWireColor: TColorButton;
     cbWireType: TComboBox;
     cbAngle: TComboBox;
+    edWireNumber: TEdit;
     lbSize: TLabel;
+    lbNumber: TLabel;
+    pnNumber: TPanel;
     seWireSize: TSpinEdit;
-    procedure cbWireTypeChange(Sender: TObject);
-    procedure DrawWireChange(Sender: TObject);
     procedure DrawWireTypeItems(Control: TWinControl; Index: Integer;
       ARect: TRect; State: TOwnerDrawState);
+    procedure pnNumberPaint(Sender: TObject);
+    procedure pnNumberResize(Sender: TObject);
   private
 
   public
     procedure AfterCreate; override;
+    procedure ControlsHidden(const AHidden: array of TControl); override;
 
   end;
 
@@ -81,34 +85,55 @@ begin
 end;
 
 { ===========================================================================
-  TfmPropRibbonWire.cbWireTypeChange  (procedure)
+  TfmPropRibbonWire.pnNumberPaint  (procedure)
   Parameters:
-    Sender: TObject - the component that raised the event
+    Sender: TObject - the wire number panel (pnNumber)
   Notes:
-    TODO: describe.
+    Draws the panel as a rounded box: the corners in the colour of what is behind it (the frame), the box in the panel's own colour (the theme's, set by
+    TfrmBase.ThemeOne) with a one pixel border in the shadow colour.
   =========================================================================== }
-procedure TfmPropRibbonWire.cbWireTypeChange(Sender: TObject);
+procedure TfmPropRibbonWire.pnNumberPaint(Sender: TObject);
+var
+  P: TPanel;
+  Radius: Integer;
 begin
-
+  P := TPanel(Sender);
+  Radius := 8;
+  with P.Canvas do
+  begin
+    // Clear the corners
+    Brush.Style := bsSolid;
+    Brush.Color := P.Parent.Color;
+    FillRect(P.ClientRect);
+    // Draw rounded background
+    Brush.Color := P.Color;
+    // Draw border
+    Pen.Style := psSolid;
+    Pen.Width := 1;
+    Pen.Color := clBtnShadow;  // draw drop shadow
+    RoundRect(1, 1, P.ClientWidth, P.ClientHeight, Radius * 2, Radius * 2);
+//    Brush.Style := bsClear;
+//    Pen.Color := clBtnHighlight;  // draw rect
+//    RoundRect(0, 0, P.ClientWidth - 1, P.ClientHeight - 1, Radius * 2, Radius * 2);
+  end;
 end;
 
 { ===========================================================================
-  TfmPropRibbonWire.DrawWireChange  (procedure)
+  TfmPropRibbonWire.pnNumberResize  (procedure)
   Parameters:
-    Sender: TObject - the component that raised the event
+    Sender: TObject - the wire number panel (pnNumber)
   Notes:
-    TODO: describe.
+    Nothing yet (not linked in the form file).
   =========================================================================== }
-procedure TfmPropRibbonWire.DrawWireChange(Sender: TObject);
+procedure TfmPropRibbonWire.pnNumberResize(Sender: TObject);
 begin
-
 end;
 
 { ===========================================================================
   TfmPropRibbonWire.AfterCreate  (procedure)
   Parameters:  none
   Notes:
-    TODO: describe.
+    Populate the owner-drawn line styles and the wire drawing angle choices in their expected order.
   =========================================================================== }
 procedure TfmPropRibbonWire.AfterCreate;
 var i: integer;
@@ -121,6 +146,23 @@ begin
   for i := 0 to ChoiceCount(AngleChoices) - 1 do
     cbAngle.Items.Add(ChoiceText(AngleChoices, i));
   cbAngle.ItemIndex := 0;
+end;
+
+{ ===========================================================================
+  TfmPropRibbonWire.ControlsHidden  (procedure)
+  Parameters:
+    const AHidden: array of TControl - Controls hidden for this tool or selection
+  Notes:
+    The wire number (pnNumber, right of the other editors) is there for a chosen wire only: the wire tool, a line or a bus has none, and the frame is
+    then as narrow as the editors left of it.
+  =========================================================================== }
+procedure TfmPropRibbonWire.ControlsHidden(const AHidden: array of TControl);
+begin
+  inherited ControlsHidden(AHidden);
+  if not edWireNumber.Visible then
+    pnNumber.Visible := False;
+  if not pnNumber.Visible then
+    Width := pnNumber.Left + Scale96toForm(4);
 end;
 
 end.

@@ -1,0 +1,485 @@
+inherited frmDetailsBlockEditor: TfrmDetailsBlockEditor
+  Left = 395
+  Height = 640
+  Top = 213
+  Width = 1100
+  Caption = 'Details Block Layout'
+  ClientHeight = 640
+  ClientWidth = 1100
+  Position = poOwnerFormCenter
+  inherited pnlButtons: TPanel
+    Top = 582
+    Width = 1100
+    ClientHeight = 54
+    ClientWidth = 1096
+    TabOrder = 4
+    inherited btnOK: TButton
+      Left = 850
+    end
+    inherited btnCancel: TButton
+      Left = 972
+    end
+    inherited btnApply: TButton
+      Visible = False
+    end
+  end
+  object pnlTools: TPanel[1]
+    Left = 0
+    Height = 36
+    Top = 0
+    Width = 1100
+    Align = alTop
+    BevelOuter = bvNone
+    ClientHeight = 36
+    ClientWidth = 1100
+    TabOrder = 0
+    object btnAddGroup: TButton
+      Left = 488
+      Height = 26
+      Hint = 'Add a group that holds other items'
+      Top = 4
+      Width = 84
+      Caption = 'Group'
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 0
+      OnClick = AddClick
+    end
+    object btnDelete: TButton
+      Left = 640
+      Height = 26
+      Hint = 'Remove the selected item and what it holds'
+      Top = 4
+      Width = 70
+      Caption = '&Delete'
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 3
+      OnClick = DeleteClick
+    end
+    object btnUp: TButton
+      Left = 714
+      Height = 26
+      Hint = 'Move the selected item earlier in its group (drawn first)'
+      Top = 4
+      Width = 44
+      Caption = 'Up'
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 4
+      OnClick = UpClick
+    end
+    object btnDown: TButton
+      Left = 762
+      Height = 26
+      Hint = 'Move the selected item later in its group (drawn last)'
+      Top = 4
+      Width = 44
+      Caption = 'Down'
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 1
+      OnClick = DownClick
+    end
+    object lblStart: TLabel
+      Left = 830
+      Height = 15
+      Top = 10
+      Width = 56
+      Caption = 'Start from:'
+    end
+    object cbStart: TComboBox
+      Left = 924
+      Height = 23
+      Hint = 'Replace the layout with the standard one of a block style'
+      Top = 6
+      Width = 170
+      ItemHeight = 15
+      Items.Strings = (
+        'Limited'
+        'Extended'
+        'Full Page Bottom'
+        'Full Page Side'
+      )
+      ParentShowHint = False
+      ShowHint = True
+      Style = csDropDownList
+      TabOrder = 2
+      OnSelect = StartSelect
+    end
+    object btnAddFrame: TBitBtn
+      Left = 8
+      Height = 26
+      Hint = 'Add a rectangle outline'
+      Top = 4
+      Width = 75
+      Caption = 'Frame'
+      Images = frmSharedControls.ilSpeedBtn
+      ImageIndex = 77
+      ImageWidth = 24
+      TabOrder = 5
+      OnClick = AddClick
+    end
+    object btnAddLabel: TBitBtn
+      Left = 88
+      Height = 26
+      Hint = 'Add fixed text'
+      Top = 4
+      Width = 75
+      Caption = 'Label'
+      Images = frmSharedControls.ilSpeedBtn
+      ImageIndex = 78
+      ImageWidth = 24
+      TabOrder = 6
+      OnClick = AddClick
+    end
+    object btnAddField: TBitBtn
+      Left = 168
+      Height = 26
+      Hint = 'Add a value of the sheet (title, author, date ...)'
+      Top = 4
+      Width = 75
+      Caption = 'Field'
+      Images = frmSharedControls.ilSpeedBtn
+      ImageIndex = 79
+      ImageWidth = 24
+      TabOrder = 7
+      OnClick = AddClick
+    end
+    object btnAddMemo: TBitBtn
+      Left = 248
+      Height = 26
+      Hint = 'Add a value of several lines (notes, reference)'
+      Top = 4
+      Width = 75
+      Caption = 'Memo'
+      Images = frmSharedControls.ilSpeedBtn
+      ImageIndex = 80
+      ImageWidth = 24
+      TabOrder = 8
+      OnClick = AddClick
+    end
+    object btnAddTable: TBitBtn
+      Left = 328
+      Height = 26
+      Hint = 'Add the revision table'
+      Top = 4
+      Width = 75
+      Caption = 'Table'
+      Images = frmSharedControls.ilSpeedBtn
+      ImageIndex = 81
+      ImageWidth = 24
+      TabOrder = 9
+      OnClick = AddClick
+    end
+    object btnAddImage: TBitBtn
+      Left = 408
+      Height = 26
+      Hint = 'Add a picture'
+      Top = 4
+      Width = 75
+      Caption = 'Image'
+      Images = frmSharedControls.ilSpeedBtn
+      ImageIndex = 82
+      ImageWidth = 24
+      TabOrder = 10
+      OnClick = AddClick
+    end
+  end
+  object tvNodes: TTreeView[2]
+    Left = 0
+    Height = 546
+    Top = 36
+    Width = 250
+    Align = alLeft
+    DragMode = dmAutomatic
+    ReadOnly = True
+    TabOrder = 1
+    Options = [tvoAutoItemHeight, tvoHideSelection, tvoKeepCollapsedNodes, tvoReadOnly, tvoShowButtons, tvoShowLines, tvoShowRoot, tvoToolTips, tvoThemedDraw]
+    OnDragDrop = NodesDragDrop
+    OnDragOver = NodesDragOver
+    OnSelectionChanged = NodesSelectionChanged
+  end
+  object splLeft: TSplitter[3]
+    Left = 250
+    Height = 546
+    Top = 36
+    Width = 5
+  end
+  object pnlProps: TPanel[4]
+    Left = 810
+    Height = 546
+    Top = 36
+    Width = 290
+    Align = alRight
+    BevelOuter = bvNone
+    ClientHeight = 546
+    ClientWidth = 290
+    TabOrder = 2
+    object lblName: TLabel
+      Left = 8
+      Height = 15
+      Top = 12
+      Width = 35
+      Caption = '&Name:'
+      FocusControl = edName
+    end
+    object edName: TEdit
+      Left = 96
+      Height = 23
+      Top = 8
+      Width = 186
+      TabOrder = 7
+      OnEditingDone = PropEditingDone
+    end
+    object lblKind: TLabel
+      Left = 8
+      Height = 15
+      Top = 42
+      Width = 27
+      Caption = 'Kind:'
+    end
+    object lblKindValue: TLabel
+      Left = 96
+      Height = 1
+      Top = 42
+      Width = 1
+    end
+    object lblSource: TLabel
+      Left = 8
+      Height = 15
+      Top = 72
+      Width = 45
+      Caption = '&Value of:'
+      FocusControl = cbSource
+    end
+    object cbSource: TComboBox
+      Left = 96
+      Height = 23
+      Top = 68
+      Width = 186
+      ItemHeight = 15
+      Style = csDropDownList
+      TabOrder = 9
+      OnSelect = PropEditingDone
+    end
+    object lblText: TLabel
+      Left = 8
+      Height = 15
+      Top = 102
+      Width = 24
+      Caption = '&Text:'
+      FocusControl = edText
+    end
+    object edText: TEdit
+      Left = 96
+      Height = 23
+      Top = 98
+      Width = 186
+      TabOrder = 11
+      OnEditingDone = PropEditingDone
+    end
+    object lblLeft: TLabel
+      Left = 8
+      Height = 15
+      Top = 132
+      Width = 23
+      Caption = '&Left:'
+      FocusControl = edLeft
+    end
+    object edLeft: TEdit
+      Left = 96
+      Height = 23
+      Top = 128
+      Width = 70
+      TabOrder = 10
+      OnEditingDone = PropEditingDone
+    end
+    object lblTop: TLabel
+      Left = 176
+      Height = 15
+      Top = 132
+      Width = 23
+      Caption = 'T&op:'
+      FocusControl = edTop
+    end
+    object edTop: TEdit
+      Left = 212
+      Height = 23
+      Top = 128
+      Width = 70
+      TabOrder = 0
+      OnEditingDone = PropEditingDone
+    end
+    object lblRight: TLabel
+      Left = 8
+      Height = 15
+      Top = 162
+      Width = 31
+      Caption = '&Right:'
+      FocusControl = edRight
+    end
+    object edRight: TEdit
+      Left = 96
+      Height = 23
+      Top = 158
+      Width = 70
+      TabOrder = 1
+      OnEditingDone = PropEditingDone
+    end
+    object lblBottom: TLabel
+      Left = 176
+      Height = 15
+      Top = 162
+      Width = 43
+      Caption = '&Bottom:'
+      FocusControl = edBottom
+    end
+    object edBottom: TEdit
+      Left = 222
+      Height = 23
+      Top = 158
+      Width = 60
+      TabOrder = 2
+      OnEditingDone = PropEditingDone
+    end
+    object chCentre: TCheckBox
+      Left = 8
+      Height = 19
+      Top = 190
+      Width = 95
+      Caption = 'C&entre the text'
+      TabOrder = 3
+      OnChange = PropEditingDone
+    end
+    object lblShares: TLabel
+      Left = 8
+      Height = 15
+      Top = 220
+      Width = 51
+      Caption = '&Columns:'
+      FocusControl = edShares
+    end
+    object edShares: TEdit
+      Left = 96
+      Height = 23
+      Top = 216
+      Width = 186
+      TabOrder = 4
+      OnEditingDone = PropEditingDone
+    end
+    object btnFont: TButton
+      Left = 8
+      Height = 26
+      Hint = 'Choose a font for this text; without one the sheet text font is used'
+      Top = 246
+      Width = 130
+      Caption = '&Font...'
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 5
+      OnClick = FontClick
+    end
+    object btnFontDefault: TButton
+      Left = 146
+      Height = 26
+      Top = 246
+      Width = 136
+      Caption = 'Default fo&nt'
+      TabOrder = 6
+      OnClick = FontDefaultClick
+    end
+    object lblFont: TLabel
+      Left = 8
+      Height = 15
+      Top = 278
+      Width = 274
+      AutoSize = False
+    end
+    object btnPicture: TButton
+      Left = 8
+      Height = 26
+      Hint = 'Choose the picture of this item'
+      Top = 304
+      Width = 130
+      Caption = '&Picture...'
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 8
+      OnClick = PictureClick
+    end
+    object btnRotCW: TSpeedButton
+      Left = 150
+      Height = 26
+      Hint = 'Rotate this item 90 degrees clockwise about its top left corner (every click turns it again): its width and height change places, and what it holds turns with it'
+      Top = 186
+      Width = 32
+      Images = frmSharedControls.ilSpeedBtn
+      ImageIndex = 16
+      ImageWidth = 24
+      ShowHint = True
+      ParentShowHint = False
+      OnClick = RotateClick
+    end
+    object btnRotCCW: TSpeedButton
+      Left = 186
+      Height = 26
+      Hint = 'Rotate this item 90 degrees counter-clockwise about its top left corner (every click turns it again): its width and height change places, and what it holds turns with it'
+      Top = 186
+      Width = 32
+      Images = frmSharedControls.ilSpeedBtn
+      ImageIndex = 15
+      ImageWidth = 24
+      ShowHint = True
+      ParentShowHint = False
+      OnClick = RotateClick
+    end
+    object lblTurn: TLabel
+      Left = 8
+      Height = 15
+      Top = 330
+      Width = 274
+      AutoSize = False
+    end
+    object chZoom: TCheckBox
+      Left = 8
+      Height = 19
+      Top = 350
+      Width = 120
+      Caption = '&Zoom to the layout'
+      Checked = True
+      State = cbChecked
+      TabOrder = 12
+      OnChange = ZoomChange
+    end
+    object lblHelp: TLabel
+      Left = 8
+      Height = 170
+      Top = 380
+      Width = 274
+      AutoSize = False
+      Caption = 'Drag an item to move it (its sides snap to other items; hold Alt to stop that), drag its handles to size it. Mouse wheel: zoom; middle button: back to 100% and centred; right button drag: pan. Drag items in the tree to put them in another group. Sizes are in page units (5 to the millimetre).'
+      WordWrap = True
+    end
+  end
+  object splRight: TSplitter[5]
+    Left = 805
+    Height = 546
+    Top = 36
+    Width = 5
+    Align = alRight
+    ResizeAnchor = akRight
+  end
+  object pbPage: TPaintBox[6]
+    Left = 255
+    Height = 546
+    Top = 36
+    Width = 550
+    Align = alClient
+    OnMouseDown = PageMouseDown
+    OnMouseMove = PageMouseMove
+    OnMouseUp = PageMouseUp
+    OnMouseWheel = PageMouseWheel
+    OnPaint = PagePaint
+  end
+end

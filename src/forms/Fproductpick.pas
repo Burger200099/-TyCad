@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 { The Choose Product window: the products the parts library offers for a placed generic part, each with how well it fits the part's requirements (Fits, Fits (oversized),
-  Does not fit with the counts). A product is chosen by selecting its row and pressing OK or by double clicking it. The controls are in Fproductpick.lfm (a TfrmBase with OK and Cancel); only the rows are made in code.
+  Does not fit with the counts). A product is chosen by selecting its row and pressing OK or by double clicking it. The controls are in Fproductpick.lfm (a TfrmDialogBase with OK and Cancel); only the rows are made in code.
 
   Licence: LGPL 2.1 or later, as the rest of this port. }
 unit Fproductpick;
@@ -10,13 +10,13 @@ unit Fproductpick;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Fbase, UPartsDb;
+  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, FDlgBase, UPartsDb;
 
 type
 
   { TfrmProductPick }
 
-  TfrmProductPick = class(TfrmBase)
+  TfrmProductPick = class(TfrmDialogBase)
     lbProductsFor: TLabel;
     lvProducts: TListView;
     procedure ListDblClick(Sender: TObject);

@@ -2,9 +2,9 @@ object frLibraryPanel: TfrLibraryPanel
   Left = 0
   Height = 645
   Top = 0
-  Width = 625
+  Width = 472
   ClientHeight = 645
-  ClientWidth = 625
+  ClientWidth = 472
   LCLVersion = '4.8.0.0'
   ParentFont = False
   TabOrder = 0
@@ -15,7 +15,7 @@ object frLibraryPanel: TfrLibraryPanel
     Height = 645
     Hint = 'Symbol libraries and parts libraries'
     Top = 0
-    Width = 625
+    Width = 472
     ActivePage = tsParts
     Align = alClient
     TabIndex = 1
@@ -23,13 +23,13 @@ object frLibraryPanel: TfrLibraryPanel
     object tsSymbols: TTabSheet
       Caption = 'Symbols'
       ClientHeight = 617
-      ClientWidth = 617
+      ClientWidth = 464
       object edFilter: TEdit
         Left = 0
         Height = 23
         Hint = 'Type part of a symbol name to list only the matching symbols'
         Top = 15
-        Width = 617
+        Width = 464
         Align = alTop
         TabOrder = 0
         TextHint = 'Filter by name or description'
@@ -39,7 +39,7 @@ object frLibraryPanel: TfrLibraryPanel
         Left = 0
         Height = 15
         Top = 0
-        Width = 617
+        Width = 464
         Align = alTop
         Caption = 'Symbol Library: (none open)'
         Font.Style = [fsBold]
@@ -50,7 +50,7 @@ object frLibraryPanel: TfrLibraryPanel
         Height = 438
         Hint = 'The libraries and their symbols'
         Top = 38
-        Width = 617
+        Width = 464
         Align = alClient
         HideSelection = False
         PopupMenu = pmLibView
@@ -66,7 +66,7 @@ object frLibraryPanel: TfrLibraryPanel
         Height = 136
         Hint = 'The chosen symbol (double click to place it)'
         Top = 481
-        Width = 617
+        Width = 464
         Align = alBottom
         OnDblClick = ListDblClick
         OnPaint = PreviewPaint
@@ -77,7 +77,7 @@ object frLibraryPanel: TfrLibraryPanel
         Height = 5
         Hint = 'Drag to change the size of the preview'
         Top = 476
-        Width = 617
+        Width = 464
         Align = alBottom
         ResizeAnchor = akBottom
       end
@@ -85,12 +85,12 @@ object frLibraryPanel: TfrLibraryPanel
     object tsParts: TTabSheet
       Caption = 'Parts'
       ClientHeight = 617
-      ClientWidth = 617
+      ClientWidth = 464
       object lbPartsCaption: TLabel
         Left = 0
         Height = 15
         Top = 0
-        Width = 617
+        Width = 464
         Align = alTop
         Caption = 'Parts Library: (none open)'
         Font.Style = [fsBold]
@@ -101,18 +101,111 @@ object frLibraryPanel: TfrLibraryPanel
         Height = 25
         Hint = 'Open a parts library (a TCParts file)'
         Top = 15
-        Width = 617
+        Width = 464
         Align = alTop
         Caption = 'Open parts library...'
         TabOrder = 0
         OnClick = PartsOpenClick
       end
+      object pnlPartsLibs: TPanel
+        Left = 0
+        Height = 28
+        Top = 40
+        Width = 464
+        Align = alTop
+        BevelOuter = bvNone
+        ClientHeight = 28
+        ClientWidth = 464
+        TabOrder = 4
+        object btnPartsClose: TButton
+          Left = 412
+          Height = 28
+          Hint = 'Close the parts library the list shows'
+          Top = 0
+          Width = 52
+          Align = alRight
+          Caption = 'Close'
+          ParentShowHint = False
+          ShowHint = True
+          TabOrder = 0
+          Visible = False
+          OnClick = PartsCloseClick
+        end
+        object btnPartsRecent: TButton
+          Left = 340
+          Height = 28
+          Hint = 'Open one of the parts libraries opened lately'
+          Top = 0
+          Width = 72
+          Align = alRight
+          Caption = 'Recent...'
+          ParentShowHint = False
+          ShowHint = True
+          TabOrder = 1
+          OnClick = PartsRecentClick
+        end
+        object cbPartsLib: TComboBox
+          Left = 0
+          Height = 28
+          Hint = 'The open parts libraries: choose the one the list shows'
+          Top = 0
+          Width = 340
+          Align = alClient
+          AutoDropDown = True
+          AutoSelect = False
+          Font.Height = -15
+          ItemHeight = 20
+          ParentFont = False
+          ParentShowHint = False
+          ShowHint = True
+          Style = csDropDownList
+          TabOrder = 2
+          OnChange = PartsLibChange
+        end
+      end
+      object pnlPartsFilter: TPanel
+        Left = 0
+        Height = 28
+        Top = 68
+        Width = 464
+        Align = alTop
+        BevelOuter = bvNone
+        ClientHeight = 28
+        ClientWidth = 464
+        TabOrder = 2
+        object edPartsFilter: TEdit
+          Left = 0
+          Height = 23
+          Hint = 'Shows only the parts that have every word typed here in their name, class or description, or whose products have it in the maker, model number or series, or that have it as a tag'
+          Top = 2
+          Width = 297
+          Anchors = [akTop, akLeft, akRight]
+          ParentShowHint = False
+          ShowHint = True
+          TabOrder = 0
+          TextHint = 'Search: name, class, description, maker, model number, tag'
+          OnChange = PartsFilterChange
+        end
+        object cbPartsGroup: TCheckBox
+          Left = 365
+          Height = 19
+          Hint = 'List the parts under a heading for each class'
+          Top = 4
+          Width = 95
+          Anchors = [akTop, akRight]
+          Caption = 'Group by class'
+          ParentShowHint = False
+          ShowHint = True
+          TabOrder = 1
+          OnClick = PartsGroupClick
+        end
+      end
       object lvParts: TListView
         Left = 0
-        Height = 436
+        Height = 380
         Hint = 'The parts of the open parts library (generic parts: the manufacturer is chosen later, in the details)'
-        Top = 40
-        Width = 617
+        Top = 96
+        Width = 464
         Align = alClient
         Columns = <        
           item
@@ -123,13 +216,19 @@ object frLibraryPanel: TfrLibraryPanel
             Caption = 'Class'
             Width = 140
           end>
+        Font.Height = -15
         HideSelection = False
+        ParentFont = False
         ReadOnly = True
         RowSelect = True
         SmallImages = ilParts
         TabOrder = 1
         ViewStyle = vsReport
+        OnColumnClick = PartsColumnClick
+        OnCustomDrawItem = PartsCustomDrawItem
         OnDblClick = PartsDblClick
+        OnMouseMove = PartsMouseMove
+        OnMouseWheel = PartsMouseWheel
         OnSelectItem = PartsSelectItem
       end
       object pbPartPreview: TPaintBox
@@ -137,7 +236,7 @@ object frLibraryPanel: TfrLibraryPanel
         Height = 136
         Hint = 'The chosen symbol (double click to place it)'
         Top = 481
-        Width = 617
+        Width = 464
         Align = alBottom
         OnDblClick = ListDblClick
         OnPaint = PreviewPaint
@@ -148,7 +247,7 @@ object frLibraryPanel: TfrLibraryPanel
         Height = 5
         Hint = 'Drag to change the size of the preview'
         Top = 476
-        Width = 617
+        Width = 464
         Align = alBottom
         ResizeAnchor = akBottom
       end
@@ -246,6 +345,7 @@ object frLibraryPanel: TfrLibraryPanel
   object dlgPartsOpen: TOpenDialog
     Title = 'Open a parts library'
     Filter = 'Parts libraries (*.TCParts)|*.TCParts|All files|*.*'
+    Options = [ofPathMustExist, ofFileMustExist, ofEnableSizing, ofViewDetail]
     Left = 160
     Top = 64
   end

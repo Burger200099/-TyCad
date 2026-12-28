@@ -7,13 +7,13 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, StdCtrls,
-  ComCtrls, Fbase, consts, osver, Types, UTextMetrics;
+  ComCtrls, FDlgBase, consts, osver, Types, UTextMetrics;
 
 type
 
   { TfrmAbout }
 
-  TfrmAbout = class(TfrmBase)
+  TfrmAbout = class(TfrmDialogBase)
     imgAppIcon: TImage;
     Image2: TImage;
     Label1: TLabel;
@@ -80,7 +80,7 @@ var
 begin
   lbCopyright.Caption := lCopyright;
   lbAppName.Caption := lAppName + ' ' + lTarget;
-  lbVer.Caption := GetVerEx(lVerMajor, lVerMinor, lVerRev);
+  lbVer.Caption := GetVerEx(lVerMajor, lVerMinor, lVerRev) + '  Build ' + inttostr(GetBuild);
   lbOS.Caption := GetOsVer;
 
   LargeIcon := TIcon.Create;

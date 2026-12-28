@@ -17,7 +17,7 @@ unit ULinks;
 interface
 
 uses
-  Classes, SysUtils, Math, UDPoint, UDrawTypes, UDrawingObjects, USymbols, UDesign;
+  Classes, SysUtils, Math, UDPoint, UDrawTypes, UDrawingObjects, USymbols, UDesign, UTableLinks, UTermStrip;
 
 { Recompute every linked text in the design (and its layout) }
 procedure UpdateLinks(Design: TDesignFile);
@@ -486,6 +486,10 @@ begin
         X.CachedText := TextFor(Design, i, X);
         X.UpdateLayout;
       end;
+  for i := 0 to Design.SheetCount - 1 do
+    ResolveTableLinks(Design.Sheets[i]);         // (the cells of a table that show the text of other objects)
+  for i := 0 to Design.SheetCount - 1 do
+    SyncTermStrips(Design.Sheets[i].Drawing);    // (J67: terminal blocks back on their rails)
 end;
 
 end.

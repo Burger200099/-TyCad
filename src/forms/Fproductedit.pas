@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+{ DEPRECATED (J58): the parts library editor edits a product on the Properties tab of its Products page; this dialog is kept only for the script's
+  `pe prod dlg` / `dupdlg` checks and may be removed. }
 { The Product dialog of the parts library editor: manufacturer, model number, series, class, status and description of one catalog product. Used to add a product
   and to change one. The rules (manufacturer + model number unique, class not abstract) are the library's.
 
@@ -10,13 +12,13 @@ unit Fproductedit;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Fbase, UPartsDb;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, FDlgBase, UPartsDb;
 
 type
 
   { TfrmProductEdit }
 
-  TfrmProductEdit = class(TfrmBase)
+  TfrmProductEdit = class(TfrmDialogBase)
     cbClass: TComboBox;
     cbStatus: TComboBox;
     edDescription: TEdit;
@@ -35,6 +37,8 @@ type
   public
     { fills the dialog: AProductID 0 starts a new product of class ADefaultClass (0 = none chosen); otherwise the product is shown }
     procedure Setup(ALib: TPartsLibrary; AProductID, ADefaultClass: Int64);
+    { Duplicate Product: filled in from a product as Product Properties is, but titled Duplicate Product, the model number box first (OK adds a product) }
+    procedure SetupCopy(ALib: TPartsLibrary; AProductID: Int64);
     property ClassID: Int64 read GetClassID;
   end;
 
@@ -114,6 +118,18 @@ begin
       cbClass.ItemIndex := i;
   if (cbClass.ItemIndex < 0) and (cbClass.Items.Count > 0) then
     cbClass.ItemIndex := 0;
+end;
+
+{ ===========================================================================
+  TfrmProductEdit.SetupCopy  (procedure)
+  Parameters:
+    ALib: TPartsLibrary - the library; AProductID: Int64 - the product copied
+  =========================================================================== }
+procedure TfrmProductEdit.SetupCopy(ALib: TPartsLibrary; AProductID: Int64);
+begin
+  Setup(ALib, AProductID, 0);
+  Caption := rsDuplicateProduct;
+  ActiveControl := edMPN;
 end;
 
 function TfrmProductEdit.GetClassID: Int64;

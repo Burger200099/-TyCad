@@ -260,6 +260,7 @@ begin
     Painter := TSchematicPainter.Create(ACanvas, T);
     try
       Painter.Printing := True;
+      Painter.SkipStencils := True;
       Painter.AllBlack := BW;
       if (Selected <> nil) and (Selected.Count > 0) then
         Painter.PaintObjects(Sheet, Selected)

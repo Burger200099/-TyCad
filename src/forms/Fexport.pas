@@ -12,13 +12,13 @@ unit Fexport;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Fbase, UExport, USettings, consts;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, FDlgBase, UExport, UAppSettings, consts;
 
 type
 
   { TfrmExportImage }
 
-  TfrmExportImage = class(TfrmBase)
+  TfrmExportImage = class(TfrmDialogBase)
     btnBrowse: TButton;
     cbRotate: TCheckBox;
     cbType: TComboBox;
@@ -116,9 +116,9 @@ end;
   =========================================================================== }
 procedure TfrmExportImage.LoadFromSettings(const ADesignFile: String; HasSelection: Boolean);
 begin
-  cbType.ItemIndex := ProgramSettings.ExportType;
-  edScale.Text := IntToStr(ProgramSettings.ExportScale);
-  cbRotate.Checked := ProgramSettings.ExportRotate;
+  cbType.ItemIndex := AppSettings.ExportType;
+  edScale.Text := IntToStr(AppSettings.ExportScale);
+  cbRotate.Checked := AppSettings.ExportRotate;
   edFile.Text := ExportDefaultFileName(ADesignFile, cbType.ItemIndex);
   if HasSelection then
     lblWhat.Caption := rsTheSelectedObjectsAreSaved
@@ -136,10 +136,10 @@ end;
   =========================================================================== }
 procedure TfrmExportImage.KeepInSettings;
 begin
-  ProgramSettings.ExportType := cbType.ItemIndex;
+  AppSettings.ExportType := cbType.ItemIndex;
   if (Scale >= EXPORT_MIN_SCALE) and (Scale <= EXPORT_MAX_SCALE) then
-    ProgramSettings.ExportScale := Scale;
-  ProgramSettings.ExportRotate := cbRotate.Checked;
+    AppSettings.ExportScale := Scale;
+  AppSettings.ExportRotate := cbRotate.Checked;
 end;
 
 { ===========================================================================

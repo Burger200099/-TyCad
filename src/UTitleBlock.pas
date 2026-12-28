@@ -26,8 +26,12 @@ const
   TB_ROWS = 6;               // heading and five revisions
   TB_NOTES_HEIGHT = 36;      // the height of the notes and reference cell: two block lines, the same as the Title cell
   TB_COLUMN_SHARE: array[0..3] of Integer = (50, 100, 330, 80);    // REV, DATE, DESCRIPTION, BY
+  TB_FULL_SHARE: array[0..3] of Integer = (64, 96, 160, 80);       // the same in the full page styles, whose table is narrower (about 400 to 430 wide): REV and DATE are not cut short
 
 type
+  { how much of the details block a sheet shows: the standard block only (TinyCAD's), the block with the revision table and the notes cell round it, or a block over the whole bottom or right side of the page }
+  TBlockStyle = (bsLimited, bsExtended, bsFullBottom, bsFullSide, bsCustom);
+
   TExtendedLayout = record
     { the standard block (what CDetails::DisplayBox draws) }
     BlockLeft, BlockTop, BlockRight, BlockBottom: Double;
@@ -37,11 +41,22 @@ type
     RowHeight: Double;
     { the notes and reference cell }
     NotesLeft, NotesTop, NotesRight, NotesBottom, NotesMid: Double;
+    { every style: the NOTES cell and the REFERENCE cell on their own (for the extended style they are the two halves of the cell above) }
+    NoteL, NoteT, NoteR, NoteB: Double;
+    RefL, RefT, RefR, RefB: Double;
+    { the whole of what is added to the standard block: its top and its left edge (what the drawing area has to keep clear) }
+    StripTop, StripLeft: Double;
   end;
   TStringArray = array of String;
 
 { the layout for a page of that size (design units), with or without the rulers }
 function ExtendedLayout(PageWidth, PageHeight: Integer; HasRulers: Boolean): TExtendedLayout;
+{ the layout of a style other than the limited one:
+    bsExtended    as ExtendedLayout
+    bsFullBottom  a block over the whole bottom of the page: [ NOTES | REFERENCE | revision table | standard block ], all as high as the standard block (9 lines)
+    bsFullSide    the bottom style turned 90 degrees counter-clockwise: a block down the right side of the page, the standard block at its top, then the revision table, REFERENCE and NOTES, the text reading upwards
+                  (made by UBlockLayout from the bottom style of a page turned on its side) }
+function BlockLayout(Style: TBlockStyle; PageWidth, PageHeight: Integer; HasRulers: Boolean): TExtendedLayout;
 { Text cut into lines no wider than MaxWidth (by the metrics of that font), at most MaxLines of them: lines break at the LF line ends and between words, a word that is
   wider than a line is broken, and if there is more than fits the last line ends with "...". Blank lines are kept. }
 function WrapToWidth(const Text: String; MaxWidth: Double; Opts: TDocOptionsBase; FontNumber, MaxLines: Integer): TStringArray;
@@ -106,6 +121,71 @@ begin
   Result.NotesBottom := Result.BlockTop;
   Result.NotesTop := Result.BlockTop - TB_NOTES_HEIGHT;
   Result.NotesMid := (Result.NotesLeft + Result.NotesRight) / 2;
+  Result.NoteL := Result.NotesLeft; Result.NoteT := Result.NotesTop; Result.NoteR := Result.NotesMid; Result.NoteB := Result.NotesBottom;
+  Result.RefL := Result.NotesMid; Result.RefT := Result.NotesTop; Result.RefR := Result.NotesRight; Result.RefB := Result.NotesBottom;
+  Result.StripTop := Result.NotesTop;
+  Result.StripLeft := Result.ColX[0];
+end;
+
+{ ===========================================================================
+  BlockLayout  (function)
+  Parameters:
+    Style: TBlockStyle - which block
+    PageWidth, PageHeight: Integer - the page
+    HasRulers: Boolean - flag
+  Returns:
+    TExtendedLayout
+  Notes:
+    See the declaration. The revision table keeps its six rows and the column shares of the extended style; in the full styles it is a line and a half per row (the
+    height of the standard block), so it is 162 units high. At the bottom the table is 560 wide or two fifths of the room if that is less (never under 100); NOTES and
+    REFERENCE share what is left. At the side the strip is the standard block's width and runs from the top edge of the page (inside the rulers) to the block.
+  =========================================================================== }
+function BlockLayout(Style: TBlockStyle; PageWidth, PageHeight: Integer; HasRulers: Boolean): TExtendedLayout;
+var
+  Edge, Avail, W, Share, X, Mid, TableTop: Double;
+  i, Total: Integer;
+  procedure Table(AX, AW, ATop: Double);
+  var
+    k: Integer;
+  begin
+    Result.ColX[0] := AX;
+    Share := 0;
+    for k := 0 to 3 do
+    begin
+      Share := Share + TB_FULL_SHARE[k];
+      Result.ColX[k + 1] := AX + AW * Share / Total;
+    end;
+    Result.ColX[4] := AX + AW;
+    Result.RowHeight := (Result.BlockBottom - Result.BlockTop) / TB_ROWS;
+    for k := 0 to TB_ROWS do
+      Result.RowY[k] := ATop + Result.RowHeight * k;
+  end;
+begin
+  Result := ExtendedLayout(PageWidth, PageHeight, HasRulers);
+  if Style in [bsLimited, bsExtended, bsCustom, bsFullSide] then      // (the side style is the bottom one turned: UBlockLayout)
+    Exit;
+  Total := 0;
+  for i := 0 to 3 do Total := Total + TB_FULL_SHARE[i];
+  Edge := 2;
+  if HasRulers then
+    Edge := TB_RULER_HEIGHT + 2;
+  if Style = bsFullBottom then
+  begin
+    Avail := Result.BlockLeft - Edge;
+    W := Avail * 2 / 5;
+    if W > TB_TABLE_WIDTH then W := TB_TABLE_WIDTH;
+    if W < TB_TABLE_MIN then W := TB_TABLE_MIN;
+    X := Result.BlockLeft - W;
+    Table(X, W, Result.BlockTop);
+    Mid := (Edge + X) / 2;
+    Result.NoteL := Edge; Result.NoteR := Mid; Result.NoteT := Result.BlockTop; Result.NoteB := Result.BlockBottom;
+    Result.RefL := Mid; Result.RefR := X; Result.RefT := Result.BlockTop; Result.RefB := Result.BlockBottom;
+    Result.StripTop := Result.BlockTop;
+    Result.StripLeft := Edge;
+  end;
+  { the fields of the extended style that the full styles have no use for are given the cells' outer edge }
+  Result.NotesLeft := Result.NoteL; Result.NotesTop := Result.NoteT; Result.NotesRight := Result.RefR; Result.NotesBottom := Result.RefB;
+  Result.NotesMid := Result.NoteR;
 end;
 
 { ===========================================================================

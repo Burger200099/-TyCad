@@ -15,6 +15,7 @@ inherited frmPartWizard: TfrmPartWizard
     Width = 700
     ClientWidth = 696
     inherited btnOK: TButton
+      Default = True
       Left = 440
       Caption = 'Add Part'
     end

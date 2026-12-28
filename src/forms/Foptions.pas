@@ -16,7 +16,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
-  ComCtrls, Buttons, Fbase, UOptions, consts, UDrawTypes, UResources,
+  ComCtrls, Buttons, FDlgBase, UOptions, consts, UDrawTypes, UResources,
   CFontNameCombo;
 
 type
@@ -25,7 +25,7 @@ type
 
   { TfrmOptions }
 
-  TfrmOptions = class(TfrmBase)
+  TfrmOptions = class(TfrmDialogBase)
     btnBackground: TButton;
     btnBuses: TButton;
     btnJunctions: TButton;
@@ -69,6 +69,13 @@ type
     tbSheets: TToggleBox;
     tsSheets: TTabSheet;
     gbSymbolFonts: TGroupBox;
+    gbTextFont: TGroupBox;
+    cbTextFont: TFontNameCombo;
+    cbTextSize: TComboBox;
+    lblTextSample: TLabel;
+    lblTextSize: TLabel;
+    sbTextBold: TSpeedButton;
+    sbTextItalic: TSpeedButton;
     Label1: TLabel;
     Label2: TLabel;
     Label3: TLabel;
@@ -125,23 +132,27 @@ type
     procedure SheetBorderClick(Sender: TObject);
     procedure SheetRulerClick(Sender: TObject);
     procedure SymbolFontChange(Sender: TObject);
+    procedure TextFontChange(Sender: TObject);
     procedure UnitsClick(Sender: TObject);
     procedure OptionsActivate(Sender: TObject);
     procedure ApplyClicked(Sender: TObject);
   private
     FUnits: Integer;            // the units the grid spacing is shown in now
-    FRulerRaw, FRulerShown: Integer;   // ProgramSettings.RulerUnits as loaded (-1 = follows the sheet) and the units that showed (what the radio buttons were set to)
+    FRulerRaw, FRulerShown: Integer;   // AppSettings.RulerUnits as loaded (-1 = follows the sheet) and the units that showed (what the radio buttons were set to)
     FBusy: Boolean;             // the dialog is changing its own controls
     FShownMm: Double;           // the spacing, exactly, that the grid box was last filled with by the dialog itself ...
     FShownText: String;         // ... and the text it was shown as (the box is read back exactly while it still says that)
     FColors: array[UC_WIRE..UC_NOTETEXT_TEXT] of Cardinal;
     FSwatch: array[UC_WIRE..UC_NOTETEXT_TEXT] of TPanel;
-    FDefaultColorsTab: boolean;
     procedure ShowGridMm(Mm: Double);
     procedure FillPresets;
     procedure ShowPresetFor(Mm: Double);
     procedure ShowSymbolSample;
+    procedure ShowTextSample;
     function RowLetter(N: Integer): String;
+  protected
+    { the colour squares keep the colours they show when the form is themed (each time it is shown: TfrmBase.DoShow) }
+    function ThemeControl(AControl: TControl; ATheme: TLDTheme): Boolean; override;
   public
     OnApplyRequest: TNotifyEvent;     // the Apply button: apply the dialog's values now
     procedure LoadFromData(const D: TOptionsData);
@@ -159,7 +170,9 @@ type
     procedure ChooseColor(Id: Integer);
     { all the colors back to the standard ones }
     procedure ResetToStandard;
-    property DefaultColorsTab: boolean read FDefaultColorsTab write FDefaultColorsTab;
+    procedure ShowColorsPage;
+    { the colour the square of a colour id shows now (-1 when the id has no square): for the self-test script }
+    function SwatchColor(Id: Integer): Integer;
   end;
 
 var
@@ -167,7 +180,7 @@ var
 
 implementation
 
-uses UStrings, FSharedCtls;
+uses UStrings, FSharedCtls, UAppSettings;
 
 {$R *.lfm}
 
@@ -189,27 +202,55 @@ var
 begin
   rgUnits.Items[0] := rsMillimetres;      // (the radio group's items are not translated with the form's captions)
   rgUnits.Items[1] := rsInches;
-//  OnActivate := @OptionsActivate;
-//  btnApply.OnClick := @ApplyClicked;
-  if FDefaultColorsTab then
-    begin
-      pcOptions.ActivePage := tsColors;
-      tbColors.Checked := true;
-    end
-  else
-    begin
-      pcOptions.ActivePage := tsGrid;
-      tbGrid.Checked := true;
-    end;
+  SelectTab(tbGrid);
   FUnits := UNITS_MM;
   // color stuff
   for i := 0 to ComponentCount - 1 do
   begin
     C := Components[i];
     if (C is TPanel) and (C <> pnlColors) and (C.Tag >= Low(FSwatch)) and (C.Tag <= High(FSwatch)) then
+    begin
       FSwatch[C.Tag] := TPanel(C);
+      TPanel(C).ParentBackground := False;      { (a panel that takes its parent's background, as a themed Windows panel does, never shows its Color) }
+    end;
   end;
 
+end;
+
+{ ===========================================================================
+  TfrmOptions.ThemeControl  (function)
+  Parameters:
+    AControl: TControl - a control of the form being themed
+    ATheme: TLDTheme - the theme
+  Returns:
+    Boolean - True for a colour square (it is left as it is, showing its colour), else what TfrmBase says
+  Notes:
+    The form is themed each time it is shown (TfrmBase.DoShow), after LoadColors has filled the squares: without this the theme gave every panel,
+    the squares too, the system colour (light) or the content colour (dark), and the squares showed no colour.
+  =========================================================================== }
+function TfrmOptions.ThemeControl(AControl: TControl; ATheme: TLDTheme): Boolean;
+begin
+  Result := inherited ThemeControl(AControl, ATheme);
+  if (AControl is TPanel) and (AControl <> pnlColors) and (AControl.Tag >= Low(FSwatch)) and (AControl.Tag <= High(FSwatch))
+     and (FSwatch[AControl.Tag] = AControl) then
+  begin
+    AControl.Color := TColor(FColors[AControl.Tag] and $FFFFFF);
+    Result := True;
+  end;
+end;
+
+{ ===========================================================================
+  TfrmOptions.SwatchColor  (function)
+  Parameters:
+    Id: Integer - the colour's id
+  Returns:
+    Integer - the colour (RGB) its square shows, -1 for an id with no square
+  =========================================================================== }
+function TfrmOptions.SwatchColor(Id: Integer): Integer;
+begin
+  Result := -1;
+  if (Id >= Low(FSwatch)) and (Id <= High(FSwatch)) and (FSwatch[Id] <> nil) then
+    Result := ColorToRGB(FSwatch[Id].Color);
 end;
 
 { ===========================================================================
@@ -322,6 +363,10 @@ begin
     sbBold.Down := D.SymbolFontBold;
 //    cbSymbolBold.Checked := D.SymbolFontBold;
     sbItalic.Down := D.SymbolFontItalic;
+    cbTextFont.FontName := D.TextFontName;
+    cbTextSize.Text := IntToStr(D.TextFontPoints);
+    sbTextBold.Down := D.TextFontBold;
+    sbTextItalic.Down := D.TextFontItalic;
 //    cbSymbolItalic.Checked := D.SymbolFontItalic;
     cbSheetDetailsBorder.Checked := D.SheetBorder;
     FRulerRaw := D.RulerUnits;
@@ -343,6 +388,7 @@ begin
   end;
   ShowPresetFor(D.GridMm);
   ShowSymbolSample;
+  ShowTextSample;
 end;
 
 { ===========================================================================
@@ -406,6 +452,10 @@ begin
   D.SymbolFontPoints := StrToIntDef(Trim(cbSymbolSize.Text), 0);
   D.SymbolFontBold := sbBold.Down; //cbSymbolBold.Checked;
   D.SymbolFontItalic := sbItalic.Down;  //cbSymbolItalic.Checked;
+  D.TextFontName := Trim(cbTextFont.FontName);
+  D.TextFontPoints := StrToIntDef(Trim(cbTextSize.Text), 0);
+  D.TextFontBold := sbTextBold.Down;
+  D.TextFontItalic := sbTextItalic.Down;
   D.SheetBorder := cbSheetDetailsBorder.Checked;
   { the rulers keep following the sheet unless the choice was changed here }
   N := Ord(rbRulerIN.Checked);
@@ -694,6 +744,17 @@ begin
 end;
 
 { ===========================================================================
+  TfrmOptions.ShowColorsPage  (procedure)
+  Parameters:  none
+  Notes:
+    Select the Colors page and synchronize the navigation buttons using the same path as a user click.
+  =========================================================================== }
+procedure TfrmOptions.ShowColorsPage;
+begin
+  SelectTab(tbColors);
+end;
+
+{ ===========================================================================
   TfrmOptions.SelectTab  (procedure)
   Parameters:
     Sender: TObject - the component that raised the event
@@ -776,9 +837,9 @@ end;
 
 { ===========================================================================
   TfrmOptions.ShowSymbolSample  (procedure)
+  Parameters:  none
   Notes:
-    Shows a reference in the font now chosen (face, size in points, bold, italic) under the font boxes, so the choice can be seen before it is applied. A size that is not a number
-    is left out (the sample keeps the last size; ReadData says what is wrong).
+    Update the symbol font preview from the selected typeface, valid point size and style options.
   =========================================================================== }
 procedure TfrmOptions.ShowSymbolSample;
 var
@@ -796,6 +857,44 @@ begin
   if sbItalic.Down then
     Include(St, fsItalic);
   lblSymbolSample.Font.Style := St;
+end;
+
+{ ===========================================================================
+  TfrmOptions.ShowTextSample  (procedure)
+  Parameters:  none
+  Notes:
+    As ShowSymbolSample, for the default text font: a line of text in the face, size, bold and
+    italic now chosen.
+  =========================================================================== }
+procedure TfrmOptions.ShowTextSample;
+var
+  P: Integer;
+  St: TFontStyles;
+begin
+  if cbTextFont.FontName <> '' then
+    lblTextSample.Font.Name := cbTextFont.FontName;
+  P := StrToIntDef(Trim(cbTextSize.Text), 0);
+  if (P >= SYMBOL_FONT_MIN_POINTS) and (P <= SYMBOL_FONT_MAX_POINTS) then
+    lblTextSample.Font.Size := P;
+  St := [];
+  if sbTextBold.Down then
+    Include(St, fsBold);
+  if sbTextItalic.Down then
+    Include(St, fsItalic);
+  lblTextSample.Font.Style := St;
+end;
+
+{ ===========================================================================
+  TfrmOptions.TextFontChange  (procedure)
+  Parameters:
+    Sender: TObject - the font, size, bold or italic control of the default text font
+  Notes:
+    Any of them changed: the sample follows.
+  =========================================================================== }
+procedure TfrmOptions.TextFontChange(Sender: TObject);
+begin
+  if not FBusy then
+    ShowTextSample;
 end;
 
 { ===========================================================================

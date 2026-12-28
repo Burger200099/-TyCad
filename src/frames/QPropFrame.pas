@@ -8,7 +8,7 @@
     - give each editor a Name that ends with the property it edits, the key of UProps with the dot taken out; case and underscores do not matter and
       anything may come before it:  spLineWidth (line.width), cbtnLineColor (line.color), cbLineStyle (line.style), edText (text), ckFontBold (font.bold),
       spFontHeight (font.height), cbPinDir (pin.dir) ... The whole list is UProps.PropKeys.
-    - the editor class has to fit the property: whole number (pkInt) TSpinEdit (or a TComboBox holding the number as text, like a font size), fractional
+    - the editor class has to fit the property: whole number (pkInt) TSpinEdit (or a TTrackBar slider, or a TComboBox holding the number as text, like a font size), fractional
       (pkFloat) TFloatSpinEdit, color TColorButton, choice TComboBox, yes/no TCheckBox or a TSpeedButton that stays down, text TEdit (or a TComboBox, like a
       font name). Two more uses of a choice: a TCheckBox that is ticked when the choice is not the first one (a Fill box for Fill None/Solid/...; it may
       share the property with the combo box), and a TSpeedButton that steps through the choices when it is clicked (the direction button of a power symbol,
@@ -36,7 +36,7 @@ unit QPropFrame;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Spin, Dialogs, Buttons, UProps, UDrawTypes, UDrawingObjects, QPropBase;
+  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, Spin, ComCtrls, Dialogs, Buttons, UProps, UDrawTypes, UDrawingObjects, QPropBase;
 
 type
   TPropFrameClass = class of TFrame;
@@ -225,6 +225,8 @@ begin
   end
   else if Obj is TDrawNoteText then
     Result := 'note'
+  else if (Obj is TDrawMethod) and (PartOf(TDrawMethod(Obj)) <> nil) and (PropFrameFor('part') <> nil) then
+    Result := 'part'      { a placed generic part has its own frame, when one is registered }
   else
   begin
     Result := LowerCase(Obj.ClassName);
@@ -286,7 +288,7 @@ end;
 function IsEditorClass(AControl: TControl): Boolean;
 begin
   Result := (AControl is TCustomFloatSpinEdit) or (AControl is TColorButton) or (AControl is TCustomComboBox) or (AControl is TCustomCheckBox)
-    or (AControl is TCustomEdit) or (AControl is TCustomMemo) or (AControl is TSpeedButton);
+    or (AControl is TCustomEdit) or (AControl is TCustomMemo) or (AControl is TSpeedButton) or (AControl is TTrackBar);
 end;
 
 { ===========================================================================
@@ -342,8 +344,8 @@ begin
       Fits := (AControl.ClassType = TEdit) or (AControl is TCustomComboBox) or (AControl is TCustomMemo);
     end;
     pkInt: begin
-      Want := 'TSpinEdit or TComboBox';
-      Fits := (AControl is TSpinEdit) or (AControl is TCustomComboBox);
+      Want := 'TSpinEdit, TTrackBar or TComboBox';
+      Fits := (AControl is TSpinEdit) or (AControl is TTrackBar) or (AControl is TCustomComboBox);
     end;
     pkFloat: begin
       Want := 'TFloatSpinEdit';

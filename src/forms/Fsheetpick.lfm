@@ -1,0 +1,49 @@
+inherited frmSheetPick: TfrmSheetPick
+  Left = 600
+  Height = 360
+  Top = 260
+  Width = 400
+  BorderIcons = [biSystemMenu]
+  BorderStyle = bsDialog
+  Caption = 'Add Symbol Rung Text On Sheet'
+  ClientHeight = 360
+  ClientWidth = 400
+  Position = poOwnerFormCenter
+  inherited pnlButtons: TPanel
+    Top = 302
+    Width = 400
+    ClientWidth = 396
+    inherited btnOK: TButton
+      Left = 168
+      Default = True
+    end
+    inherited btnCancel: TButton
+      Left = 280
+      Cancel = True
+    end
+    inherited btnApply: TButton
+      Left = 56
+      Visible = False
+    end
+  end
+  object lblSheets: TLabel[1]
+    Left = 12
+    Height = 15
+    Top = 10
+    Width = 376
+    AutoSize = False
+    Caption = '&The rung text goes at 0,0 of the sheet:'
+    FocusControl = lbSheets
+    ParentColor = False
+  end
+  object lbSheets: TListBox[2]
+    Left = 12
+    Height = 260
+    Top = 30
+    Width = 376
+    Anchors = [akTop, akLeft, akRight, akBottom]
+    ItemHeight = 0
+    OnDblClick = lbSheetsDblClick
+    TabOrder = 1
+  end
+end

@@ -1,4 +1,4 @@
-object frmSharedControls: TfrmSharedControls
+inherited frmSharedControls: TfrmSharedControls
   Left = 350
   Height = 240
   Top = 250

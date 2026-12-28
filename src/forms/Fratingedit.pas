@@ -11,13 +11,13 @@ unit Fratingedit;
 interface
 
 uses
-  Classes, SysUtils, Types, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Fbase, UPartsDb;
+  Classes, SysUtils, Types, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, FDlgBase, UPartsDb;
 
 type
 
   { TfrmRatingEdit }
 
-  TfrmRatingEdit = class(TfrmBase)
+  TfrmRatingEdit = class(TfrmDialogBase)
     cbObject: TComboBox;
     cbQuantity: TComboBox;
     edCondition: TEdit;

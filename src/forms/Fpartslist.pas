@@ -13,13 +13,13 @@ unit Fpartslist;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, Fbase, UPartsList, USettings, consts;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, FDlgBase, UPartsList, UAppSettings, consts;
 
 type
 
   { TfrmPartsList }
 
-  TfrmPartsList = class(TfrmBase)
+  TfrmPartsList = class(TfrmDialogBase)
     btnBrowse: TButton;
     cbAllSheets: TCheckBox;
     cbAttrs: TCheckBox;
@@ -99,11 +99,11 @@ end;
   =========================================================================== }
 procedure TfrmPartsList.LoadFromSettings(const ADesignFile: String);
 begin
-  cbType.ItemIndex := ProgramSettings.BomType;
-  cbAllSheets.Checked := ProgramSettings.BomAllSheets;
-  cbAttrs.Checked := ProgramSettings.BomAllAttrs;
-  cbHier.Checked := ProgramSettings.BomHierarchical;
-  cbPrefix.Checked := ProgramSettings.BomPrefix;
+  cbType.ItemIndex := AppSettings.BomType;
+  cbAllSheets.Checked := AppSettings.BomAllSheets;
+  cbAttrs.Checked := AppSettings.BomAllAttrs;
+  cbHier.Checked := AppSettings.BomHierarchical;
+  cbPrefix.Checked := AppSettings.BomPrefix;
   edFile.Text := BomDefaultFileName(ADesignFile);
   TypeChange(nil);
 end;
@@ -117,11 +117,11 @@ end;
   =========================================================================== }
 procedure TfrmPartsList.KeepInSettings;
 begin
-  ProgramSettings.BomType := cbType.ItemIndex;
-  ProgramSettings.BomAllSheets := cbAllSheets.Checked;
-  ProgramSettings.BomAllAttrs := cbAttrs.Checked;
-  ProgramSettings.BomHierarchical := cbHier.Checked;
-  ProgramSettings.BomPrefix := cbPrefix.Checked;
+  AppSettings.BomType := cbType.ItemIndex;
+  AppSettings.BomAllSheets := cbAllSheets.Checked;
+  AppSettings.BomAllAttrs := cbAttrs.Checked;
+  AppSettings.BomHierarchical := cbHier.Checked;
+  AppSettings.BomPrefix := cbPrefix.Checked;
 end;
 
 { ===========================================================================

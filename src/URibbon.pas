@@ -199,34 +199,70 @@ begin
   C.Brush.Color := Colors.HeaderColor;
   C.FillRect(FBox.ClientRect);
   for I := 0 to FRibbon.PageCount - 1 do
-  begin
-    if not FRibbon.Pages[I].TabVisible then
-      Continue;
-    R := TabRect(I);
-    cText := FRibbon.Pages[I].Caption;
-    Selected := FRibbon.ActivePage = FRibbon.Pages[I];
-    C.Brush.Style := bsSolid;
-    if Selected then
     begin
-      R.Top := Scale(3);
-      C.Brush.Color := Colors.SelectedColor;
-      C.Font.Color := Colors.SelectedTextColor;
-    end
-    else
-    begin
-      if I = FHot then
-        C.Brush.Color := Colors.HoverColor
-      else
-        C.Brush.Color := Colors.HeaderColor;
-      C.Font.Color := Colors.TextColor;
+      if FRibbon.Pages[I].TabVisible then
+        begin
+          R := TabRect(I);
+          cText := FRibbon.Pages[I].Caption;
+          Selected := FRibbon.ActivePage = FRibbon.Pages[I];
+          C.Brush.Style := bsSolid;
+          if Selected then
+            begin
+              R.Top := Scale(3);
+{              case ord(FRibbon.Pages[i].Tag) of  // use the tag to specify these colors
+                1: begin
+                  if i = FHot then
+                    C.Brush.Color := Colors.SpecialColorHover1
+                  else
+                    C.Brush.Color := Colors.SpecialColor1;
+                  C.Font.Color := Colors.SpecialTextColor1;
+                end;
+                2: begin
+                  if i = FHot then
+                    C.Brush.Color := COlors.SpecialColorHover2
+                  else
+                    C.Brush.Color := Colors.SpecialColor2;
+                  C.Font.Color := Colors.SpecialTextColor2;
+                end;
+                3: begin
+                  if i = FHot then
+                    C.Brush.Color := Colors.SpecialColorHover3
+                  else
+                    C.Brush.Color := Colors.SpecialColor3;
+                  C.Font.Color := Colors.SpecialTextColor3;
+                end;
+                else}
+                case ord(FRibbon.Pages[i].Tag) of  // use the tag to specify these colors
+                  1: C.Font.Color := Colors.SpecialSelectedTextColor1;
+                  2: C.Font.Color := Colors.SpecialSelectedTextColor2;
+                  3: C.Font.Color := Colors.SpecialSelectedTextColor3;
+                  else
+                    C.Font.Color := Colors.SelectedTextColor;
+                  end;
+                C.Brush.Color := Colors.SelectedColor;
+            end
+          else
+            begin
+              if I = FHot then
+                C.Brush.Color := Colors.HoverColor
+              else
+                C.Brush.Color := Colors.HeaderColor;
+              case ord(FRibbon.Pages[i].Tag) of  // use the tag to specify these colors
+                1: C.Font.Color := Colors.SpecialTextColor1;
+                2: C.Font.Color := Colors.SpecialTextColor2;
+                3: C.Font.Color := Colors.SpecialTextColor3;
+                else
+                  C.Font.Color := Colors.TextColor;
+                end;
+            end;
+          C.FillRect(R);
+          TX := R.Left + (R.Right - R.Left - C.TextWidth(cText)) div 2;
+          TY := R.Top + (R.Bottom - R.Top - C.TextHeight(cText)) div 2;
+          C.Brush.Style := bsClear;
+          C.TextOut(TX, TY, cText);
+          C.Brush.Style := bsSolid;
+        end;
     end;
-    C.FillRect(R);
-    TX := R.Left + (R.Right - R.Left - C.TextWidth(cText)) div 2;
-    TY := R.Top + (R.Bottom - R.Top - C.TextHeight(cText)) div 2;
-    C.Brush.Style := bsClear;
-    C.TextOut(TX, TY, cText);
-    C.Brush.Style := bsSolid;
-  end;
   C.Brush.Style := bsSolid;
 end;
 

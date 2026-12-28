@@ -1,0 +1,82 @@
+inherited frmNetCheck: TfrmNetCheck
+  Left = 700
+  Height = 340
+  Top = 160
+  Width = 460
+  BorderIcons = [biSystemMenu]
+  Caption = 'Check Nets'
+  ClientHeight = 340
+  ClientWidth = 460
+  FormStyle = fsStayOnTop
+  object lblHeading: TLabel
+    Left = 0
+    Height = 25
+    Top = 0
+    Width = 460
+    Align = alTop
+    BorderSpacing.Around = 8
+    Caption = 'Nets'
+  end
+  object pnlButtons: TPanel
+    Left = 0
+    Height = 44
+    Top = 296
+    Width = 460
+    Align = alBottom
+    BevelOuter = bvNone
+    ClientHeight = 44
+    ClientWidth = 460
+    TabOrder = 1
+    object btnEdit: TButton
+      Left = 8
+      Height = 28
+      Top = 8
+      Width = 110
+      Caption = 'Edit...'
+      OnClick = EditClick
+      TabOrder = 0
+    end
+    object btnRecheck: TButton
+      Left = 126
+      Height = 28
+      Top = 8
+      Width = 110
+      Caption = 'Re-check'
+      OnClick = RecheckClick
+      TabOrder = 1
+    end
+    object btnClose: TButton
+      Left = 342
+      Height = 28
+      Top = 8
+      Width = 110
+      Anchors = [akTop, akRight]
+      Caption = 'Close'
+      OnClick = CloseClick
+      TabOrder = 2
+    end
+  end
+  object lvNets: TListView
+    Left = 0
+    Height = 271
+    Top = 25
+    Width = 460
+    Align = alClient
+    Columns = <    
+      item
+        Width = 200
+      end    
+      item
+        Width = 60
+      end    
+      item
+        Width = 180
+      end>
+    HideSelection = False
+    ReadOnly = True
+    RowSelect = True
+    TabOrder = 0
+    ViewStyle = vsReport
+    OnSelectItem = NetsSelectItem
+  end
+end

@@ -10,7 +10,7 @@ uses
   LCLType, FSharedCtls, UEdit, UProps;
 type
   { the property panel of the bus tool and of a selected bus: the wire's, and the Phases button (1 or 3 phase, and the distance between the wires; see FBusDropDown) }
-  TfmBus = class(TfmPropRibbonWire)
+  TfmPropBus = class(TfmPropRibbonWire)
     bbPhase: TSpeedButton;
   private
 

@@ -1,157 +1,182 @@
-object frmAnnotate: TfrmAnnotate
+inherited frmAnnotate: TfrmAnnotate
   Left = 1047
-  Height = 700
+  Height = 477
   Top = 200
-  Width = 520
+  Width = 416
   BorderIcons = [biSystemMenu]
   BorderStyle = bsSingle
   Caption = 'Generate Symbol References'
-  ClientHeight = 700
-  ClientWidth = 520
-  DesignTimePPI = 120
-  OnCreate = FormCreate
+  ClientHeight = 477
+  ClientWidth = 416
   Position = poOwnerFormCenter
-  LCLVersion = '3.0.0.3'
-  object gbAction: TGroupBox
-    Left = 16
-    Height = 100
-    Top = 8
-    Width = 488
+  OnCreate = FormCreate
+  inherited pnlButtons: TPanel
+    Height = 46
+    Top = 431
+    Width = 416
+    ClientHeight = 42
+    ClientWidth = 412
+    TabOrder = 4
+    inherited btnOK: TButton
+      Default = True
+      Left = 212
+      Height = 26
+      Top = 6
+      Width = 82
+    end
+    inherited btnCancel: TButton
+      Left = 309
+      Height = 26
+      Top = 6
+      Width = 82
+    end
+    inherited btnApply: TButton
+      Left = 113
+      Height = 26
+      Top = 6
+      Width = 82
+    end
+  end
+  object gbAction: TGroupBox[1]
+    Left = 13
+    Height = 80
+    Top = 6
+    Width = 390
     Caption = 'Action'
-    ClientHeight = 75
-    ClientWidth = 484
+    ClientHeight = 60
+    ClientWidth = 386
     TabOrder = 0
     object rbAdd: TRadioButton
+      Left = 13
+      Height = 19
       Hint = 'Give symbol references numbers'
-      Left = 16
-      Height = 24
-      Top = 6
-      Width = 300
+      Top = 5
+      Width = 100
       Caption = 'Add References'
       Checked = True
       TabOrder = 0
       TabStop = True
     end
     object rbRemove: TRadioButton
+      Left = 13
+      Height = 19
       Hint = 'Take the numbers away from symbol references'
-      Left = 16
-      Height = 24
-      Top = 38
-      Width = 300
+      Top = 30
+      Width = 121
       Caption = 'Remove References'
       TabOrder = 1
     end
   end
-  object gbRefs: TGroupBox
-    Left = 16
-    Height = 190
-    Top = 116
-    Width = 488
+  object gbRefs: TGroupBox[2]
+    Left = 13
+    Height = 139
+    Top = 93
+    Width = 390
     Caption = 'References'
-    ClientHeight = 165
-    ClientWidth = 484
+    ClientHeight = 119
+    ClientWidth = 386
     TabOrder = 1
     object rbAll: TRadioButton
+      Left = 13
+      Height = 19
       Hint = 'Use every symbol reference'
-      Left = 16
-      Height = 24
-      Top = 6
-      Width = 300
+      Top = 5
+      Width = 92
       Caption = 'All References'
       TabOrder = 0
     end
     object rbUnnum: TRadioButton
+      Left = 13
+      Height = 19
       Hint = 'Use only the references that do not have a number yet'
-      Left = 16
-      Height = 24
-      Top = 38
-      Width = 300
+      Top = 30
+      Width = 153
       Caption = 'Un-numbered References'
       Checked = True
       TabOrder = 1
       TabStop = True
     end
     object rbMatch: TRadioButton
+      Left = 13
+      Height = 19
       Hint = 'Use only the references that match the text in the box'
-      Left = 16
-      Height = 24
-      Top = 70
-      Width = 240
+      Top = 56
+      Width = 132
       Caption = 'References matching:'
       TabOrder = 2
     end
     object edMatch: TEdit
+      Left = 211
+      Height = 23
       Hint = 'The reference prefix to look for, for example U?'
-      Left = 264
-      Height = 28
-      Top = 66
-      Width = 100
+      Top = 53
+      Width = 80
       TabOrder = 3
     end
     object cbAllSheets: TCheckBox
+      Left = 13
+      Height = 19
       Hint = 'Include every sheet of the design, not only this one'
-      Left = 16
-      Height = 24
-      Top = 108
-      Width = 300
+      Top = 86
+      Width = 69
       Caption = 'All Sheets'
       TabOrder = 4
     end
   end
-  object gbValue: TGroupBox
-    Left = 16
-    Height = 130
-    Top = 314
-    Width = 488
+  object gbValue: TGroupBox[3]
+    Left = 13
+    Height = 88
+    Top = 240
+    Width = 390
     Caption = 'Value'
-    ClientHeight = 105
-    ClientWidth = 484
+    ClientHeight = 68
+    ClientWidth = 386
     TabOrder = 2
     object rbDefault: TRadioButton
+      Left = 13
+      Height = 19
       Hint = 'Start numbering from the default value'
-      Left = 16
-      Height = 24
-      Top = 6
-      Width = 300
+      Top = 5
+      Width = 113
       Caption = 'Default start value'
       Checked = True
       TabOrder = 0
       TabStop = True
     end
     object rbStart: TRadioButton
+      Left = 13
+      Height = 19
       Hint = 'Start numbering from the value in the box'
-      Left = 16
-      Height = 24
-      Top = 44
-      Width = 200
+      Top = 35
+      Width = 89
       Caption = 'Start at value:'
       TabOrder = 1
     end
     object edStart: TEdit
+      Left = 179
+      Height = 23
       Hint = 'The first number to give'
-      Left = 224
-      Height = 28
-      Top = 40
-      Width = 100
+      Top = 32
+      Width = 80
       TabOrder = 2
       OnChange = edStartChange
     end
   end
-  object gbPainter: TGroupBox
-    Left = 16
-    Height = 100
-    Top = 452
-    Width = 488
+  object gbPainter: TGroupBox[4]
+    Left = 13
+    Height = 80
+    Top = 336
+    Width = 390
     Caption = 'Reference painter'
-    ClientHeight = 75
-    ClientWidth = 484
+    ClientHeight = 60
+    ClientWidth = 386
     TabOrder = 3
     object btnPainter: TButton
+      Left = 13
+      Height = 31
       Hint = 'Close this window and click on symbols to number them one at a time'
-      Left = 16
-      Height = 39
-      Top = 14
-      Width = 440
+      Top = 11
+      Width = 352
       Caption = 'Use reference painter'
       ModalResult = 6
       TabOrder = 0

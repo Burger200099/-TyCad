@@ -12,13 +12,13 @@ unit Fsymparts;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, StdCtrls, Spin, Fbase;
+  Classes, SysUtils, Forms, Controls, StdCtrls, Spin, FDlgBase;
 
 type
 
   { TfrmSymbolParts }
 
-  TfrmSymbolParts = class(TfrmBase)
+  TfrmSymbolParts = class(TfrmDialogBase)
     cbHetero: TCheckBox;
     lblParts: TLabel;
     lblNote: TLabel;

@@ -1,0 +1,58 @@
+inherited frEnclPanel: TfrEnclPanel
+  Height = 88
+  Width = 232
+  ClientHeight = 88
+  ClientWidth = 232
+  DesignLeft = 391
+  DesignTop = 176
+  inherited lbCaption: TLabel
+    Top = 73
+    Width = 232
+    Caption = 'Subpanel'
+  end
+  object sbDinRail: TSpeedButton[1]
+    Left = 4
+    Height = 30
+    Hint = 'Draw DIN rail: click one end, then the other'
+    Top = 4
+    Width = 92
+    Caption = 'DIN Rail'
+    Flat = True
+    ShowHint = True
+    ParentShowHint = False
+  end
+  object sbTermBlocks: TSpeedButton[2]
+    Left = 100
+    Height = 30
+    Hint = 'Put terminal blocks on the chosen DIN rail (or change the chosen terminal blocks)'
+    Top = 4
+    Width = 128
+    Caption = 'Terminal Blocks...'
+    Enabled = False
+    Flat = True
+    ShowHint = True
+    ParentShowHint = False
+  end
+  object lbScale: TLabel[3]
+    Left = 6
+    Height = 15
+    Top = 42
+    Width = 30
+    Caption = '&Scale:'
+    FocusControl = cbScale
+    ParentColor = False
+  end
+  object cbScale: TComboBox[4]
+    Left = 48
+    Height = 23
+    Hint = 'The scale this layout sheet is drawn at (the subpanel and rails keep their real size)'
+    Top = 38
+    Width = 80
+    ItemHeight = 15
+    Style = csDropDownList
+    OnChange = ScaleChange
+    ParentShowHint = False
+    ShowHint = True
+    TabOrder = 0
+  end
+end

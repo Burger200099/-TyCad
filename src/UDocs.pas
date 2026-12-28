@@ -99,7 +99,9 @@ begin
   else if Symbol <> nil then
   begin
     { a symbol is named by its first name; a new one has none until it is stored }
-    if (Symbol.LibrarySet.RecordCount > 0) and (Symbol.LibrarySet.Records[0].Name <> '') then
+    if (Symbol.LibrarySet.RecordCount > 0) and (Symbol.LibrarySet.Records[0].Name <> '') and (Pos('footprint:', SymbolLibFile) = 1) then
+      Result := Format(rsFootprint3, [Symbol.LibrarySet.Records[0].Name])     // (a footprint of a product: TfrmMain.StartFootprintDoc)
+    else if (Symbol.LibrarySet.RecordCount > 0) and (Symbol.LibrarySet.Records[0].Name <> '') then
       Result := Format(rsSymbol3, [Symbol.LibrarySet.Records[0].Name])
     else
       Result := rsNewSymbol;

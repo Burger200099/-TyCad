@@ -1,0 +1,1295 @@
+object OptionsWindow: TOptionsWindow
+  Left = 0
+  Top = 0
+  Width = 1020
+  Height = 620
+  Caption = 'LazDark showcase'
+  ClientWidth = 1020
+  ClientHeight = 620
+  Constraints.MinWidth = 1020
+  Constraints.MinHeight = 620
+  Position = poScreenCenter
+  Menu = MainMenu
+  OnCreate = FormCreate
+  object ModeLabel: TLabel
+    Left = 16
+    Top = 16
+    Width = 58
+    Height = 24
+    AutoSize = False
+    WordWrap = True
+    Layout = tlCenter
+    Caption = 'Mode'
+  end
+  object ModeBox: TComboBox
+    Left = 76
+    Top = 16
+    Width = 130
+    Height = 24
+    Style = csDropDownList
+    Items.Strings = (
+      'System'
+      'Light'
+      'Dark'
+    )
+    OnChange = ChangeSettings
+    TabOrder = 0
+  end
+  object PresetLabel: TLabel
+    Left = 230
+    Top = 16
+    Width = 54
+    Height = 24
+    AutoSize = False
+    WordWrap = True
+    Layout = tlCenter
+    Caption = 'Preset'
+  end
+  object PresetBox: TComboBox
+    Left = 286
+    Top = 16
+    Width = 180
+    Height = 24
+    Style = csDropDownList
+    Items.Strings = (
+      'Windows'
+      'Classic'
+      'No visual options'
+      'Custom'
+    )
+    OnChange = ChangeSettings
+    TabOrder = 1
+  end
+  object RendererLabel: TLabel
+    Left = 490
+    Top = 16
+    Width = 76
+    Height = 24
+    AutoSize = False
+    WordWrap = True
+    Layout = tlCenter
+    Caption = 'Renderer'
+  end
+  object RendererBox: TComboBox
+    Left = 570
+    Top = 16
+    Width = 176
+    Height = 24
+    Style = csDropDownList
+    Items.Strings = (
+      'Default'
+      'Prefer native'
+      'Prefer Win32'
+      'Custom'
+    )
+    OnChange = ChangeSettings
+    TabOrder = 2
+  end
+  object ResetButton: TButton
+    Left = 838
+    Top = 12
+    Width = 166
+    Height = 32
+    Anchors = [akTop, akRight]
+    Caption = 'Reset all settings'
+    OnClick = ResetClick
+    TabOrder = 3
+  end
+  object Pages: TPageControl
+    Left = 16
+    Top = 60
+    Width = 988
+    Height = 508
+    Anchors = [akTop, akLeft, akRight, akBottom]
+    ActivePage = ProjectPage
+    TabOrder = 4
+    object ProjectPage: TTabSheet
+      Caption = 'Project'
+      ClientWidth = 980
+      ClientHeight = 480
+      object ProjectTools: TPanel
+        Align = alTop
+        Height = 56
+        Width = 980
+        ClientWidth = 980
+        ClientHeight = 56
+        BevelOuter = bvNone
+        TabOrder = 0
+        object SearchBox: TEdit
+          Left = 14
+          Top = 16
+          Width = 360
+          Height = 24
+          TextHint = 'Find a chapter'
+          TabOrder = 0
+          OnChange = FilterChange
+        end
+        object ClearSearch: TSpeedButton
+          Left = 382
+          Top = 14
+          Width = 66
+          Height = 28
+          Caption = 'Clear'
+          OnClick = ClearSearchClick
+        end
+        object NewChapter: TBitBtn
+          Left = 676
+          Top = 12
+          Width = 140
+          Height = 32
+          Anchors = [akTop, akRight]
+          Caption = '&New chapter...'
+          TabOrder = 1
+          OnClick = ChapterClick
+        end
+        object EditChapter: TButton
+          Left = 826
+          Top = 12
+          Width = 140
+          Height = 32
+          Anchors = [akTop, akRight]
+          Caption = '&Edit chapter...'
+          TabOrder = 2
+          OnClick = ChapterClick
+        end
+      end
+      object ProjectSummary: TPanel
+        Align = alBottom
+        Top = 426
+        Height = 54
+        Width = 980
+        ClientWidth = 980
+        ClientHeight = 54
+        BevelOuter = bvNone
+        TabOrder = 3
+        object Totals: TLabel
+          Left = 14
+          Top = 18
+          Width = 300
+          Height = 18
+          Caption = 'Chapters'
+        end
+        object Completion: TProgressBar
+          Left = 676
+          Top = 16
+          Width = 290
+          Height = 22
+          Anchors = [akTop, akRight]
+          TabOrder = 0
+        end
+      end
+      object StageTree: TTreeView
+        Left = 14
+        Top = 56
+        Width = 210
+        Height = 370
+        Align = alLeft
+        BorderSpacing.Left = 14
+        Constraints.MinWidth = 140
+        HideSelection = False
+        ReadOnly = True
+        TabOrder = 1
+        OnChange = StageChange
+      end
+      object ProjectSplit: TSplitter
+        Left = 224
+        Top = 56
+        Width = 10
+        Height = 370
+        Align = alLeft
+      end
+      object Chapters: TStringGrid
+        Left = 234
+        Top = 56
+        Width = 732
+        Height = 370
+        Align = alClient
+        BorderSpacing.Right = 14
+        Constraints.MinWidth = 420
+        FixedCols = 0
+        RowCount = 2
+        Columns = <
+          item
+            Title.Caption = 'Chapter'
+            Width = 350
+          end
+          item
+            Title.Caption = 'Pages'
+            Width = 82
+          end
+          item
+            Title.Caption = 'Stage'
+            Width = 120
+          end
+          item
+            Title.Caption = 'Progress'
+            Width = 110
+          end>
+        Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goColSizing, goRowSelect, goThumbTracking]
+        TabOrder = 2
+        OnDblClick = ChapterClick
+      end
+    end
+    object ControlPage: TTabSheet
+      Caption = 'Controls'
+      ClientWidth = 980
+      ClientHeight = 480
+      object DetailGroup: TGroupBox
+        Left = 14
+        Top = 12
+        Width = 310
+        Height = 450
+        Caption = 'Control styles'
+        ClientHeight = 430
+        ClientWidth = 306
+        TabOrder = 0
+        object TabAccent: TCheckBox
+          Left = 16
+          Top = 12
+          Width = 266
+          Height = 21
+          Caption = 'Accent selected tab'
+          OnChange = ChangeSettings
+          TabOrder = 0
+        end
+        object GrayTabs: TCheckBox
+          Left = 16
+          Top = 46
+          Width = 266
+          Height = 21
+          Caption = 'Light gray tabs'
+          OnChange = ChangeSettings
+          TabOrder = 1
+        end
+        object EditAccent: TCheckBox
+          Left = 16
+          Top = 80
+          Width = 266
+          Height = 21
+          Caption = 'Underline focused edits'
+          OnChange = ChangeSettings
+          TabOrder = 2
+        end
+        object RoundedTools: TCheckBox
+          Left = 16
+          Top = 114
+          Width = 266
+          Height = 21
+          Caption = 'Round toolbar highlights'
+          OnChange = ChangeSettings
+          TabOrder = 3
+        end
+        object FlatBevels: TCheckBox
+          Left = 16
+          Top = 148
+          Width = 266
+          Height = 21
+          Caption = 'Flatten bevels'
+          OnChange = ChangeSettings
+          TabOrder = 4
+        end
+        object BoldMark: TCheckBox
+          Left = 16
+          Top = 182
+          Width = 266
+          Height = 21
+          Caption = 'Bold check marks'
+          OnChange = ChangeSettings
+          TabOrder = 5
+        end
+        object OriginalColors: TCheckBox
+          Left = 16
+          Top = 216
+          Width = 266
+          Height = 21
+          Caption = 'Original color palette'
+          OnChange = ChangeSettings
+          TabOrder = 6
+        end
+        object ControlHint: TLabel
+          Left = 16
+          Top = 258
+          Width = 274
+          Height = 86
+          AutoSize = False
+          WordWrap = True
+          Layout = tlCenter
+          Caption = ''
+        end
+        object FocusButton: TButton
+          Left = 16
+          Top = 368
+          Width = 270
+          Height = 32
+          Caption = 'Focus the editor'
+          OnClick = FocusEditor
+          TabOrder = 7
+        end
+      end
+      object EditorGroup: TGroupBox
+        Left = 340
+        Top = 12
+        Width = 624
+        Height = 450
+        Caption = 'Editor preview'
+        ClientHeight = 430
+        ClientWidth = 620
+        Anchors = [akTop, akLeft, akRight, akBottom]
+        TabOrder = 1
+        object Tools: TToolBar
+          Left = 12
+          Top = 10
+          Width = 596
+          Height = 38
+          Align = alNone
+          ButtonHeight = 32
+          ButtonWidth = 106
+          ShowCaptions = True
+          Anchors = [akTop, akLeft, akRight]
+          TabOrder = 0
+          object BoldTool: TToolButton
+            Left = 1
+            Top = 2
+            Width = 106
+            Height = 32
+            Caption = 'Bold'
+            OnClick = FormatClick
+            Style = tbsCheck
+            Down = True
+          end
+          object ItalicTool: TToolButton
+            Left = 107
+            Top = 2
+            Width = 106
+            Height = 32
+            Caption = 'Italic'
+            OnClick = FormatClick
+            Style = tbsCheck
+          end
+          object ClearTool: TToolButton
+            Left = 213
+            Top = 2
+            Width = 106
+            Height = 32
+            Caption = 'Clear styles'
+            OnClick = FormatClick
+          end
+        end
+        object TitleEdit: TEdit
+          Left = 14
+          Top = 60
+          Width = 590
+          Height = 24
+          Text = 'Release notes'
+          Anchors = [akTop, akLeft, akRight]
+          TabOrder = 1
+        end
+        object DoneBox: TCheckBox
+          Left = 14
+          Top = 104
+          Width = 144
+          Height = 20
+          Caption = 'Ready for review'
+          Checked = True
+          State = cbChecked
+          TabOrder = 2
+        end
+        object DisabledBox: TCheckBox
+          Left = 198
+          Top = 104
+          Width = 130
+          Height = 20
+          Caption = 'Published'
+          Checked = True
+          State = cbChecked
+          Enabled = False
+          TabOrder = 3
+        end
+        object DraftRadio: TRadioButton
+          Left = 360
+          Top = 104
+          Width = 90
+          Height = 20
+          Caption = 'Draft'
+          Checked = True
+          TabStop = True
+          TabOrder = 4
+        end
+        object FinalRadio: TRadioButton
+          Left = 462
+          Top = 104
+          Width = 90
+          Height = 20
+          Caption = 'Final'
+          TabOrder = 5
+        end
+        object EditorFrame: TPanel
+          Left = 14
+          Top = 142
+          Width = 590
+          Height = 270
+          Anchors = [akTop, akLeft, akRight, akBottom]
+          BevelOuter = bvRaised
+          BevelInner = bvLowered
+          BevelWidth = 3
+          BorderWidth = 4
+          TabOrder = 6
+          object EditorTabs: TPageControl
+            Left = 10
+            Top = 10
+            Width = 570
+            Height = 250
+            Align = alClient
+            ActivePage = DocumentTab
+            TabOrder = 0
+            object DocumentTab: TTabSheet
+              Caption = 'Document'
+              object Editor: TMemo
+                Left = 0
+                Top = 0
+                Width = 562
+                Height = 222
+                Align = alClient
+                Font.Style = [fsBold]
+                ParentFont = False
+                ScrollBars = ssVertical
+                Lines.Strings = (
+                  'Type here to preview the current theme.'
+                  ''
+                  'Use the toolbar to change the text style.'
+                  'Switch tabs to compare active and inactive backgrounds.'
+                )
+                TabOrder = 0
+              end
+            end
+            object OutlineTab: TTabSheet
+              Caption = 'Outline'
+              object Outline: TListBox
+                Left = 0
+                Top = 0
+                Width = 562
+                Height = 222
+                Align = alClient
+                Items.Strings = (
+                  'Introduction'
+                  'Highlights'
+                  'Changes'
+                  'Known issues'
+                  'Acknowledgements'
+                )
+                TabOrder = 0
+              end
+            end
+            object HistoryTab: TTabSheet
+              Caption = 'History'
+              object History: TListBox
+                Left = 0
+                Top = 0
+                Width = 562
+                Height = 222
+                Align = alClient
+                Items.Strings = (
+                  'Draft created'
+                  'Review requested'
+                  'Feedback added'
+                )
+                TabOrder = 0
+              end
+            end
+          end
+        end
+      end
+    end
+    object BarsPage: TTabSheet
+      Caption = 'Menus and bars'
+      ClientWidth = 980
+      ClientHeight = 480
+      object BarGroup: TGroupBox
+        Left = 14
+        Top = 12
+        Width = 310
+        Height = 450
+        Caption = 'Menus and status bar'
+        ClientHeight = 430
+        ClientWidth = 306
+        TabOrder = 0
+        object HideDivider: TCheckBox
+          Left = 16
+          Top = 12
+          Width = 266
+          Height = 21
+          Caption = 'Hide main menu divider'
+          OnChange = ChangeSettings
+          TabOrder = 0
+        end
+        object MatchMenu: TCheckBox
+          Left = 16
+          Top = 46
+          Width = 266
+          Height = 21
+          Caption = 'Match menu bar to status color'
+          OnChange = ChangeSettings
+          TabOrder = 1
+        end
+        object NoFill: TCheckBox
+          Left = 16
+          Top = 80
+          Width = 266
+          Height = 21
+          Caption = 'Remove status bar fill'
+          OnChange = ChangeSettings
+          TabOrder = 2
+        end
+        object MainCustom: TCheckBox
+          Left = 16
+          Top = 114
+          Width = 266
+          Height = 21
+          Caption = 'LazDark main menu dropdowns'
+          OnChange = ChangeSettings
+          TabOrder = 3
+        end
+        object PopupCustom: TCheckBox
+          Left = 16
+          Top = 148
+          Width = 266
+          Height = 21
+          Caption = 'LazDark context menus'
+          OnChange = ChangeSettings
+          TabOrder = 4
+        end
+        object BarHint: TLabel
+          Left = 16
+          Top = 200
+          Width = 274
+          Height = 114
+          AutoSize = False
+          WordWrap = True
+          Layout = tlCenter
+          Caption = 'Compare the menu strip at the top of the window with the status bar at the bottom. Open Preview or right-click the list to inspect the dropdowns.'
+        end
+        object PopupButton: TButton
+          Left = 16
+          Top = 368
+          Width = 270
+          Height = 32
+          Caption = 'Open context menu'
+          OnClick = OpenPopup
+          TabOrder = 5
+        end
+      end
+      object MenuGroup: TGroupBox
+        Left = 340
+        Top = 12
+        Width = 624
+        Height = 450
+        Caption = 'Menu preview'
+        ClientHeight = 430
+        ClientWidth = 620
+        Anchors = [akTop, akLeft, akRight, akBottom]
+        TabOrder = 1
+        object MenuState: TLabel
+          Left = 14
+          Top = 8
+          Width = 590
+          Height = 60
+          AutoSize = False
+          WordWrap = True
+          Layout = tlCenter
+          Caption = ''
+        end
+        object MenuList: TListBox
+          Left = 14
+          Top = 80
+          Width = 590
+          Height = 274
+          Anchors = [akTop, akLeft, akRight, akBottom]
+          PopupMenu = ContextMenu
+          Items.Strings = (
+            'Project overview'
+            'Release notes'
+            'Editor settings'
+            'Version history'
+            'Keyboard shortcuts'
+            'User guide'
+            'About this example'
+          )
+          TabOrder = 0
+        end
+        object MenuHint: TLabel
+          Left = 14
+          Top = 362
+          Width = 590
+          Height = 48
+          Anchors = [akLeft, akRight, akBottom]
+        AutoSize = False
+          WordWrap = True
+          Layout = tlCenter
+          Caption = 'Use the Preview menu or the context menu to change the list order. Both menus include checked, disabled and nested commands.'
+        end
+      end
+    end
+    object RenderPage: TTabSheet
+      Caption = 'Renderers'
+      ClientWidth = 980
+      ClientHeight = 480
+      object NativeGroup: TGroupBox
+        Left = 14
+        Top = 12
+        Width = 310
+        Height = 450
+        Caption = 'Prefer native rendering'
+        ClientHeight = 430
+        ClientWidth = 306
+        TabOrder = 0
+        object NativeList: TCheckListBox
+          Left = 16
+          Top = 10
+          Width = 270
+          Height = 182
+          Items.Strings = (
+            'Buttons and toolbar'
+            'Input fields and lists'
+            'Column headers'
+            'Tabs'
+            'Status bar'
+            'Scroll bars'
+            'Spin buttons'
+          )
+          ItemHeight = 23
+          OnClickCheck = ChangeSettings
+          TabOrder = 0
+        end
+        object NativeHint: TLabel
+          Left = 16
+          Top = 200
+          Width = 274
+          Height = 136
+          AutoSize = False
+          WordWrap = True
+          Layout = tlCenter
+          Caption = ''
+        end
+        object ClearOverrides: TButton
+          Left = 16
+          Top = 368
+          Width = 270
+          Height = 32
+          Caption = 'Clear all visual options'
+          OnClick = ClearClick
+          TabOrder = 1
+        end
+      end
+      object SampleGroup: TGroupBox
+        Left = 340
+        Top = 12
+        Width = 624
+        Height = 450
+        Caption = 'Native control samples'
+        ClientHeight = 430
+        ClientWidth = 620
+        Anchors = [akTop, akLeft, akRight, akBottom]
+        TabOrder = 1
+        object SampleButton: TButton
+          Left = 14
+          Top = 12
+          Width = 120
+          Height = 32
+          Caption = 'Add row'
+          OnClick = AddRow
+          TabOrder = 0
+        end
+        object SampleEdit: TEdit
+          Left = 146
+          Top = 16
+          Width = 220
+          Height = 24
+          Text = 'New chapter'
+          TabOrder = 1
+        end
+        object Quantity: TSpinEdit
+          Left = 378
+          Top = 16
+          Width = 76
+          Height = 24
+          MinValue = 1
+          MaxValue = 99
+          Value = 3
+          TabOrder = 2
+        end
+        object SampleCombo: TComboBox
+          Left = 466
+          Top = 16
+          Width = 138
+          Height = 24
+          Style = csDropDownList
+          Items.Strings = (
+            'Draft'
+            'Review'
+            'Final'
+          )
+          ItemIndex = 0
+          TabOrder = 3
+        end
+        object Report: TListView
+          Left = 14
+          Top = 60
+          Width = 590
+          Height = 216
+          Anchors = [akTop, akLeft, akRight, akBottom]
+          Columns = <
+            item
+              Caption = 'Chapter'
+              Width = 260
+            end
+            item
+              Caption = 'Pages'
+              Width = 110
+            end
+            item
+              Caption = 'Stage'
+              Width = 148
+            end>
+          ReadOnly = True
+          RowSelect = True
+          ViewStyle = vsReport
+          TabOrder = 4
+        end
+        object ScrollSample: TScrollBar
+          Left = 14
+          Top = 288
+          Width = 590
+          Height = 18
+          Anchors = [akLeft, akRight, akBottom]
+          Max = 100
+          PageSize = 10
+          Position = 40
+          OnChange = ScrollChange
+          TabOrder = 5
+        end
+        object ActiveStylesLabel: TLabel
+          Left = 14
+          Top = 318
+          Width = 590
+          Height = 100
+          Anchors = [akLeft, akRight, akBottom]
+        AutoSize = False
+          WordWrap = True
+          Layout = tlCenter
+          Caption = ''
+        end
+      end
+    end
+    object WindowPage: TTabSheet
+      Caption = 'Window and system'
+      ClientWidth = 980
+      ClientHeight = 480
+      object WindowGroup: TGroupBox
+        Left = 14
+        Top = 12
+        Width = 310
+        Height = 296
+        Caption = 'Window frame'
+        ClientHeight = 276
+        ClientWidth = 306
+        TabOrder = 0
+        object CornerLabel: TLabel
+          Left = 16
+          Top = 12
+          Width = 86
+          Height = 24
+          AutoSize = False
+          WordWrap = True
+          Layout = tlCenter
+          Caption = 'Corners'
+        end
+        object CornerBox: TComboBox
+          Left = 104
+          Top = 12
+          Width = 182
+          Height = 24
+          Style = csDropDownList
+          Items.Strings = (
+            'System'
+            'Square'
+            'Round'
+            'Small round'
+          )
+          OnChange = ChangeSettings
+          TabOrder = 0
+        end
+        object BorderLabel: TLabel
+          Left = 16
+          Top = 58
+          Width = 86
+          Height = 24
+          AutoSize = False
+          WordWrap = True
+          Layout = tlCenter
+          Caption = 'Border'
+        end
+        object BorderBox: TColorBox
+          Left = 104
+          Top = 58
+          Width = 182
+          Height = 24
+          Style = [cbStandardColors, cbExtendedColors, cbIncludeDefault, cbCustomColor]
+          OnChange = ChangeSettings
+          TabOrder = 1
+        end
+        object CaptionLabel: TLabel
+          Left = 16
+          Top = 104
+          Width = 86
+          Height = 24
+          AutoSize = False
+          WordWrap = True
+          Layout = tlCenter
+          Caption = 'Title bar'
+        end
+        object CaptionBox: TColorBox
+          Left = 104
+          Top = 104
+          Width = 182
+          Height = 24
+          Style = [cbStandardColors, cbExtendedColors, cbIncludeDefault, cbCustomColor]
+          OnChange = ChangeSettings
+          TabOrder = 2
+        end
+        object TextLabel: TLabel
+          Left = 16
+          Top = 150
+          Width = 86
+          Height = 24
+          AutoSize = False
+          WordWrap = True
+          Layout = tlCenter
+          Caption = 'Title text'
+        end
+        object TextBox: TColorBox
+          Left = 104
+          Top = 150
+          Width = 182
+          Height = 24
+          Style = [cbStandardColors, cbExtendedColors, cbIncludeDefault, cbCustomColor]
+          OnChange = ChangeSettings
+          TabOrder = 3
+        end
+        object FrameHint: TLabel
+          Left = 16
+          Top = 186
+          Width = 274
+          Height = 32
+          AutoSize = False
+          WordWrap = True
+          Caption = 'Requires Windows 11 dark mode.'
+        end
+        object RestoreColors: TButton
+          Left = 16
+          Top = 226
+          Width = 270
+          Height = 32
+          Caption = 'Restore system defaults'
+          OnClick = RestoreFrame
+          TabOrder = 4
+        end
+      end
+      object SystemGroup: TGroupBox
+        Left = 340
+        Top = 12
+        Width = 624
+        Height = 84
+        Caption = 'Compatibility'
+        Anchors = [akTop, akLeft, akRight]
+        TabOrder = 1
+        object Compatibility: TCheckBox
+          Left = 16
+          Top = 16
+          Width = 266
+          Height = 21
+          Caption = 'Enable dark mode on Windows 10'
+          OnChange = ChangeSettings
+          TabOrder = 0
+        end
+      end
+      object InspectorGroup: TGroupBox
+        Left = 340
+        Top = 110
+        Width = 624
+        Height = 144
+        Caption = 'Object Inspector'
+        ClientWidth = 620
+        ClientHeight = 124
+        Anchors = [akTop, akLeft, akRight]
+        TabOrder = 2
+        object TealText: TCheckBox
+          Left = 16
+          Top = 12
+          Width = 266
+          Height = 21
+          Caption = 'Use teal for maroon values in dark mode'
+          OnChange = ChangeSettings
+          TabOrder = 0
+        end
+        object PropertyLabel: TLabel
+          Left = 16
+          Top = 62
+          Width = 72
+          Height = 16
+          Caption = 'Caption'
+          AnchorSideTop.Control = InspectorSample
+          AnchorSideTop.Side = asrCenter
+        end
+        object InspectorSample: TPanel
+          Left = 104
+          Top = 54
+          Width = 496
+          Height = 34
+          Anchors = [akTop, akLeft, akRight]
+          Alignment = taLeftJustify
+          BorderWidth = 6
+          Caption = 'LazDark showcase'
+          Color = clWindow
+          ParentBackground = False
+          BevelOuter = bvLowered
+          TabOrder = 1
+        end
+      end
+    end
+    object DialogPage: TTabSheet
+      Caption = 'Dialogs'
+      ClientWidth = 980
+      ClientHeight = 480
+      object TaskGroup: TGroupBox
+        Left = 14
+        Top = 12
+        Width = 306
+        Height = 276
+        Caption = 'Task dialogs'
+        TabOrder = 0
+        object InfoTaskButton: TButton
+          Left = 16
+          Top = 12
+          Width = 270
+          Height = 34
+          Caption = 'Information...'
+          OnClick = DialogClick
+          TabOrder = 0
+        end
+        object WarningTaskButton: TButton
+          Left = 16
+          Top = 60
+          Width = 270
+          Height = 34
+          Caption = 'Warning...'
+          OnClick = DialogClick
+          TabOrder = 1
+        end
+        object ErrorTaskButton: TButton
+          Left = 16
+          Top = 108
+          Width = 270
+          Height = 34
+          Caption = 'Error...'
+          OnClick = DialogClick
+          TabOrder = 2
+        end
+        object ExportTaskButton: TButton
+          Left = 16
+          Top = 156
+          Width = 270
+          Height = 34
+          Caption = 'Export options...'
+          OnClick = DialogClick
+          TabOrder = 3
+        end
+      end
+      object MessageGroup: TGroupBox
+        Left = 336
+        Top = 12
+        Width = 306
+        Height = 276
+        Caption = 'Message boxes'
+        TabOrder = 1
+        object InfoMessageButton: TButton
+          Left = 16
+          Top = 12
+          Width = 270
+          Height = 34
+          Caption = 'Information...'
+          OnClick = DialogClick
+          TabOrder = 0
+        end
+        object WarningMessageButton: TButton
+          Left = 16
+          Top = 60
+          Width = 270
+          Height = 34
+          Caption = 'Warning...'
+          OnClick = DialogClick
+          TabOrder = 1
+        end
+        object ErrorMessageButton: TButton
+          Left = 16
+          Top = 108
+          Width = 270
+          Height = 34
+          Caption = 'Error...'
+          OnClick = DialogClick
+          TabOrder = 2
+        end
+        object ConfirmMessageButton: TButton
+          Left = 16
+          Top = 156
+          Width = 270
+          Height = 34
+          Caption = 'Confirmation...'
+          OnClick = DialogClick
+          TabOrder = 3
+        end
+      end
+      object PickerGroup: TGroupBox
+        Left = 658
+        Top = 12
+        Width = 306
+        Height = 276
+        Caption = 'Common dialogs'
+        TabOrder = 2
+        object OpenButton: TButton
+          Left = 16
+          Top = 12
+          Width = 270
+          Height = 34
+          Caption = 'Open file...'
+          OnClick = DialogClick
+          TabOrder = 0
+        end
+        object SaveButton: TButton
+          Left = 16
+          Top = 60
+          Width = 270
+          Height = 34
+          Caption = 'Save as...'
+          OnClick = DialogClick
+          TabOrder = 1
+        end
+        object FolderButton: TButton
+          Left = 16
+          Top = 108
+          Width = 270
+          Height = 34
+          Caption = 'Select folder...'
+          OnClick = DialogClick
+          TabOrder = 2
+        end
+        object FontButton: TButton
+          Left = 16
+          Top = 156
+          Width = 270
+          Height = 34
+          Caption = 'Font...'
+          OnClick = DialogClick
+          TabOrder = 3
+        end
+        object ColorButton: TButton
+          Left = 16
+          Top = 204
+          Width = 270
+          Height = 34
+          Caption = 'Color...'
+          OnClick = DialogClick
+          TabOrder = 4
+        end
+      end
+    end
+    object CodePage: TTabSheet
+      Caption = 'Pascal'
+      ClientWidth = 980
+      ClientHeight = 480
+      object CodeHint: TLabel
+        Left = 16
+        Top = 10
+        Width = 922
+        Height = 40
+        AutoSize = False
+        WordWrap = True
+        Layout = tlCenter
+        Caption = 'Add LazDark after Interfaces and include Graphics in the uses clause. Paste this code before Application.Initialize.'
+      end
+      object CodeMemo: TMemo
+        Left = 16
+        Top = 60
+        Width = 948
+        Height = 340
+        Anchors = [akTop, akLeft, akRight, akBottom]
+        ReadOnly = True
+        ScrollBars = ssBoth
+        WordWrap = False
+        Font.Name = 'Consolas'
+        ParentFont = False
+        TabOrder = 0
+      end
+      object CopyButton: TButton
+        Left = 16
+        Top = 418
+        Width = 182
+        Height = 32
+        Anchors = [akLeft, akBottom]
+      Caption = 'Copy Pascal code'
+        OnClick = CopyClick
+        TabOrder = 1
+      end
+    end
+  end
+  object Status: TStatusBar
+    Left = 0
+    Top = 597
+    Width = 1020
+    Height = 23
+    SimplePanel = True
+    SizeGrip = False
+  end
+  object InfoTask: TTaskDialog
+    Left = 50
+    Top = 408
+    Caption = 'Export'
+    Title = 'Export complete'
+    FooterText = 'Preview only. No file was written.'
+    MainIcon = tdiInformation
+    CommonButtons = [tcbClose]
+    DefaultButton = tcbClose
+  end
+  object WarningTask: TTaskDialog
+    Left = 98
+    Top = 408
+    Caption = 'Save changes'
+    Title = 'Save changes to Release notes?'
+    Text = 'Unsaved changes will be lost.'
+    MainIcon = tdiWarning
+    CommonButtons = [tcbYes, tcbNo, tcbCancel]
+    DefaultButton = tcbYes
+  end
+  object ErrorTask: TTaskDialog
+    Left = 146
+    Top = 408
+    Caption = 'Export'
+    Title = 'Could not write the file'
+    Text = 'Close Release notes.pdf in the other application and try again.'
+    MainIcon = tdiError
+    CommonButtons = [tcbRetry, tcbCancel]
+    DefaultButton = tcbRetry
+    ExpandedText = 'The file is in use by another process.'
+  end
+  object ExportTask: TTaskDialog
+    Left = 194
+    Top = 408
+    Caption = 'Export options'
+    Title = 'Select a file format'
+    RadioButtons = <
+      item
+        Caption = 'PDF document'
+      end
+      item
+        Caption = 'Plain text'
+      end
+      item
+        Caption = 'HTML page'
+      end>
+    VerificationText = 'Include page numbers'
+    FooterText = 'Preview only. No files will be written.'
+    FooterIcon = tdiInformation
+    MainIcon = tdiNone
+  end
+  object OpenDialog: TOpenDialog
+    Left = 372
+    Top = 408
+    Filter = 'Text files|*.txt|All files|*.*'
+  end
+  object SaveDialog: TSaveDialog
+    Left = 420
+    Top = 408
+    FileName = 'Release notes.txt'
+    Filter = 'Text files|*.txt|All files|*.*'
+  end
+  object FolderDialog: TSelectDirectoryDialog
+    Left = 468
+    Top = 408
+  end
+  object FontDialog: TFontDialog
+    Left = 516
+    Top = 408
+  end
+  object ColorDialog: TColorDialog
+    Left = 564
+    Top = 408
+  end
+  object MainMenu: TMainMenu
+    Left = 758
+    Top = 8
+    object CompareMenu: TMenuItem
+      Caption = '&Compare'
+      object CaptureItem: TMenuItem
+        Caption = 'Remember current settings'
+        ShortCut = 117
+        OnClick = CompareClick
+      end
+      object SwapItem: TMenuItem
+        Caption = 'Swap with remembered settings'
+        ShortCut = 118
+        Enabled = False
+        OnClick = CompareClick
+      end
+    end
+    object PreviewMenu: TMenuItem
+      Caption = '&Preview'
+      object MainSort: TMenuItem
+        Caption = 'Sort ascending'
+        OnClick = SortClick
+      end
+      object MainGo: TMenuItem
+        Caption = 'Go to'
+        object MainFirst: TMenuItem
+          Caption = 'First item'
+          OnClick = Navigate
+        end
+        object MainLast: TMenuItem
+          Caption = 'Last item'
+          OnClick = Navigate
+        end
+      end
+      object MainSep: TMenuItem
+        Caption = '-'
+      end
+      object MainPrint: TMenuItem
+        Caption = 'Print...'
+        Enabled = False
+      end
+    end
+  end
+  object ContextMenu: TPopupMenu
+    Left = 796
+    Top = 8
+    object PopupSort: TMenuItem
+      Caption = 'Sort ascending'
+      OnClick = SortClick
+    end
+    object PopupGo: TMenuItem
+      Caption = 'Go to'
+      object PopupFirst: TMenuItem
+        Caption = 'First item'
+        OnClick = Navigate
+      end
+      object PopupLast: TMenuItem
+        Caption = 'Last item'
+        OnClick = Navigate
+      end
+    end
+    object PopupSep: TMenuItem
+      Caption = '-'
+    end
+    object PopupPrint: TMenuItem
+      Caption = 'Print...'
+      Enabled = False
+    end
+  end
+end

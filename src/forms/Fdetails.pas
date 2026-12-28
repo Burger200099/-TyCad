@@ -14,15 +14,31 @@ unit Fdetails;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, ComCtrls, Grids, LCLType, Math,
-  UDesign, UDocVars, URevisions, Fbase;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, ComCtrls, Grids, LCLType, Math, DateUtils,
+  UDesign, UCustomFields, UBlockImage, UDocVars, URevisions, FDlgBase;
 
 type
 
   { TfrmDetails }
 
-  TfrmDetails = class(TfrmBase)
+  TfrmDetails = class(TfrmDialogBase)
     btnApplyAll: TButton;
+    btnCClear: TButton;
+    btnCLoad: TButton;
+    btnCustomAdd: TButton;
+    btnCustomRemove: TButton;
+    cbCKind: TComboBox;
+    btnCToday: TButton;
+    edCName: TEdit;
+    edCValue: TEdit;
+    imgCValue: TImage;
+    lbCKind: TLabel;
+    lbCName: TLabel;
+    lbCSource: TLabel;
+    lbCValue: TLabel;
+    lbCustom: TListBox;
+    lbCustomHelp: TLabel;
+    tsCustom: TTabSheet;
     btnRevAdd: TButton;
     btnRevChange: TButton;
     btnRevRemove: TButton;
@@ -80,6 +96,13 @@ type
     tsFrame: TTabSheet;
     tsRevisions: TTabSheet;
     procedure FormCloseQuery(Sender: TObject; var CanClose: Boolean);
+    procedure CustomAddClick(Sender: TObject);
+    procedure CustomClearClick(Sender: TObject);
+    procedure CustomEntryChanged(Sender: TObject);
+    procedure CustomLoadClick(Sender: TObject);
+    procedure CustomRemoveClick(Sender: TObject);
+    procedure CustomTodayClick(Sender: TObject);
+    procedure CustomSelect(Sender: TObject; User: Boolean);
     procedure FormCreate(Sender: TObject);
     procedure RevAdd(Sender: TObject);
     procedure RevChange(Sender: TObject);
@@ -100,7 +123,19 @@ type
     FAutoDocNo: String;         // this sheet's number (N), shown in Document while the numbering is automatic
     FPageW, FPageH: Integer;    // the page, to check the border margin against
     FUpdating: Boolean;
+    FCustom: TCustomFields;      // the dialog's own copy of the custom fields
+    FCustomBusy: Boolean;
     FGridBusy: Boolean;         // the grid is being filled by the dialog, not edited by the user
+    FSavedDetails: String;      // the Details tab as last loaded or applied (DetailsTabState)
+    FSavedOther: String;        // ... and the other tabs (OtherTabsState)
+    FSavedCustom: TCustomFields;    // ... and the custom fields
+    function DetailsTabState: String;
+    function OtherTabsState: String;
+    procedure FillCustomList(Select: Integer);
+    procedure LoadCustomEntry;
+    function CurrentCustom: TCustomField;
+    procedure ShowCustomPicture(F: TCustomField);
+    function CustomCaption(F: TCustomField): String;
     procedure DetailsActivate(Sender: TObject);
     procedure ApplyClicked(Sender: TObject);
     procedure ApplyAllClicked(Sender: TObject);
@@ -116,10 +151,24 @@ type
   public
     OnApplyAllRequest: TNotifyEvent; // the Apply to All button: copy the Details tab to every sheet
     OnApplyRequest: TNotifyEvent;   // the Apply button: apply the dialog's values now
+    constructor Create(TheOwner: TComponent); override;
+    destructor Destroy; override;
+    { the Custom tab, as a person uses it (the tests use these) }
+    function CustomAddField(const AName: String; AKind: TCustomFieldKind; const AValue: String): Integer;
+    procedure CustomSetValue(const AName, AValue: String);
+    procedure CustomLoadPicture(const AName, AFile: String);
+    procedure CustomRemoveField(const AName: String);
+    function CustomCount: Integer;
+    function CustomText(const AName: String): String;
+    property Custom: TCustomFields read FCustom;
     procedure LoadFromSheet(Sheet: TDesignSheet; Design: TDesignFile; SheetIndex: Integer);
     function SaveDetailsTab(Sheet: TDesignSheet): Boolean;   // only the Details tab (what Apply to All copies to every sheet)
     function SaveToSheet(Sheet: TDesignSheet): Boolean;
     function ValidationError: String;
+    { what the dialog holds now counts as saved (after loading it, Apply, Apply to All) }
+    procedure MarkSaved;
+    { something was changed since it was loaded or last applied (the revision being typed below the list, not yet added, does not count) }
+    function HasUnsavedChanges: Boolean;
     function RevisionCount: Integer;
     procedure AddRevisionEntry(const ALabel, ADate, AAuthor, AApproved, ANotes: String);
     { the grid of the extended information, as a person uses it (the tests use these) }
@@ -133,6 +182,8 @@ type
 
 var
   frmDetails: TfrmDetails;
+  DetailsCloseAnswer: Integer = -1;   // the self-test script: the answer to "close without saving?" (mrYes or mrNo) without asking; -1 asks
+  DetailsCloseAsked: Boolean = False; // the script: the question was asked (or answered by DetailsCloseAnswer)
 
 implementation
 
@@ -168,8 +219,30 @@ end;
     resets to two buttons each time it is activated), connects the Apply button, and starts on
     the first page.
   =========================================================================== }
+constructor TfrmDetails.Create(TheOwner: TComponent);
+begin
+  FCustom := TCustomFields.Create;
+  FSavedCustom := TCustomFields.Create;
+  inherited Create(TheOwner);
+end;
+
+destructor TfrmDetails.Destroy;
+begin
+  { (an added row still waiting, the dialog closed first) }
+  Application.RemoveAsyncCalls(Self);
+  inherited Destroy;
+  FCustom.Free;
+  FSavedCustom.Free;
+end;
+
 procedure TfrmDetails.FormCreate(Sender: TObject);
 begin
+  cbCKind.Items.Clear;
+  cbCKind.Items.Add(rsCustomKindString);
+  cbCKind.Items.Add(rsCustomKindInteger);
+  cbCKind.Items.Add(rsCustomKindDate);
+  cbCKind.Items.Add(rsCustomKindGraphic);
+  cbCKind.ItemIndex := 0;
   OnActivate := @DetailsActivate;       // (the base form shows only OK and Cancel; this one also has Apply)
   btnApply.OnClick := @ApplyClicked;
   btnApplyAll.OnClick := @ApplyAllClicked;
@@ -211,7 +284,10 @@ begin
     Exit;
   end;
   if Assigned(OnApplyRequest) then
+  begin
     OnApplyRequest(Self);
+    MarkSaved;      // (applied: closing now loses nothing)
+  end;
 end;
 
 { ===========================================================================
@@ -233,7 +309,10 @@ begin
     Exit;
   end;
   if Assigned(OnApplyAllRequest) then
+  begin
     OnApplyAllRequest(Self);
+    MarkSaved;      // (this sheet gets all of it, as with Apply)
+  end;
 end;
 
 { ===========================================================================
@@ -373,6 +452,7 @@ begin
     end;
     cbSortRev.Checked := D.SortByRevision;
     cbExtended.Checked := D.ExtendedInfo;
+    FCustom.Assign(D.CustomFields);
     memNotes.Text := StringReplace(D.Notes, #10, LineEnding, [rfReplaceAll]);
     memReference.Text := StringReplace(D.Reference, #10, LineEnding, [rfReplaceAll]);
     FTypedSheets := D.Sheets;
@@ -409,11 +489,68 @@ begin
     FillRevisionList;
     FillGrid;
     UpdateRevisionBox;
+    FillCustomList(0);
     edRevLabel.Text := ''; edRevDate.Text := ''; edRevAuthor.Text := ''; edRevApproved.Text := ''; memRevNotes.Text := '';
   finally
     FUpdating := False;
   end;
   UpdateEnables;
+  MarkSaved;
+end;
+
+function MemoToNotes(const M: String): String; forward;
+
+{ ===========================================================================
+  TfrmDetails.DetailsTabState / OtherTabsState  (functions)
+  Returns:
+    String - what the Details tab holds (the text, the sheet numbering, the checkboxes; the custom fields are compared on their own), and what the
+             other tabs hold (the revision history without its empty rows, its order, the notes, the reference and the page frame), as one text
+  Notes:
+    Compared with what they were when the dialog was loaded or last applied (MarkSaved) to tell whether there are changes not applied. A sheet
+    number or count shown because the numbering is automatic counts as what was typed (that is what is kept).
+  =========================================================================== }
+function TfrmDetails.DetailsTabState: String;
+var
+  DocNo, Sheets: String;
+begin
+  if cbAutoSheets.Checked then
+  begin
+    DocNo := FTypedDocNo;
+    Sheets := FTypedSheets;
+  end
+  else
+  begin
+    DocNo := edDocNo.Text;
+    Sheets := edSheets.Text;
+  end;
+  Result := BoolToStr(cbVisible.Checked, '1', '0') + #1 + edTitle.Text + #1 + edAuthor.Text + #1 + edOrg.Text + #1 + DocNo + #1 + edDate.Text + #1 +
+    BoolToStr(cbExtended.Checked, '1', '0') + #1 + BoolToStr(cbAutoSheets.Checked, '1', '0') + #1 + Sheets;
+end;
+
+function TfrmDetails.OtherTabsState: String;
+var
+  R: TRevisionArray;
+  i: Integer;
+begin
+  R := CleanRevisions;
+  Result := '';
+  for i := 0 to High(R) do
+    Result := Result + R[i].Rev + #2 + R[i].Date + #2 + R[i].Author + #2 + R[i].Approved + #2 + R[i].Notes + #1;
+  Result := Result + #3 + BoolToStr(cbSortRev.Checked, '1', '0') + #1 + MemoToNotes(memNotes.Text) + #1 + MemoToNotes(memReference.Text) + #1 +
+    BoolToStr(cbRulers.Checked, '1', '0') + #1 + Trim(edHoriz.Text) + #1 + UpperCase(Trim(edVert.Text)) + #1 + BoolToStr(cbBorder.Checked, '1', '0') + #1 +
+    Trim(edMargin.Text);
+end;
+
+procedure TfrmDetails.MarkSaved;
+begin
+  FSavedDetails := DetailsTabState;
+  FSavedOther := OtherTabsState;
+  FSavedCustom.Assign(FCustom);
+end;
+
+function TfrmDetails.HasUnsavedChanges: Boolean;
+begin
+  Result := (DetailsTabState <> FSavedDetails) or (OtherTabsState <> FSavedOther) or (not FCustom.SameAs(FSavedCustom));
 end;
 
 { ===========================================================================
@@ -747,14 +884,15 @@ end;
     aRow: Integer - whole number
     var CanSelect: Boolean - flag (in/out: changed by the call)
   Notes:
-    The last row only adds: choosing it makes a new revision (later, since the grid is busy
+    The last row only adds: choosing it in the grid (the grid has the focus) makes a new revision (later, since the grid is busy
     choosing) and does not stay on it
   =========================================================================== }
 procedure TfrmDetails.sgRevsSelectCell(Sender: TObject; aCol, aRow: Integer; var CanSelect: Boolean);
 begin
   if FGridBusy then
     Exit;
-  if (aRow > 0) and (aRow = Length(FRevs) + 1) then
+  { (only when the user chose it in the grid: the grid choosing its first row as the dialog opens, its page not shown, adds nothing) }
+  if (aRow > 0) and (aRow = Length(FRevs) + 1) and sgRevs.Focused then
   begin
     CanSelect := False;
     Application.QueueAsyncCall(@AddRowAsync, 0);
@@ -773,8 +911,12 @@ end;
 procedure TfrmDetails.AddRowAsync(Data: PtrInt);
 begin
   GridAddRow;
-  sgRevs.SetFocus;
-  sgRevs.EditorMode := True;
+  { (focus only a grid that can take it: shown, on the page shown, in a form that is showing) }
+  if Showing and sgRevs.CanFocus and sgRevs.IsVisible then
+  begin
+    sgRevs.SetFocus;
+    sgRevs.EditorMode := True;
+  end;
 end;
 
 { ===========================================================================
@@ -970,6 +1112,18 @@ var
   i: Integer;
 begin
   Result := '';
+  for i := 0 to FCustom.Count - 1 do
+  begin
+    if Trim(FCustom[i].Name) = '' then
+      Exit(rsCustomFieldNeedsName);
+    if FCustom.IndexOf(FCustom[i].Name) <> i then
+      Exit(Format(rsCustomFieldDuplicate, [FCustom[i].Name]));
+    if not CustomValueValid(FCustom[i].Kind, FCustom[i].Value) then
+      if FCustom[i].Kind = cfInteger then
+        Exit(Format(rsCustomFieldBadInteger, [FCustom[i].Name]))
+      else
+        Exit(Format(rsCustomFieldBadDate, [FCustom[i].Name]));
+  end;
   for i := 0 to High(FRevs) do
     if (Trim(FRevs[i].Rev) = '') and not IsBlankRevision(FRevs[i]) then
     begin
@@ -1073,6 +1227,10 @@ begin
     D.Sheets := NewSheets;
     Result := True;
   end;
+  if not D.CustomFields.SameAs(FCustom) then begin
+    D.CustomFields.Assign(FCustom);
+    Result := True;
+  end;
 end;
 
 { ===========================================================================
@@ -1151,26 +1309,321 @@ begin
 end;
 
 { ===========================================================================
+  The Custom tab: custom fields of a sheet (UCustomFields). The dialog works on its own copy (FCustom); the controls on the right show and change the field chosen in the list.
+  =========================================================================== }
+
+function TfrmDetails.CustomCaption(F: TCustomField): String;
+begin
+  Result := F.Name + '  (' + cbCKind.Items[Ord(F.Kind)] + ')';
+end;
+
+function TfrmDetails.CurrentCustom: TCustomField;
+begin
+  if (lbCustom.ItemIndex >= 0) and (lbCustom.ItemIndex < FCustom.Count) then
+    Result := FCustom[lbCustom.ItemIndex]
+  else
+    Result := nil;
+end;
+
+procedure TfrmDetails.FillCustomList(Select: Integer);
+var
+  i: Integer;
+begin
+  FCustomBusy := True;
+  try
+    lbCustom.Items.BeginUpdate;
+    try
+      lbCustom.Items.Clear;
+      for i := 0 to FCustom.Count - 1 do
+        lbCustom.Items.Add(CustomCaption(FCustom[i]));
+    finally
+      lbCustom.Items.EndUpdate;
+    end;
+    if (Select >= 0) and (Select < FCustom.Count) then
+      lbCustom.ItemIndex := Select
+    else
+      lbCustom.ItemIndex := -1;
+  finally
+    FCustomBusy := False;
+  end;
+  LoadCustomEntry;
+end;
+
+procedure TfrmDetails.ShowCustomPicture(F: TCustomField);
+var
+  Bmp: TBitmap;
+begin
+  imgCValue.Picture.Clear;
+  if (F <> nil) and (F.Kind = cfGraphic) then
+  begin
+    Bmp := BitmapOfData(F.ImageType, F.ImageData, 0);
+    if Bmp <> nil then
+      try
+        imgCValue.Picture.Assign(Bmp);
+      finally
+        Bmp.Free;
+      end;
+  end;
+end;
+
+procedure TfrmDetails.LoadCustomEntry;
+var
+  F: TCustomField;
+begin
+  F := CurrentCustom;
+  FCustomBusy := True;
+  try
+    edCName.Enabled := F <> nil;
+    cbCKind.Enabled := F <> nil;
+    btnCustomRemove.Enabled := F <> nil;
+    if F = nil then
+    begin
+      edCName.Text := '';
+      edCValue.Text := '';
+      edCValue.Visible := True;
+      edCValue.Enabled := False;
+      btnCToday.Visible := False;
+      imgCValue.Visible := False;
+      btnCLoad.Visible := False;
+      btnCClear.Visible := False;
+      lbCSource.Caption := '';
+      Exit;
+    end;
+    edCName.Text := F.Name;
+    cbCKind.ItemIndex := Ord(F.Kind);
+    edCValue.Visible := F.Kind <> cfGraphic;
+    edCValue.Enabled := True;
+    btnCToday.Visible := F.Kind = cfDate;
+    imgCValue.Visible := F.Kind = cfGraphic;
+    btnCLoad.Visible := F.Kind = cfGraphic;
+    btnCClear.Visible := F.Kind = cfGraphic;
+    lbCValue.Visible := F.Kind <> cfGraphic;
+    edCValue.Text := F.Value;                  // (a date as yyyy-mm-dd)
+    ShowCustomPicture(F);
+    lbCSource.Caption := Format(rsCustomPlaceAs, [F.Source]);
+  finally
+    FCustomBusy := False;
+  end;
+end;
+
+procedure TfrmDetails.CustomSelect(Sender: TObject; User: Boolean);
+begin
+  if not FCustomBusy then
+    LoadCustomEntry;
+end;
+
+procedure TfrmDetails.CustomEntryChanged(Sender: TObject);
+var
+  F: TCustomField;
+  K: TCustomFieldKind;
+  Idx: Integer;
+begin
+  F := CurrentCustom;
+  if FCustomBusy or (F = nil) then
+    Exit;
+  Idx := lbCustom.ItemIndex;
+  if Sender = cbCKind then
+  begin
+    K := TCustomFieldKind(Max(cbCKind.ItemIndex, 0));
+    if K <> F.Kind then
+    begin
+      F.Kind := K;
+      if not CustomValueValid(K, F.Value) or (K = cfGraphic) then
+        F.Value := '';
+      if (K = cfDate) and (F.Value = '') then
+        F.Value := CustomDateText(Date);
+      if K <> cfGraphic then
+      begin
+        SetLength(F.ImageData, 0);
+        F.ImageType := '';
+      end;
+    end;
+  end
+  else if Sender = edCName then
+    F.Name := edCName.Text
+  else if Sender = edCValue then
+    F.Value := edCValue.Text;
+  FCustomBusy := True;
+  try
+    lbCustom.Items[Idx] := CustomCaption(F);
+  finally
+    FCustomBusy := False;
+  end;
+  if Sender = cbCKind then
+    LoadCustomEntry
+  else
+    lbCSource.Caption := Format(rsCustomPlaceAs, [F.Source]);
+end;
+
+function TfrmDetails.CustomAddField(const AName: String; AKind: TCustomFieldKind; const AValue: String): Integer;
+var
+  F: TCustomField;
+begin
+  F := FCustom.Add(FCustom.UniqueName(AName), AKind);
+  F.Value := AValue;
+  if (AKind = cfDate) and (F.Value = '') then
+    F.Value := CustomDateText(Date);
+  Result := FCustom.Count - 1;
+  FillCustomList(Result);
+end;
+
+procedure TfrmDetails.CustomAddClick(Sender: TObject);
+begin
+  CustomAddField(rsCustomFieldNew, cfString, '');
+  edCName.SetFocus;
+  edCName.SelectAll;
+end;
+
+procedure TfrmDetails.CustomRemoveClick(Sender: TObject);
+var
+  Idx: Integer;
+begin
+  Idx := lbCustom.ItemIndex;
+  if CurrentCustom = nil then
+    Exit;
+  FCustom.Delete(Idx);
+  FillCustomList(Min(Idx, FCustom.Count - 1));
+end;
+
+procedure TfrmDetails.CustomRemoveField(const AName: String);
+var
+  i: Integer;
+begin
+  i := FCustom.IndexOf(AName);
+  if i >= 0 then
+  begin
+    FCustom.Delete(i);
+    FillCustomList(Min(i, FCustom.Count - 1));
+  end;
+end;
+
+procedure TfrmDetails.CustomSetValue(const AName, AValue: String);
+var
+  i: Integer;
+begin
+  i := FCustom.IndexOf(AName);
+  if i < 0 then
+    Exit;
+  lbCustom.ItemIndex := i;
+  LoadCustomEntry;
+  edCValue.Text := AValue;                      // (its OnChange stores it, as typing does)
+  CustomEntryChanged(edCValue);
+end;
+
+procedure TfrmDetails.CustomTodayClick(Sender: TObject);
+begin
+  if (CurrentCustom <> nil) and (CurrentCustom.Kind = cfDate) then
+    edCValue.Text := CustomDateText(Date);
+end;
+
+procedure TfrmDetails.CustomLoadPicture(const AName, AFile: String);
+var
+  i: Integer;
+  F: TCustomField;
+  FS: TFileStream;
+begin
+  i := FCustom.IndexOf(AName);
+  if i < 0 then
+    Exit;
+  F := FCustom[i];
+  FS := TFileStream.Create(AFile, fmOpenRead or fmShareDenyWrite);
+  try
+    SetLength(F.ImageData, FS.Size);
+    if FS.Size > 0 then
+      FS.ReadBuffer(F.ImageData[0], FS.Size);
+  finally
+    FS.Free;
+  end;
+  F.ImageType := LowerCase(Copy(ExtractFileExt(AFile), 2, 10));
+  if F.ImageType = 'jpeg' then
+    F.ImageType := 'jpg';
+  if lbCustom.ItemIndex = i then
+    ShowCustomPicture(F);
+end;
+
+procedure TfrmDetails.CustomLoadClick(Sender: TObject);
+var
+  Dlg: TOpenDialog;
+  F: TCustomField;
+begin
+  F := CurrentCustom;
+  if (F = nil) or (F.Kind <> cfGraphic) then
+    Exit;
+  Dlg := TOpenDialog.Create(Self);
+  try
+    Dlg.Filter := rsCustomPictureFilter;
+    if Dlg.Execute then
+      CustomLoadPicture(F.Name, Dlg.FileName);
+  finally
+    Dlg.Free;
+  end;
+end;
+
+procedure TfrmDetails.CustomClearClick(Sender: TObject);
+var
+  F: TCustomField;
+begin
+  F := CurrentCustom;
+  if (F = nil) or (F.Kind <> cfGraphic) then
+    Exit;
+  SetLength(F.ImageData, 0);
+  F.ImageType := '';
+  ShowCustomPicture(F);
+end;
+
+function TfrmDetails.CustomCount: Integer;
+begin
+  Result := FCustom.Count;
+end;
+
+function TfrmDetails.CustomText(const AName: String): String;
+var
+  F: TCustomField;
+begin
+  F := FCustom.Find(AName);
+  if F = nil then
+    Result := '(none)'
+  else
+    Result := CUSTOM_KIND_NAMES[F.Kind] + '=' + F.Value + '#' + IntToStr(Length(F.ImageData));
+end;
+
+{ ===========================================================================
   TfrmDetails.FormCloseQuery  (procedure)
   Parameters:
     Sender: TObject - the form
     var CanClose: Boolean - set False to keep the dialog open
   Notes:
     Event handler: pressing OK checks the entries first and keeps the dialog open with a message
-    if they are not acceptable.
+    if they are not acceptable. Closing it any other way (Cancel, Esc, the window's close box) with
+    changes not applied asks first whether to close without saving them; No keeps it open.
   =========================================================================== }
 procedure TfrmDetails.FormCloseQuery(Sender: TObject; var CanClose: Boolean);
 var
   Err: String;
+  Ans: Integer;
 begin
-  if ModalResult <> mrOK then
-    Exit;
-  Err := ValidationError;
-  if Err <> '' then
+  if ModalResult = mrOK then
   begin
-    MessageDlg(rsDesignDetails, Err, mtWarning, [mbOK], 0);
-    CanClose := False;
-    ModalResult := mrNone;
+    Err := ValidationError;
+    if Err <> '' then
+    begin
+      MessageDlg(rsDesignDetails, Err, mtWarning, [mbOK], 0);
+      CanClose := False;
+      ModalResult := mrNone;
+    end;
+  end
+  else if HasUnsavedChanges then
+  begin
+    DetailsCloseAsked := True;
+    if DetailsCloseAnswer >= 0 then
+      Ans := DetailsCloseAnswer
+    else
+      Ans := MessageDlg(rsDesignDetails, rsDetailsCloseUnsaved, mtConfirmation, [mbYes, mbNo], 0);
+    if Ans <> mrYes then
+    begin
+      CanClose := False;
+      ModalResult := mrNone;
+    end;
   end;
 end;
 
